@@ -29,7 +29,7 @@ from core.utils import (
     normalize_phone_number,
     parse_optional_datetime_utc,
 )
-from dependencies.auth import require_roles, resolve_tenant_owner_user_id, verify_csrf
+from dependencies.auth import require_module, require_roles, resolve_tenant_owner_user_id, verify_csrf
 from dependencies.db import get_db
 from models import CustomerDocumentModel, CustomerModel, InteractionModel, UserModel
 from schemas.core_crm import CustomerCreateRequest, CustomerUpdateRequest, InteractionCreateRequest
@@ -44,6 +44,7 @@ from services.serializers_core import (
 )
 
 router = APIRouter()
+require_core_module = require_module("CORE")
 
 
 # --- DOCUMENT UPLOAD SECURITY (PURE HELPERS) BEGIN ---
@@ -95,7 +96,7 @@ def build_content_disposition(filename: Optional[str], disposition: str = "inlin
 
 
 # --- STAGE 1 & 2: CUSTOMERS ENDPOINTS ---
-@router.get("/api/customers")
+@router.get("/api/customers", dependencies=[Depends(require_core_module)])
 def list_customers(
     search: Optional[str] = Query(default=None, max_length=120),
     status: Optional[str] = Query(default=None),
@@ -150,7 +151,7 @@ def list_customers(
     }
 
 
-@router.post("/api/customers", dependencies=[Depends(verify_csrf)])
+@router.post("/api/customers", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def create_customer(
     payload: CustomerCreateRequest,
     request: Request,
@@ -299,7 +300,7 @@ def create_customer(
         raise HTTPException(status_code=500, detail="Could not create customer record.")
 
 
-@router.get("/api/customers/{customer_id}")
+@router.get("/api/customers/{customer_id}", dependencies=[Depends(require_core_module)])
 def get_customer_detail(
     customer_id: int,
     current_user: UserModel = Depends(
@@ -313,7 +314,7 @@ def get_customer_detail(
     return data
 
 
-@router.patch("/api/customers/{customer_id}", dependencies=[Depends(verify_csrf)])
+@router.patch("/api/customers/{customer_id}", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def update_customer(
     customer_id: int,
     payload: CustomerUpdateRequest,
@@ -514,7 +515,7 @@ def update_customer(
         raise HTTPException(status_code=500, detail="Could not update customer record.")
 
 
-@router.get("/api/customers/{customer_id}/interactions")
+@router.get("/api/customers/{customer_id}/interactions", dependencies=[Depends(require_core_module)])
 def list_customer_interactions(
     customer_id: int,
     current_user: UserModel = Depends(
@@ -551,7 +552,7 @@ def list_customer_interactions(
     return [serialize_interaction(i, user_map) for i in interactions]
 
 
-@router.post("/api/customers/{customer_id}/interactions", dependencies=[Depends(verify_csrf)])
+@router.post("/api/customers/{customer_id}/interactions", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def create_customer_interaction(
     customer_id: int,
     payload: InteractionCreateRequest,
@@ -625,7 +626,7 @@ def create_customer_interaction(
         raise HTTPException(status_code=500, detail="Could not save customer interaction.")
 
 
-@router.post("/api/customers/{customer_id}/documents", dependencies=[Depends(verify_csrf)])
+@router.post("/api/customers/{customer_id}/documents", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def upload_customer_document(
     customer_id: int,
     request: Request,
@@ -698,7 +699,7 @@ def upload_customer_document(
         raise HTTPException(status_code=500, detail="Could not upload document.")
 
 
-@router.get("/api/customers/{customer_id}/documents")
+@router.get("/api/customers/{customer_id}/documents", dependencies=[Depends(require_core_module)])
 def list_customer_documents(
     customer_id: int,
     current_user: UserModel = Depends(require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")),
@@ -742,7 +743,7 @@ def list_customer_documents(
     } for d in docs]
 
 
-@router.get("/api/customers/{customer_id}/documents/{doc_id}/download")
+@router.get("/api/customers/{customer_id}/documents/{doc_id}/download", dependencies=[Depends(require_core_module)])
 def download_customer_document(
     customer_id: int,
     doc_id: int,
@@ -778,7 +779,7 @@ def download_customer_document(
     )
 
 
-@router.delete("/api/customers/{customer_id}/documents/{doc_id}", dependencies=[Depends(verify_csrf)])
+@router.delete("/api/customers/{customer_id}/documents/{doc_id}", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def delete_customer_document(
     customer_id: int,
     doc_id: int,

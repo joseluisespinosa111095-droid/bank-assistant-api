@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from core.config import logger
 from core.security import get_client_ip
-from dependencies.auth import require_commercial_tenant, verify_csrf
+from dependencies.auth import require_commercial_tenant, require_module, verify_csrf
 from dependencies.db import get_db
 from models import ChatMessageModel, ConversationModel, UserModel
 from schemas.core_crm import ChatRequest
@@ -14,10 +14,11 @@ from services.external import AIService
 from services.modules import get_enabled_module_codes
 
 router = APIRouter()
+require_core_module = require_module("CORE")
 
 
 # --- CONVERSATIONS & NURA ASSISTANT ---
-@router.get("/api/conversations")
+@router.get("/api/conversations", dependencies=[Depends(require_core_module)])
 def listar_conversaciones(current_user: UserModel = Depends(require_commercial_tenant), db: Session = Depends(get_db)):
     convs = (
         db.query(ConversationModel)
@@ -31,7 +32,7 @@ def listar_conversaciones(current_user: UserModel = Depends(require_commercial_t
     return [{"id": c.id, "title": c.title, "updated_at": c.updated_at} for c in convs]
 
 
-@router.post("/api/conversations", dependencies=[Depends(verify_csrf)])
+@router.post("/api/conversations", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def crear_conversacion(payload: dict, current_user: UserModel = Depends(require_commercial_tenant), db: Session = Depends(get_db)):
     nueva = ConversationModel(
         tenant_id=current_user.tenant_id,
@@ -44,7 +45,7 @@ def crear_conversacion(payload: dict, current_user: UserModel = Depends(require_
     return {"id": nueva.id, "title": nueva.title}
 
 
-@router.get("/api/conversations/{conv_id}/messages")
+@router.get("/api/conversations/{conv_id}/messages", dependencies=[Depends(require_core_module)])
 def obtener_mensajes(conv_id: int, current_user: UserModel = Depends(require_commercial_tenant), db: Session = Depends(get_db)):
     conv = (
         db.query(ConversationModel)
@@ -69,7 +70,7 @@ def obtener_mensajes(conv_id: int, current_user: UserModel = Depends(require_com
     return [{"role": m.role, "content": m.content, "created_at": m.created_at} for m in msgs]
 
 
-@router.delete("/api/conversations/{conv_id}", dependencies=[Depends(verify_csrf)])
+@router.delete("/api/conversations/{conv_id}", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def eliminar_conversacion(conv_id: int, current_user: UserModel = Depends(require_commercial_tenant), db: Session = Depends(get_db)):
     conv = (
         db.query(ConversationModel)
@@ -87,7 +88,7 @@ def eliminar_conversacion(conv_id: int, current_user: UserModel = Depends(requir
     return {"message": "Deleted"}
 
 
-@router.post("/chat-ejecutivo", dependencies=[Depends(verify_csrf)])
+@router.post("/chat-ejecutivo", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def chat_ejecutivo(
     req: ChatRequest,
     request: Request,

@@ -4,15 +4,16 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from core.utils import get_local_day_bounds_utc
-from dependencies.auth import require_commercial_tenant
+from dependencies.auth import require_commercial_tenant, require_module
 from dependencies.db import get_db
 from models import CustomerModel, InteractionModel, LeadModel, UserModel
 from services.serializers_core import compute_call_bucket, serialize_interaction
 
 router = APIRouter()
+require_core_module = require_module("CORE")
 
 
-@router.get("/api/dashboard/summary")
+@router.get("/api/dashboard/summary", dependencies=[Depends(require_core_module)])
 def get_dashboard_summary(
     current_user: UserModel = Depends(require_commercial_tenant),
     db: Session = Depends(get_db),

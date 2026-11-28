@@ -31,7 +31,7 @@ from core.utils import (
     parse_optional_datetime_utc,
     parse_pesos_to_cents,
 )
-from dependencies.auth import require_roles, resolve_tenant_owner_user_id, verify_csrf
+from dependencies.auth import require_module, require_roles, resolve_tenant_owner_user_id, verify_csrf
 from dependencies.db import get_db
 from models import CustomerModel, InteractionModel, LeadModel, LeadStageHistoryModel, UserModel
 from schemas.core_crm import (
@@ -52,10 +52,11 @@ from services.serializers_core import (
 )
 
 router = APIRouter()
+require_core_module = require_module("CORE")
 
 
 # --- STAGE 2: LEADS, CALL LIST & CONVERSION ---
-@router.get("/api/leads")
+@router.get("/api/leads", dependencies=[Depends(require_core_module)])
 def list_leads(
     search: Optional[str] = Query(default=None, max_length=120),
     stage: Optional[str] = Query(default=None),
@@ -161,7 +162,7 @@ def list_leads(
     }
 
 
-@router.post("/api/leads", dependencies=[Depends(verify_csrf)])
+@router.post("/api/leads", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def create_lead(
     payload: LeadCreateRequest,
     request: Request,
@@ -339,7 +340,7 @@ def create_lead(
         raise HTTPException(status_code=500, detail="Could not create lead.")
 
 
-@router.get("/api/leads/calendar")
+@router.get("/api/leads/calendar", dependencies=[Depends(require_core_module)])
 def get_leads_calendar(
     year: int = Query(..., ge=2020, le=2100),
     month: int = Query(..., ge=1, le=12),
@@ -508,7 +509,7 @@ def get_leads_calendar(
     }
 
 
-@router.get("/api/leads/{lead_id}")
+@router.get("/api/leads/{lead_id}", dependencies=[Depends(require_core_module)])
 def get_lead_detail(
     lead_id: int,
     current_user: UserModel = Depends(
@@ -569,7 +570,7 @@ def get_lead_detail(
     return data
 
 
-@router.patch("/api/leads/{lead_id}", dependencies=[Depends(verify_csrf)])
+@router.patch("/api/leads/{lead_id}", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def update_lead(
     lead_id: int,
     payload: LeadUpdateRequest,
@@ -820,7 +821,7 @@ def update_lead(
         raise HTTPException(status_code=500, detail="Could not update lead.")
 
 
-@router.post("/api/leads/{lead_id}/interactions", dependencies=[Depends(verify_csrf)])
+@router.post("/api/leads/{lead_id}/interactions", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def create_lead_interaction(
     lead_id: int,
     payload: InteractionCreateRequest,
@@ -936,7 +937,7 @@ def create_lead_interaction(
         raise HTTPException(status_code=500, detail="Could not save lead interaction.")
 
 
-@router.post("/api/leads/{lead_id}/convert", dependencies=[Depends(verify_csrf)])
+@router.post("/api/leads/{lead_id}/convert", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def convert_lead_to_customer(
     lead_id: int,
     payload: LeadConvertRequest,

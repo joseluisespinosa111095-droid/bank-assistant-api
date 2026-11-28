@@ -247,7 +247,7 @@ class CustomerModel(Base):
 
 class CustomerDocumentModel(Base):
     __tablename__ = "customer_documents"
-    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
     customer_id = Column(Integer, nullable=False, index=True)
     document_type = Column(String(40), nullable=False)
@@ -445,8 +445,8 @@ class LoanModel(Base):
     regular_installment_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False)
     final_installment_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False)
     start_date = Column(Date, nullable=False)
-    first_payment_date = Column(Date, nullable=False)
-    maturity_date = Column(Date, nullable=False)
+    first_payment_date = Column(Date, index=True, nullable=False)
+    maturity_date = Column(Date, index=True, nullable=False)
     unpaid_principal_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
     remaining_contractual_interest_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
     remaining_contract_total_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
@@ -1082,7 +1082,7 @@ class BrokerSubmissionModel(Base):
     __tablename__ = "broker_submissions"
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
-    broker_case_id = Column(Integer, index=True, nullable=False)
+    broker_case_id = Column(Integer, nullable=False)
     lender_id = Column(Integer, index=True, nullable=False)
     status = Column(String(30), default="DRAFT", server_default="DRAFT", index=True, nullable=False)
     external_reference = Column(String(120), nullable=True)
@@ -1173,6 +1173,7 @@ class BrokerSubmissionModel(Base):
             "offered_commission_bps IS NULL OR (offered_commission_bps >= 0 AND offered_commission_bps <= 5000)",
             name="ck_broker_submissions_commission_bps_range",
         ),
+        Index("ix_broker_submissions_case_id", "broker_case_id"),
         Index(
             "uq_broker_submissions_selected_per_case",
             "tenant_id",

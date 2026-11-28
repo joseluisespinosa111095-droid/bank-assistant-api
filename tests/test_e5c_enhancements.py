@@ -86,8 +86,8 @@ def test_01_migration_015_upgrade_downgrade_and_pg_offline_sql(tmp_path):
             )
         eng.dispose()
 
-        # Upgrade 014 -> head (015)
-        command.upgrade(cfg, "head")
+        # Upgrade 014 -> 015
+        command.upgrade(cfg, "015")
         eng = create_engine(db_url)
         insp = inspect(eng)
         lead_cols = {c["name"] for c in insp.get_columns("leads")}
@@ -116,7 +116,7 @@ def test_01_migration_015_upgrade_downgrade_and_pg_offline_sql(tmp_path):
         eng.dispose()
 
         # Re-upgrade 014 -> 015
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "015")
 
         # Offline PostgreSQL SQL verification
         env_pg = os.environ.copy()
