@@ -258,8 +258,8 @@
                         document.getElementById('btn-new-customer')?.classList.toggle('hidden', !canWriteOrigination);
                         document.getElementById('btn-edit-customer')?.classList.toggle('hidden', !canWriteOrigination);
                         document.getElementById('btn-new-lead')?.classList.toggle('hidden', !canWriteOrigination);
-                        document.getElementById('top-btn-new-lead')?.classList.toggle('hidden', !canWriteOrigination);
-                        document.getElementById('top-btn-new-customer')?.classList.toggle('hidden', !canWriteOrigination);
+                        document.getElementById('top-btn-new-lead')?.classList.toggle('module-hidden', !canWriteOrigination);
+                        document.getElementById('top-btn-new-customer')?.classList.toggle('module-hidden', !canWriteOrigination);
                         document.getElementById('btn-new-loan')?.classList.toggle('hidden', !(canWriteOrigination && hasLending));
                         document.getElementById('btn-customer-new-loan')?.classList.toggle('hidden', !(canWriteOrigination && hasLending));
                         document.getElementById('top-btn-new-broker-case')?.classList.toggle('module-hidden', !(canWriteOrigination && hasBroker));

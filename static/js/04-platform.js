@@ -157,7 +157,7 @@
                 if (topbarContext) topbarContext.innerText = `${platformName} /`;
                 if (headerRoleBadge) {
                     headerRoleBadge.innerText = 'SUPERADMIN';
-                    headerRoleBadge.className = 'bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase';
+                    headerRoleBadge.className = 'hidden sm:inline-flex bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0';
                 }
                 if (profileRoleBadge) {
                     profileRoleBadge.innerText = 'SUPERADMIN';
@@ -188,7 +188,7 @@
                 if (topbarContext) topbarContext.innerText = orgName ? `${orgName} /` : 'NURA CRM /';
                 if (headerRoleBadge) {
                     headerRoleBadge.innerText = user ? user.role : 'TEAM';
-                    headerRoleBadge.className = 'bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase';
+                    headerRoleBadge.className = 'hidden sm:inline-flex bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0';
                 }
                 if (profileRoleBadge) {
                     profileRoleBadge.innerText = user ? user.role : 'Active';

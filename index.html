@@ -275,8 +275,8 @@
 
                 <!-- TOP HEADER BAR -->
                 <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-3.5 no-print">
-                    <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-4">
-                        <div class="flex items-center gap-3 min-w-0">
+                    <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-3 sm:gap-4">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
                             <button type="button" id="mobile-drawer-open-btn" onclick="openMobileDrawer()" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false" class="lg:hidden p-2 -ml-1 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-sm shrink-0">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
                             </button>
@@ -284,22 +284,22 @@
                                 <div class="h-10 w-10 rounded-full bg-slate-900 flex items-center justify-center text-white font-bold text-sm shadow-sm border border-slate-700" id="user-initials">US</div>
                                 <div class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 bg-emerald-500 rounded-full border-2 border-white" title="Secure Session"></div>
                             </div>
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span id="topbar-context-label" class="text-[10px] font-bold uppercase tracking-widest text-slate-400 hidden sm:inline">NURA CRM /</span>
-                                    <h2 id="topbar-section-title" class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Dashboard</h2>
-                                    <span id="header-role-badge" class="bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">TEAM</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span id="topbar-context-label" class="text-[10px] font-bold uppercase tracking-widest text-slate-400 hidden sm:inline shrink-0">NURA CRM /</span>
+                                    <h2 id="topbar-section-title" class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">Dashboard</h2>
+                                    <span id="header-role-badge" class="hidden sm:inline-flex bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0">TEAM</span>
                                 </div>
-                                <p id="user-email-display" class="text-[11px] font-medium text-slate-500 truncate max-w-[200px] sm:max-w-[320px]">user@bank.com</p>
+                                <p id="user-email-display" class="text-[11px] font-medium text-slate-500 truncate max-w-full sm:max-w-[320px]">user@bank.com</p>
                             </div>
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
                             <div id="topbar-commercial-actions" class="flex items-center gap-2">
-                                <button type="button" id="top-btn-new-lead" onclick="openLeadFormModal('create')" class="hidden sm:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition shadow-sm">
+                                <button type="button" id="top-btn-new-lead" data-responsive-display="true" onclick="openLeadFormModal('create')" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition shadow-sm">
                                     <span>+ New Lead</span>
                                 </button>
-                                <button type="button" id="top-btn-new-customer" onclick="openCustomerFormModal('create')" class="hidden sm:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
+                                <button type="button" id="top-btn-new-customer" data-responsive-display="true" onclick="openCustomerFormModal('create')" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
                                     <span>+ New Customer</span>
                                 </button>
                                 <button type="button" id="top-btn-simulator" data-responsive-display="true" onclick="switchTab('simulator')" class="lending-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
@@ -308,12 +308,12 @@
                                 <button type="button" id="top-btn-new-broker-case" data-responsive-display="true" onclick="openBrokerCaseModal()" class="broker-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">
                                     <span>+ Broker Case</span>
                                 </button>
-                                <button type="button" onclick="switchTab('ia')" class="lg:hidden py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs flex items-center gap-1.5 transition">
+                                <button type="button" onclick="switchTab('ia')" class="hidden py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs items-center gap-1.5 transition">
                                     <span class="hidden sm:inline">Nura Assistant</span>
                                     <span class="sm:hidden">Nura</span>
                                 </button>
                             </div>
-                            <button type="button" onclick="cerrarSesion()" class="lg:hidden p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm text-xs font-semibold px-3 flex items-center gap-1.5">
+                            <button type="button" onclick="cerrarSesion()" class="hidden p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm text-xs font-semibold px-3 items-center gap-1.5">
                                 <span class="hidden sm:inline">Sign Out</span>
                                 <span class="sm:hidden">Exit</span>
                             </button>
@@ -4367,8 +4367,8 @@
     <script src="/static/js/00-ui-kit.js?v=20261128-ux4"></script>
     <script src="/static/js/01-financial-engine.js?v=20261126-e4b3"></script>
     <script src="/static/js/02-http-i18n.js?v=20261128-ux2"></script>
-    <script src="/static/js/03-core-auth.js?v=20261128-ux5"></script>
-    <script src="/static/js/04-platform.js?v=20261128-ux4"></script>
+    <script src="/static/js/03-core-auth.js?v=20261128-ux5b"></script>
+    <script src="/static/js/04-platform.js?v=20261128-ux5b"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261128-ux4"></script>
     <script src="/static/js/06-leads.js?v=20261128-ux4"></script>
     <script src="/static/js/07-loans-payments.js?v=20261128-ux4"></script>
