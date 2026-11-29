@@ -619,9 +619,11 @@
             };
             Object.entries(btns).forEach(([k, btn]) => {
                 if (!btn) return;
-                btn.className = (k === effective)
+                const isSelected = (k === effective);
+                btn.className = isSelected
                     ? 'py-2 px-4 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm'
                     : 'py-2 px-4 rounded-xl text-xs font-semibold transition-all text-slate-500 hover:text-slate-800';
+                btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
             });
 
             if (effective === 'pipeline') {

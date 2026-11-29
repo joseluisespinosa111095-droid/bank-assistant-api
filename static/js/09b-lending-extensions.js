@@ -711,14 +711,26 @@ function switchLoansSubView(subView, triggerLoad = true) {
     if (activeLoansSubView === 'collections') {
         bookView?.classList.add('hidden');
         colView?.classList.remove('hidden');
-        if (colBtn) colBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
-        if (bookBtn) bookBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+        if (colBtn) {
+            colBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+            colBtn.setAttribute('aria-selected', 'true');
+        }
+        if (bookBtn) {
+            bookBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+            bookBtn.setAttribute('aria-selected', 'false');
+        }
         if (triggerLoad) loadCollectionsQueue(activeCollectionsBucket);
     } else {
         colView?.classList.add('hidden');
         bookView?.classList.remove('hidden');
-        if (bookBtn) bookBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
-        if (colBtn) colBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+        if (bookBtn) {
+            bookBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+            bookBtn.setAttribute('aria-selected', 'true');
+        }
+        if (colBtn) {
+            colBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+            colBtn.setAttribute('aria-selected', 'false');
+        }
         if (triggerLoad && typeof loadLoans === 'function') loadLoans(currentLoansPage || 1);
     }
 }

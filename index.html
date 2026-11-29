@@ -68,12 +68,12 @@
             <!-- LOGIN FORM VIEW -->
             <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3.5 text-xs">
                 <div>
-                    <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Email Address</label>
+                    <label for="auth-email" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Email Address</label>
                     <input type="email" id="auth-email" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="name@email.com">
                 </div>
                 <div>
                     <div class="flex items-center justify-between mb-1">
-                        <label class="block text-[10px] font-semibold text-slate-500 uppercase">Password</label>
+                        <label for="auth-password" class="block text-[10px] font-semibold text-slate-500 uppercase">Password</label>
                         <button type="button" onclick="showAuthSubView('forgot')" class="text-[11px] font-semibold text-brand-600 hover:underline">Forgot Password?</button>
                     </div>
                     <input type="password" id="auth-password" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="••••••••">
@@ -90,7 +90,7 @@
                 <div id="forgot-alert-box" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs"></div>
                 <form id="forgot-form" onsubmit="handlePasswordResetRequest(event)" class="space-y-3.5">
                     <div>
-                        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Account Email Address</label>
+                        <label for="forgot-email" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Account Email Address</label>
                         <input type="email" id="forgot-email" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="name@email.com">
                     </div>
                     <button type="submit" id="forgot-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs">Send Recovery Instructions</button>
@@ -110,11 +110,11 @@
                 <form id="reset-confirm-form" onsubmit="handlePasswordResetConfirm(event)" class="space-y-3.5">
                     <input type="hidden" id="reset-token-input">
                     <div>
-                        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">New Password *</label>
+                        <label for="reset-new-pw" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">New Password *</label>
                         <input type="password" id="reset-new-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="Minimum 8 characters">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Confirm New Password *</label>
+                        <label for="reset-confirm-pw" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Confirm New Password *</label>
                         <input type="password" id="reset-confirm-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="Re-enter new password">
                     </div>
                     <button type="submit" id="reset-confirm-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs">Update Password &amp; Sign In</button>
@@ -558,13 +558,13 @@
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <div class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-3 gap-1" role="tablist">
-                                        <button type="button" id="seg-pipeline-btn" onclick="switchLeadsSubView('pipeline')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
+                                        <button type="button" id="seg-pipeline-btn" role="tab" aria-selected="true" onclick="switchLeadsSubView('pipeline')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
                                             Pipeline Stages
                                         </button>
-                                        <button type="button" id="seg-calllist-btn" onclick="switchLeadsSubView('call-list')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">
+                                        <button type="button" id="seg-calllist-btn" role="tab" aria-selected="false" onclick="switchLeadsSubView('call-list')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">
                                             Call List & Follow-ups
                                         </button>
-                                        <button type="button" id="seg-leads-calendar-btn" onclick="switchLeadsSubView('calendar')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">
+                                        <button type="button" id="seg-leads-calendar-btn" role="tab" aria-selected="false" onclick="switchLeadsSubView('calendar')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">
                                             Calendar
                                         </button>
                                     </div>
@@ -899,13 +899,13 @@
                             </div>
 
                             <!-- Profile Sub-Tabs Navigation -->
-                            <div class="flex gap-1.5 overflow-x-auto no-scrollbar bg-slate-200/70 p-1.5 rounded-2xl text-xs">
-                                <button type="button" id="ctab-btn-personal" onclick="switchCustomerProfileTab('personal')" class="py-2 px-4 rounded-xl font-semibold bg-white text-slate-900 shadow-sm whitespace-nowrap">A. Personal Information</button>
-                                <button type="button" id="ctab-btn-summary" onclick="switchCustomerProfileTab('summary')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">B. Credit Summary</button>
-                                <button type="button" id="ctab-btn-loans" onclick="switchCustomerProfileTab('loans')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">C. Loans (0)</button>
-                                <button type="button" id="ctab-btn-broker" onclick="switchCustomerProfileTab('broker')" class="broker-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Broker (0)</button>
-                                <button type="button" id="ctab-btn-interactions" onclick="switchCustomerProfileTab('interactions')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">D. Interactions & Notes</button>
-                                <button type="button" id="ctab-btn-documents" onclick="switchCustomerProfileTab('documents')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">E. Documents (KYC)</button>
+                            <div class="flex gap-1.5 overflow-x-auto no-scrollbar bg-slate-200/70 p-1.5 rounded-2xl text-xs" role="tablist">
+                                <button type="button" id="ctab-btn-personal" role="tab" aria-selected="true" onclick="switchCustomerProfileTab('personal')" class="py-2 px-4 rounded-xl font-semibold bg-white text-slate-900 shadow-sm whitespace-nowrap">A. Personal Information</button>
+                                <button type="button" id="ctab-btn-summary" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('summary')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">B. Credit Summary</button>
+                                <button type="button" id="ctab-btn-loans" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('loans')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">C. Loans (0)</button>
+                                <button type="button" id="ctab-btn-broker" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('broker')" class="broker-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Broker (0)</button>
+                                <button type="button" id="ctab-btn-interactions" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('interactions')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">D. Interactions & Notes</button>
+                                <button type="button" id="ctab-btn-documents" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('documents')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">E. Documents (KYC)</button>
                             </div>
 
                             <!-- TAB A: PERSONAL / CORPORATE INFORMATION -->
@@ -1144,7 +1144,7 @@
                                 <form id="customer-interaction-form" onsubmit="handleCustomerInteractionSubmit(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs">
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                         <div>
-                                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Interaction Type</label>
+                                            <label for="ci-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Interaction Type</label>
                                             <select id="ci-type" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-semibold">
                                                 <option value="NOTE">NOTE (Internal / File Note)</option>
                                                 <option value="CALL">CALL (Phone Call)</option>
@@ -1154,14 +1154,14 @@
                                             </select>
                                         </div>
                                         <div>
-                                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Visibility</label>
+                                            <label for="ci-visibility" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Visibility</label>
                                             <select id="ci-visibility" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-semibold">
                                                 <option value="INTERNAL">INTERNAL (Team Only)</option>
                                                 <option value="CUSTOMER_FACING">CUSTOMER_FACING</option>
                                             </select>
                                         </div>
                                         <div>
-                                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call Outcome (Optional)</label>
+                                            <label for="ci-outcome" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call Outcome (Optional)</label>
                                             <select id="ci-outcome" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-semibold">
                                                 <option value="">— None / General Note —</option>
                                                 <option value="ANSWERED">ANSWERED</option>
@@ -1195,7 +1195,7 @@
                                 
                                 <form id="document-upload-form" onsubmit="handleDocumentUpload(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs flex flex-col sm:flex-row gap-3 items-end">
                                     <div class="flex-1 w-full">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Document Type *</label>
+                                        <label for="doc-upload-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Document Type *</label>
                                         <select id="doc-upload-type" required class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-semibold">
                                             <option value="INE_ID">INE / Official ID</option>
                                             <option value="PROOF_OF_ADDRESS">Proof of Address</option>
@@ -1205,7 +1205,7 @@
                                         </select>
                                     </div>
                                     <div class="flex-1 w-full">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">File (PDF, JPG, PNG - Max 10MB) *</label>
+                                        <label for="doc-upload-file" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">File (PDF, JPG, PNG - Max 10MB) *</label>
                                         <input type="file" id="doc-upload-file" accept=".pdf,.jpg,.jpeg,.png,.webp" required class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
                                     </div>
                                     <button type="submit" id="doc-upload-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs w-full sm:w-auto shrink-0">Upload to DB</button>
@@ -1244,10 +1244,10 @@
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <div class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1" role="tablist">
-                                        <button type="button" id="seg-loans-book-btn" onclick="switchLoansSubView('book')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
+                                        <button type="button" id="seg-loans-book-btn" role="tab" aria-selected="true" onclick="switchLoansSubView('book')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
                                             Book of Business
                                         </button>
-                                        <button type="button" id="seg-loans-col-btn" onclick="switchLoansSubView('collections')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+                                        <button type="button" id="seg-loans-col-btn" role="tab" aria-selected="false" onclick="switchLoansSubView('collections')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
                                             Collections Queue 📞
                                         </button>
                                     </div>
@@ -1830,41 +1830,41 @@
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                                     <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Credit Product</label>
+                                        <label for="sim-product" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Credit Product</label>
                                         <select id="sim-product" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                             <option value="Personal Loan">Personal Loan</option>
                                             <option value="Business Loan">Business Loan</option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-indigo-800 uppercase mb-1">Interest Calculation Method</label>
+                                        <label for="sim-interest-method" class="block text-[10px] font-bold text-indigo-800 uppercase mb-1">Interest Calculation Method</label>
                                         <select id="sim-interest-method" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold border-indigo-300 bg-indigo-50/40 text-indigo-950">
                                             <option value="FLAT_ORIGINAL_PRINCIPAL">Tasa Global / Flat (Capital Original)</option>
                                             <option value="DECLINING_BALANCE">Saldos Insolutos (Pagos Fijos / Francés)</option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Loan Amount (MXN)</label>
+                                        <label for="sim-principal" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Loan Amount (MXN)</label>
                                         <input type="number" id="sim-principal" value="50000" min="1000" max="10000000" step="500" oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Monthly Rate (%)</label>
+                                        <label for="sim-monthly-rate" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Monthly Rate (%)</label>
                                         <input type="number" id="sim-monthly-rate" value="10" min="0" max="100" step="0.5" oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Loan Term (Months)</label>
+                                        <label for="sim-interest-months" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Loan Term (Months)</label>
                                         <input type="number" id="sim-interest-months" value="4" min="1" max="24" step="1" oninput="const m = Math.max(1, Math.min(24, parseInt(this.value, 10) || 1)); document.getElementById('sim-term-weeks').value = NuraFinancialEngine.monthsToWeeks(m); runLoanSimulation();" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold border-blue-300 bg-blue-50/30">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Weekly Payments (Auto Calendar)</label>
+                                        <label for="sim-term-weeks" class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Weekly Payments (Auto Calendar)</label>
                                         <input type="number" id="sim-term-weeks" value="16" min="4" max="104" step="1" readonly tabindex="-1" class="w-full rounded-xl p-2.5 text-xs font-bold font-mono bg-slate-100 border border-slate-200 text-slate-600 cursor-not-allowed select-none">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Start Date</label>
+                                        <label for="sim-start-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Start Date</label>
                                         <input type="date" id="sim-start-date" onchange="handleStartDateChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Payment Date</label>
+                                        <label for="sim-first-payment-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Payment Date</label>
                                         <input type="date" id="sim-first-payment-date" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                                     </div>
                                 </div>
@@ -1997,10 +1997,10 @@
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <div class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-2 sm:grid-cols-4 gap-1" role="tablist">
-                                    <button type="button" id="seg-broker-cases-btn" onclick="switchBrokerSubView('cases')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Cases</button>
-                                    <button type="button" id="seg-broker-lenders-btn" onclick="switchBrokerSubView('lenders')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Lenders</button>
-                                    <button type="button" id="seg-broker-commissions-btn" onclick="switchBrokerSubView('commissions')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Commissions</button>
-                                    <button type="button" id="seg-broker-calendar-btn" onclick="switchBrokerSubView('calendar')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Calendar</button>
+                                    <button type="button" id="seg-broker-cases-btn" role="tab" aria-selected="true" onclick="switchBrokerSubView('cases')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">Cases</button>
+                                    <button type="button" id="seg-broker-lenders-btn" role="tab" aria-selected="false" onclick="switchBrokerSubView('lenders')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Lenders</button>
+                                    <button type="button" id="seg-broker-commissions-btn" role="tab" aria-selected="false" onclick="switchBrokerSubView('commissions')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Commissions</button>
+                                    <button type="button" id="seg-broker-calendar-btn" role="tab" aria-selected="false" onclick="switchBrokerSubView('calendar')" class="py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">Calendar</button>
                                 </div>
                                 <button type="button" onclick="loadBrokerWorkspace()" class="py-2.5 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">Refresh</button>
                                 <button type="button" id="btn-new-broker-lender" onclick="openBrokerLenderModal('create')" class="py-2.5 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">+ New Lender</button>
@@ -2484,7 +2484,7 @@
         <!-- ================================================================= -->
 
         <!-- LEAD CREATE / EDIT MODAL -->
-        <div id="lead-form-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="lead-form-modal" role="dialog" aria-modal="true" aria-labelledby="lead-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[620px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
@@ -2499,14 +2499,14 @@
                 <form id="lead-form" onsubmit="handleLeadFormSubmit(event)" class="space-y-3.5 text-xs">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
+                            <label for="lf-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
                             <select id="lf-entity-type" onchange="toggleLeadModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="INDIVIDUAL">Individual (Persona Física)</option>
                                 <option value="BUSINESS">Business (Persona Moral)</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Lead Source *</label>
+                            <label for="lf-source" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Lead Source *</label>
                             <select id="lf-source" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="DIRECT_OUTREACH">DIRECT_OUTREACH</option>
                                 <option value="REFERRAL">REFERRAL</option>
@@ -2518,7 +2518,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Priority *</label>
+                            <label for="lf-priority" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Priority *</label>
                             <select id="lf-priority" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="MEDIUM">MEDIUM</option>
                                 <option value="HIGH">HIGH</option>
@@ -2530,77 +2530,77 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div id="lf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
+                                <label for="lf-first-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
                                 <input type="text" id="lf-first-name" required maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
+                                <label for="lf-middle-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
                                 <input type="text" id="lf-middle-name" maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
+                                <label for="lf-last-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
                                 <input type="text" id="lf-last-name" required maxlength="75" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
                             </div>
                             <p id="lf-legacy-name-hint" class="hidden sm:col-span-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></p>
                         </div>
 
                         <div id="lf-business-name-group" class="hidden sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
+                            <label for="lf-full-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
                             <input type="text" id="lf-full-name" minlength="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Legal entity name">
                         </div>
 
                         <div id="lf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-blue-50/50 border border-blue-200/70">
                             <div>
-                                <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative</label>
+                                <label for="lf-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative</label>
                                 <input type="text" id="lf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
+                                <label for="lf-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
                                 <input type="text" id="lf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial name">
                             </div>
                         </div>
 
                         <div id="lf-curp-group">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
+                            <label for="lf-curp" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
                             <input type="text" id="lf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC) (Optional)</label>
+                            <label for="lf-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC) (Optional)</label>
                             <input type="text" id="lf-rfc" maxlength="20" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional RFC">
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
+                            <label for="lf-phone" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
                             <input type="text" id="lf-phone" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
+                            <label for="lf-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
                             <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="prospect@email.com">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Interest *</label>
+                            <label for="lf-product" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Interest *</label>
                             <select id="lf-product" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="Personal Loan">Personal Loan</option>
                                 <option value="Business Loan">Business Loan</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN Pesos)</label>
+                            <label for="lf-amount-pesos" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN Pesos)</label>
                             <input type="number" id="lf-amount-pesos" min="0" step="100" value="50000" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
+                            <label for="lf-followup" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
                             <input type="datetime-local" id="lf-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
+                            <label for="lf-followup-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
                             <select id="lf-followup-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="CALL">Phone Call</option>
                                 <option value="MEETING">In-Person Appointment</option>
                             </select>
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Initial Qualification Notes</label>
+                            <label for="lf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Initial Qualification Notes</label>
                             <textarea id="lf-notes" rows="2" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Context, credit need, or referral details..."></textarea>
                         </div>
                     </div>
@@ -2616,14 +2616,14 @@
         <!-- ================================================================= -->
         <!-- STAGE 4 (BLOCK E): LOAN ORIGINATION MODAL (UX REFINED)            -->
         <!-- ================================================================= -->
-        <div id="loan-origination-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-3 sm:p-4 no-print">
+        <div id="loan-origination-modal" role="dialog" aria-modal="true" aria-labelledby="loan-origination-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-3 sm:p-4 no-print">
             <div class="bg-white rounded-3xl w-full max-w-[960px] max-h-[92vh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
 
                 <!-- MODAL STICKY HEADER & 3-STAGE VISUAL INDICATOR -->
                 <div class="px-5 sm:px-6 py-4 border-b border-slate-200/80 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
                     <div>
                         <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">Originate New Loan Contract</h3>
+                            <h3 id="loan-origination-modal-title" class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">Originate New Loan Contract</h3>
                             <span class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Initial Status: DRAFT</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Complete borrower selection, contractual parameters, and schedule review before creating the PostgreSQL record</p>
@@ -2698,7 +2698,7 @@
                                 <!-- Group 1: Product, Interest Method, Principal & Rate -->
                                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
                                     <div class="sm:col-span-3">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">1. Credit Product *</label>
+                                        <label for="lo-product" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">1. Credit Product *</label>
                                         <select id="lo-product" onchange="onLoanOriginationParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                             <option value="Personal Loan">Personal Loan</option>
                                             <option value="Business Loan">Business Loan</option>
@@ -2707,7 +2707,7 @@
                                     </div>
 
                                     <div class="sm:col-span-3">
-                                        <label class="block text-[10px] font-bold text-indigo-800 uppercase mb-1">Interest Method *</label>
+                                        <label for="lo-interest-method" class="block text-[10px] font-bold text-indigo-800 uppercase mb-1">Interest Method *</label>
                                         <select id="lo-interest-method" onchange="onLoanOriginationParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold border-indigo-300 bg-indigo-50/40 text-indigo-950">
                                             <option value="FLAT_ORIGINAL_PRINCIPAL">Tasa Global / Flat</option>
                                             <option value="DECLINING_BALANCE">Saldos Insolutos</option>
@@ -2716,13 +2716,13 @@
                                     </div>
 
                                     <div class="sm:col-span-3">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">2. Principal Amount (MXN) *</label>
+                                        <label for="lo-principal" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">2. Principal Amount (MXN) *</label>
                                         <input type="number" id="lo-principal" required min="1" max="10000000" step="0.01" value="50000" oninput="onLoanOriginationParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold font-mono text-slate-900">
                                         <span class="text-[10px] text-slate-400 mt-0.5 block">$1.00 – $10,000,000.00 MXN</span>
                                     </div>
 
                                     <div class="sm:col-span-3">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">3. Monthly Rate (%) *</label>
+                                        <label for="lo-rate" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">3. Monthly Rate (%) *</label>
                                         <input type="number" id="lo-rate" required min="0" max="100" step="0.01" value="10" oninput="onLoanOriginationParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold font-mono text-slate-900">
                                         <span class="text-[10px] text-slate-400 mt-0.5 block">0.00% to 100.00% / month</span>
                                     </div>
@@ -2745,12 +2745,12 @@
 
                                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
                                         <div class="sm:col-span-4">
-                                            <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">4. Loan Term (Months) *</label>
+                                            <label for="lo-interest-months" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">4. Loan Term (Months) *</label>
                                             <input type="number" id="lo-interest-months" required min="1" max="24" step="1" value="4" oninput="const m = Math.max(1, Math.min(24, parseInt(this.value, 10) || 1)); document.getElementById('lo-term-weeks').value = NuraFinancialEngine.monthsToWeeks(m); onLoanOriginationParamChange();" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-extrabold font-mono border-blue-300">
                                             <span class="text-[10px] text-slate-400 mt-0.5 block">1 to 24 months (max 104 wks)</span>
                                         </div>
                                         <div class="sm:col-span-4">
-                                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Weekly Installments (Auto)</label>
+                                            <label for="lo-term-weeks" class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Weekly Installments (Auto)</label>
                                             <input type="number" id="lo-term-weeks" required min="4" max="104" step="1" value="16" readonly tabindex="-1" class="w-full rounded-xl p-2.5 text-xs font-bold font-mono bg-slate-100 border border-slate-200 text-slate-600 cursor-not-allowed select-none">
                                             <span class="text-[10px] text-slate-400 mt-0.5 block">1–4m: ×4 | 5–24m: 52w/yr</span>
                                         </div>
@@ -2768,17 +2768,17 @@
                                 <!-- Group 3: Contractual Dates & Origination Notes -->
                                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
                                     <div class="sm:col-span-3">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">6. Contract Start Date *</label>
+                                        <label for="lo-start-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">6. Contract Start Date *</label>
                                         <input type="date" id="lo-start-date" required onchange="handleLoanOriginationStartDateChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono">
                                     </div>
 
                                     <div class="sm:col-span-3">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">7. First Payment Due *</label>
+                                        <label for="lo-first-payment-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">7. First Payment Due *</label>
                                         <input type="date" id="lo-first-payment-date" required onchange="onLoanOriginationParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono">
                                     </div>
 
                                     <div class="sm:col-span-6">
-                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">8. Origination File Notes (Optional)</label>
+                                        <label for="lo-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">8. Origination File Notes (Optional)</label>
                                         <textarea id="lo-notes" rows="1" maxlength="1000" oninput="onLoanOriginationParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Credit purpose, collateral notes, or special underwriting remarks..."></textarea>
                                     </div>
                                 </div>
@@ -2896,16 +2896,16 @@
         <!-- PROFILE DETAIL MODAL -->
 
         <!-- LEAD STAGE TRANSITION MODAL -->
-        <div id="lead-stage-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4">
+        <div id="lead-stage-modal" role="dialog" aria-modal="true" aria-labelledby="lead-stage-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-sm">Update Pipeline Stage</h3>
+                    <h3 id="lead-stage-modal-title" class="font-bold text-slate-900 text-sm">Update Pipeline Stage</h3>
                     <button type="button" onclick="closeLeadStageModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <div id="lead-stage-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
                 <form onsubmit="handleLeadStageSubmit(event)" class="space-y-3 text-xs">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Stage *</label>
+                        <label for="ls-new-stage" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Stage *</label>
                         <select id="ls-new-stage" onchange="toggleStageModalRequirements()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                             <option value="NEW">NEW</option>
                             <option value="CONTACT_ATTEMPTED">CONTACT_ATTEMPTED</option>
@@ -2919,15 +2919,15 @@
                         </select>
                     </div>
                     <div id="ls-lost-group" class="hidden">
-                        <label class="block text-[10px] font-bold text-red-600 uppercase mb-1">Lost Reason *</label>
+                        <label for="ls-lost-reason" class="block text-[10px] font-bold text-red-600 uppercase mb-1">Lost Reason *</label>
                         <input type="text" id="ls-lost-reason" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="e.g., Rate too high, Declined underwriting, Unreachable">
                     </div>
                     <div id="ls-followup-group" class="hidden">
-                        <label class="block text-[10px] font-bold text-amber-800 uppercase mb-1">Next Follow-up Date/Time *</label>
+                        <label for="ls-followup" class="block text-[10px] font-bold text-amber-800 uppercase mb-1">Next Follow-up Date/Time *</label>
                         <input type="datetime-local" id="ls-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Transition Note</label>
+                        <label for="ls-note" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Transition Note</label>
                         <textarea id="ls-note" rows="2" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional reason or context for stage change..."></textarea>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
@@ -2939,17 +2939,17 @@
         </div>
 
         <!-- LEAD CALL / INTERACTION MODAL -->
-        <div id="lead-interaction-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4">
+        <div id="lead-interaction-modal" role="dialog" aria-modal="true" aria-labelledby="lead-interaction-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-sm">Log Call Outcome or Interaction</h3>
+                    <h3 id="lead-interaction-modal-title" class="font-bold text-slate-900 text-sm">Log Call Outcome or Interaction</h3>
                     <button type="button" onclick="closeLeadInteractionModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <div id="lead-int-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
                 <form onsubmit="handleLeadInteractionSubmit(event)" class="space-y-3 text-xs">
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Channel *</label>
+                            <label for="li-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Channel *</label>
                             <select id="li-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="CALL">CALL</option>
                                 <option value="WHATSAPP">WHATSAPP</option>
@@ -2959,7 +2959,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call Outcome</label>
+                            <label for="li-outcome" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call Outcome</label>
                             <select id="li-outcome" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="INTERESTED">INTERESTED</option>
                                 <option value="ANSWERED">ANSWERED</option>
@@ -2974,11 +2974,11 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
+                            <label for="li-followup" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
                             <input type="datetime-local" id="li-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
+                            <label for="li-followup-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
                             <select id="li-followup-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="CALL">Phone Call</option>
                                 <option value="MEETING">In-Person Appointment</option>
@@ -2986,7 +2986,7 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call / Interaction Notes *</label>
+                        <label for="li-content" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call / Interaction Notes *</label>
                         <textarea id="li-content" required minlength="2" rows="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Record what was discussed with the prospect..."></textarea>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
@@ -2998,11 +2998,11 @@
         </div>
 
         <!-- ATOMIC LEAD TO CUSTOMER CONVERSION MODAL -->
-        <div id="lead-convert-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[480px] shadow-2xl space-y-4">
+        <div id="lead-convert-modal" role="dialog" aria-modal="true" aria-labelledby="lead-convert-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[480px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                     <div>
-                        <h3 class="font-bold text-slate-900 text-sm">Convert Lead to Customer</h3>
+                        <h3 id="lead-convert-modal-title" class="font-bold text-slate-900 text-sm">Convert Lead to Customer</h3>
                         <p class="text-[11px] text-slate-500">Deduplicates against existing customers and transfers all call history</p>
                     </div>
                     <button type="button" onclick="closeLeadConvertModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
@@ -3010,7 +3010,7 @@
                 <div id="lead-convert-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
                 <form onsubmit="handleLeadConvertSubmit(event)" class="space-y-3 text-xs">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Customer Entity Type *</label>
+                        <label for="lc-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Customer Entity Type *</label>
                         <select id="lc-entity-type" onchange="toggleConvertModalFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                             <option value="INDIVIDUAL">Individual (Persona Física)</option>
                             <option value="BUSINESS">Business (Persona Moral)</option>
@@ -3018,24 +3018,24 @@
                     </div>
                     <div id="lc-business-group" class="hidden space-y-3 p-3 rounded-2xl bg-blue-50/50 border border-blue-200/70">
                         <div>
-                            <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Authorized Legal Representative *</label>
+                            <label for="lc-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Authorized Legal Representative *</label>
                             <input type="text" id="lc-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Required for Business customers">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
+                            <label for="lc-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
                             <input type="text" id="lc-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC)</label>
+                        <label for="lc-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC)</label>
                         <input type="text" id="lc-rfc" class="w-full fintech-input rounded-xl p-2.5 text-xs uppercase" placeholder="Optional RFC">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Residential / Fiscal Address</label>
+                        <label for="lc-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Residential / Fiscal Address</label>
                         <input type="text" id="lc-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional address">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Conversion Note</label>
+                        <label for="lc-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Conversion Note</label>
                         <input type="text" id="lc-notes" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional conversion note">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
@@ -3049,7 +3049,7 @@
         <!-- ================================================================= -->
         <!-- CUSTOMER CREATE / EDIT MODAL (STAGE 1)                            -->
         <!-- ================================================================= -->
-        <div id="customer-form-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="customer-form-modal" role="dialog" aria-modal="true" aria-labelledby="customer-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[640px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
@@ -3064,14 +3064,14 @@
                 <form id="customer-form" onsubmit="handleCustomerFormSubmit(event)" class="space-y-4 text-xs">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
+                            <label for="cf-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
                             <select id="cf-entity-type" onchange="toggleCustomerModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="INDIVIDUAL">Individual (Persona Física)</option>
                                 <option value="BUSINESS">Business (Persona Moral)</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Customer Status *</label>
+                            <label for="cf-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Customer Status *</label>
                             <select id="cf-status" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="ACTIVE">ACTIVE</option>
                                 <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
@@ -3079,7 +3079,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">KYC Verification *</label>
+                            <label for="cf-verification" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">KYC Verification *</label>
                             <select id="cf-verification" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
                                 <option value="VERIFIED">VERIFIED</option>
@@ -3091,77 +3091,77 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div id="cf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
+                                <label for="cf-first-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
                                 <input type="text" id="cf-first-name" required maxlength="50" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
+                                <label for="cf-middle-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
                                 <input type="text" id="cf-middle-name" maxlength="50" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional middle name">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
+                                <label for="cf-last-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
                                 <input type="text" id="cf-last-name" required maxlength="75" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
                             </div>
                             <p id="cf-legacy-name-hint" class="hidden sm:col-span-3 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5"></p>
                         </div>
                         <div id="cf-business-name-group" class="hidden sm:col-span-2">
-                            <label id="cf-name-label" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
+                            <label for="cf-full-name" id="cf-name-label" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
                             <input type="text" id="cf-full-name" minlength="3" maxlength="180" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Full legal name or Razón Social">
                         </div>
 
                         <div id="cf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/70">
                             <div>
-                                <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative Name *</label>
+                                <label for="cf-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative Name *</label>
                                 <input type="text" id="cf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
                             </div>
                             <div>
-                                <label class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
+                                <label for="cf-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
                                 <input type="text" id="cf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial brand name">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
+                            <label for="cf-phone-primary" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
                             <input type="text" id="cf-phone-primary" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Additional Phone Number</label>
+                            <label for="cf-phone-secondary" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Additional Phone Number</label>
                             <input type="text" id="cf-phone-secondary" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional secondary phone">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
+                            <label for="cf-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
                             <input type="email" id="cf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="customer@email.com">
                         </div>
                         <div id="cf-curp-group">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
+                            <label for="cf-curp" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
                             <input type="text" id="cf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC)</label>
+                            <label for="cf-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC)</label>
                             <input type="text" id="cf-rfc" class="w-full fintech-input rounded-xl p-2.5 text-xs uppercase" placeholder="Optional RFC">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date of Birth / Incorporation</label>
+                            <label for="cf-dob" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date of Birth / Incorporation</label>
                             <input type="date" id="cf-dob" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Activity Status</label>
+                            <label for="cf-emp-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Activity Status</label>
                             <input type="text" id="cf-emp-status" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Employed, Business Owner, etc.">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employer or Business Name</label>
+                            <label for="cf-employer" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employer or Business Name</label>
                             <input type="text" id="cf-employer" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Company or business name">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Occupation / Industry</label>
+                            <label for="cf-occupation" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Occupation / Industry</label>
                             <input type="text" id="cf-occupation" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Role or industry sector">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Residential / Fiscal Address</label>
+                            <label for="cf-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Residential / Fiscal Address</label>
                             <input type="text" id="cf-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Street, number, neighborhood, city, state, ZIP">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Business Address</label>
+                            <label for="cf-emp-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Business Address</label>
                             <input type="text" id="cf-emp-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Workplace or branch address">
                         </div>
                     </div>
@@ -3179,12 +3179,12 @@
         <!-- ================================================================= -->
 
         <!-- 1. LOAN APPROVAL MODAL (DRAFT -> APPROVED) -->
-        <div id="loan-approve-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-approve-modal" role="dialog" aria-modal="true" aria-labelledby="loan-approve-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[560px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Approve Credit Underwriting</h3>
+                            <h3 id="loan-approve-modal-title" class="font-extrabold text-slate-900 text-base">Approve Credit Underwriting</h3>
                             <span class="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">DRAFT → APPROVED</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Authorize contractual terms before bank disbursement and schedule activation</p>
@@ -3238,7 +3238,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Underwriting Approval Notes (Optional)</label>
+                        <label for="la-approval-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Underwriting Approval Notes (Optional)</label>
                         <textarea id="la-approval-notes" rows="2" maxlength="1000" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Record credit committee observations, income verification, or approval conditions..."></textarea>
                     </div>
 
@@ -3262,12 +3262,12 @@
         </div>
 
         <!-- 2. LOAN DISBURSEMENT & ACTIVATION MODAL (APPROVED -> ACTIVE) -->
-        <div id="loan-activate-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-activate-modal" role="dialog" aria-modal="true" aria-labelledby="loan-activate-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[600px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Record Disbursement &amp; Activate Loan</h3>
+                            <h3 id="loan-activate-modal-title" class="font-extrabold text-slate-900 text-base">Record Disbursement &amp; Activate Loan</h3>
                             <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">APPROVED → ACTIVE</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Register verified payout details to activate accounting balances and installment collection</p>
@@ -3309,7 +3309,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Disbursement Method *</label>
+                            <label for="ldisb-method" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Disbursement Method *</label>
                             <select id="ldisb-method" required class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="SPEI_TRANSFER">SPEI_TRANSFER (Electronic Transfer)</option>
                                 <option value="BANK_DEPOSIT">BANK_DEPOSIT (Branch / Cash Deposit)</option>
@@ -3319,18 +3319,18 @@
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Disbursement Date &amp; Time (Optional)</label>
+                            <label for="ldisb-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Disbursement Date &amp; Time (Optional)</label>
                             <input type="datetime-local" id="ldisb-date" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono">
                             <span class="text-[10px] text-slate-400 mt-0.5 block">Defaults to current server time if blank</span>
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bank Reference / Tracking Key (Clave de Rastreo / Folio) *</label>
+                            <label for="ldisb-reference" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bank Reference / Tracking Key (Clave de Rastreo / Folio) *</label>
                             <input type="text" id="ldisb-reference" required minlength="3" maxlength="120" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono font-bold" placeholder="e.g., SPEI-20261103-994812 or Receipt #0042 (min. 3 chars)">
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Disbursement Operational Notes (Optional)</label>
+                            <label for="ldisb-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Disbursement Operational Notes (Optional)</label>
                             <textarea id="ldisb-notes" rows="2" maxlength="1000" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Originating bank account, beneficiary CLABE last digits, or delivery observations..."></textarea>
                         </div>
                     </div>
@@ -3358,12 +3358,12 @@
         </div>
 
         <!-- 3. LOAN CANCELLATION MODAL (DRAFT / APPROVED -> CANCELLED) -->
-        <div id="loan-cancel-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-cancel-modal" role="dialog" aria-modal="true" aria-labelledby="loan-cancel-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[500px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Cancel Pre-Disbursement Loan</h3>
+                            <h3 id="loan-cancel-modal-title" class="font-extrabold text-slate-900 text-base">Cancel Pre-Disbursement Loan</h3>
                             <span class="bg-red-50 text-red-700 border border-red-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">→ CANCELLED</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Permanently void a DRAFT or APPROVED loan prior to disbursement</p>
@@ -3386,7 +3386,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-[10px] font-bold text-red-700 uppercase mb-1">Mandatory Cancellation Reason *</label>
+                        <label for="lcanc-reason" class="block text-[10px] font-bold text-red-700 uppercase mb-1">Mandatory Cancellation Reason *</label>
                         <textarea id="lcanc-reason" required minlength="3" maxlength="255" rows="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="State the reason for cancelling this loan (min. 3 characters, e.g., Borrower withdrew request, Failed KYC verification, Terms renegotiated)..."></textarea>
                     </div>
 
@@ -3410,12 +3410,12 @@
         </div>
 
         <!-- 4. RECORD LOAN PAYMENT MODAL (STAGE 5 / BLOCK G) -->
-        <div id="loan-payment-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-payment-modal" role="dialog" aria-modal="true" aria-labelledby="loan-payment-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[540px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Record Loan Payment Receipt</h3>
+                            <h3 id="loan-payment-modal-title" class="font-extrabold text-slate-900 text-base">Record Loan Payment Receipt</h3>
                             <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">WATERFALL LEDGER</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Allocates chronologically to oldest unpaid installments (Interest first, then Principal)</p>
@@ -3470,12 +3470,12 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Amount Received (MXN) *</label>
+                            <label for="lpay-amount" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Amount Received (MXN) *</label>
                             <input type="number" id="lpay-amount" required min="0.01" step="0.01" oninput="onLoanPaymentParamChange()" class="w-full fintech-input rounded-xl p-3 text-sm font-extrabold font-mono text-slate-900" placeholder="0.00">
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Method *</label>
+                            <label for="lpay-method" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Method *</label>
                             <select id="lpay-method" required onchange="onLoanPaymentParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="SPEI_TRANSFER">SPEI_TRANSFER (Electronic Transfer)</option>
                                 <option value="BANK_DEPOSIT">BANK_DEPOSIT (Branch Deposit)</option>
@@ -3485,17 +3485,17 @@
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Effective Date &amp; Time (Optional)</label>
+                            <label for="lpay-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Effective Date &amp; Time (Optional)</label>
                             <input type="datetime-local" id="lpay-date" onchange="onLoanPaymentParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono">
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bank Reference / Tracking Key (Clave de Rastreo / Folio)</label>
+                            <label for="lpay-reference" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bank Reference / Tracking Key (Clave de Rastreo / Folio)</label>
                             <input type="text" id="lpay-reference" maxlength="120" oninput="onLoanPaymentParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono font-bold" placeholder="e.g., SPEI-20261107-00192 or Receipt #104">
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Collection Notes (Optional)</label>
+                            <label for="lpay-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Collection Notes (Optional)</label>
                             <textarea id="lpay-notes" rows="2" maxlength="1000" oninput="onLoanPaymentParamChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional payment observations..."></textarea>
                         </div>
                     </div>
@@ -3520,12 +3520,12 @@
         </div>
 
         <!-- 5. REVERSE LOAN PAYMENT MODAL (OWNER_ADMIN LIFO ONLY) -->
-        <div id="loan-reversal-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-reversal-modal" role="dialog" aria-modal="true" aria-labelledby="loan-reversal-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[480px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Reverse Posted Payment</h3>
+                            <h3 id="loan-reversal-modal-title" class="font-extrabold text-slate-900 text-base">Reverse Posted Payment</h3>
                             <span class="bg-red-50 text-red-700 border border-red-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">POSTED → REVERSED</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Controlled LIFO reversal • Restores exact prior loan and installment balances</p>
@@ -3545,7 +3545,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-[10px] font-bold text-red-700 uppercase mb-1">Mandatory Reversal Reason *</label>
+                        <label for="lrev-reason" class="block text-[10px] font-bold text-red-700 uppercase mb-1">Mandatory Reversal Reason *</label>
                         <textarea id="lrev-reason" required minlength="3" maxlength="255" rows="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="State the reason for reversing this payment (min. 3 characters, e.g., Returned check, Duplicate entry, Incorrect amount)..."></textarea>
                     </div>
 
@@ -3569,12 +3569,12 @@
         </div>
 
         <!-- 6. MARK LOAN DEFAULTED MODAL (BLOCK J) -->
-        <div id="loan-default-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-default-modal" role="dialog" aria-modal="true" aria-labelledby="loan-default-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[500px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Transition to DEFAULTED</h3>
+                            <h3 id="loan-default-modal-title" class="font-extrabold text-slate-900 text-base">Transition to DEFAULTED</h3>
                             <span class="bg-rose-50 text-rose-800 border border-rose-300 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">ACTIVE → DEFAULTED</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Declare severely delinquent loan as defaulted cartera vencida</p>
@@ -3599,7 +3599,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-[10px] font-bold text-rose-900 uppercase mb-1">Mandatory Default / Castigo Reason (min. 5 chars) *</label>
+                        <label for="ldef-reason" class="block text-[10px] font-bold text-rose-900 uppercase mb-1">Mandatory Default / Castigo Reason (min. 5 chars) *</label>
                         <textarea id="ldef-reason" required minlength="5" maxlength="500" rows="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="e.g., Unreachable after 90 days past due, borrower refusal to pay, legal recovery initiated..."></textarea>
                     </div>
 
@@ -3623,12 +3623,12 @@
         </div>
 
         <!-- 7. RECORD LOAN COLLECTION CALL / PROMISE MODAL (BLOCK J) -->
-        <div id="loan-collection-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="loan-collection-modal" role="dialog" aria-modal="true" aria-labelledby="loan-collection-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[520px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-extrabold text-slate-900 text-base">Log Collection &amp; Promise of Payment</h3>
+                            <h3 id="loan-collection-modal-title" class="font-extrabold text-slate-900 text-base">Log Collection &amp; Promise of Payment</h3>
                             <span class="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">COLLECTIONS</span>
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">Record borrower interaction, payment commitment and callback schedule</p>
@@ -3652,7 +3652,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Channel *</label>
+                            <label for="lcol-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Channel *</label>
                             <select id="lcol-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="CALL">CALL (Phone Call)</option>
                                 <option value="WHATSAPP">WHATSAPP</option>
@@ -3662,7 +3662,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call / Collection Outcome *</label>
+                            <label for="lcol-outcome" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Call / Collection Outcome *</label>
                             <select id="lcol-outcome" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                 <option value="INTERESTED">PROMISE OF PAYMENT (Compromiso)</option>
                                 <option value="FOLLOW_UP_REQUIRED">FOLLOW_UP_REQUIRED</option>
@@ -3675,15 +3675,15 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-emerald-800 uppercase mb-1">Promised Payment Amount (MXN)</label>
+                            <label for="lcol-promised" class="block text-[10px] font-bold text-emerald-800 uppercase mb-1">Promised Payment Amount (MXN)</label>
                             <input type="number" id="lcol-promised" min="0" step="0.01" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold font-mono" placeholder="0.00">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-amber-800 uppercase mb-1">Next Follow-up Call / Date</label>
+                            <label for="lcol-followup" class="block text-[10px] font-bold text-amber-800 uppercase mb-1">Next Follow-up Call / Date</label>
                             <input type="datetime-local" id="lcol-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Collection Observations &amp; Agreements *</label>
+                            <label for="lcol-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Collection Observations &amp; Agreements *</label>
                             <textarea id="lcol-notes" required minlength="3" maxlength="2000" rows="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Record agreement terms, borrower justification, promise date or reminder note..."></textarea>
                         </div>
                     </div>
@@ -3697,8 +3697,8 @@
         </div>
 
         <!-- PROFILE DETAIL MODAL -->
-        <div id="profile-detail-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-end sm:items-center justify-center opacity-0 transition-opacity duration-200 p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[400px] shadow-2xl transform translate-y-4 sm:translate-y-0 scale-95 transition-all duration-200" id="profile-detail-card">
+        <div id="profile-detail-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-end sm:items-center justify-center opacity-0 transition-opacity duration-200 p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[400px] shadow-2xl transform translate-y-4 sm:translate-y-0 scale-95 transition-all duration-200 max-h-[90vh] overflow-y-auto" id="profile-detail-card">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                     <h3 class="font-bold text-slate-900 text-sm" id="profile-modal-title">Details</h3>
                     <button type="button" onclick="closeProfileSection()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
@@ -3711,10 +3711,10 @@
         </div>
 
         <!-- TEAM & ACCESS MANAGEMENT MODAL -->
-        <div id="team-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="team-modal" role="dialog" aria-modal="true" aria-labelledby="team-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] max-h-[85vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-sm">Team & Access Management</h3>
+                    <h3 id="team-modal-title" class="font-bold text-slate-900 text-sm">Team & Access Management</h3>
                     <button type="button" onclick="closeTeamModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="create-member-form" onsubmit="handleCreateTeamMember(event)" class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-xs">
@@ -3739,10 +3739,10 @@
         </div>
 
         <!-- SECURITY AUDIT TRAIL MODAL -->
-        <div id="audit-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="audit-modal" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[680px] max-h-[85vh] flex flex-col shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-sm">Security Audit Trail (Append-Only)</h3>
+                    <h3 id="audit-modal-title" class="font-bold text-slate-900 text-sm">Security Audit Trail (Append-Only)</h3>
                     <button type="button" onclick="closeAuditLogsModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <div id="audit-logs-list" class="flex-1 overflow-y-auto space-y-2 text-xs pr-1"></div>
@@ -3750,9 +3750,9 @@
         </div>
 
         <!-- GLOBAL INFO MODAL -->
-        <div id="info-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center opacity-0 transition-opacity duration-200 p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[380px] shadow-2xl transform scale-95 transition-transform duration-200" id="info-modal-content">
-                <h3 class="text-center font-bold text-slate-900 text-base mb-2">Scheduled for Next Stage</h3>
+        <div id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center opacity-0 transition-opacity duration-200 p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[380px] shadow-2xl transform scale-95 transition-transform duration-200 max-h-[90vh] overflow-y-auto" id="info-modal-content">
+                <h3 id="info-modal-title" class="text-center font-bold text-slate-900 text-base mb-2">Scheduled for Next Stage</h3>
                 <p class="text-center text-slate-500 text-xs leading-relaxed mb-6">The <span id="info-modal-action" class="font-semibold text-slate-800"></span> operation will be activated in its corresponding backend phase.</p>
                 <button type="button" onclick="cerrarModalProximamente()" class="w-full btn-primary py-3 rounded-xl text-xs font-semibold">Understood</button>
             </div>
@@ -3763,11 +3763,11 @@
         <!-- ================================================================= -->
 
         <!-- 1. PLATFORM ONBOARDING MODAL (+ NEW ORGANIZATION) -->
-        <div id="platform-create-org-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="platform-create-org-modal" role="dialog" aria-modal="true" aria-labelledby="platform-create-org-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[560px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-5">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
-                        <h3 class="font-bold text-slate-900 text-base">Onboard New Organization</h3>
+                        <h3 id="platform-create-org-modal-title" class="font-bold text-slate-900 text-base">Onboard New Organization</h3>
                         <p class="text-[11px] text-slate-500">Creates the tenant workspace, sequences, and its initial OWNER_ADMIN atomically</p>
                     </div>
                     <button type="button" onclick="closePlatformCreateOrgModal()" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">✕</button>
@@ -3846,7 +3846,7 @@
         </div>
 
         <!-- 2. PLATFORM ORGANIZATION DETAIL MODAL (2 TABS: OVERVIEW & SETTINGS / USERS) -->
-        <div id="platform-org-detail-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="platform-org-detail-modal" role="dialog" aria-modal="true" aria-labelledby="plat-detail-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[680px] max-h-[90vh] flex flex-col shadow-2xl space-y-4">
                 <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                     <div class="min-w-0">
@@ -3862,9 +3862,9 @@
                 </div>
 
                 <!-- Internal Tabs -->
-                <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
-                    <button type="button" id="plat-detail-tab-btn-overview" onclick="switchPlatformDetailTab('overview')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition">Overview &amp; Settings</button>
-                    <button type="button" id="plat-detail-tab-btn-users" onclick="switchPlatformDetailTab('users')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Users <span id="plat-detail-users-tab-count" class="ml-1 text-[10px] opacity-80">(0)</span></button>
+                <div class="flex items-center gap-2 border-b border-slate-100 pb-2" role="tablist">
+                    <button type="button" id="plat-detail-tab-btn-overview" role="tab" aria-selected="true" onclick="switchPlatformDetailTab('overview')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition">Overview &amp; Settings</button>
+                    <button type="button" id="plat-detail-tab-btn-users" role="tab" aria-selected="false" onclick="switchPlatformDetailTab('users')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Users <span id="plat-detail-users-tab-count" class="ml-1 text-[10px] opacity-80">(0)</span></button>
                 </div>
 
                 <div id="plat-detail-loading" class="hidden py-10 text-center text-xs text-slate-400">Loading organization details...</div>
@@ -3899,7 +3899,7 @@
                         <form id="platform-edit-org-form" onsubmit="handlePlatformEditOrgSubmit(event)" class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-xs">
                             <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Organization Settings</p>
                             <div>
-                                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Tenant Slug <span class="text-slate-400 font-normal">(read-only)</span></label>
+                                <label for="plat-edit-slug-readonly" class="block text-[11px] font-semibold text-slate-700 mb-1">Tenant Slug <span class="text-slate-400 font-normal">(read-only)</span></label>
                                 <input type="text" id="plat-edit-slug-readonly" readonly class="w-full fintech-input bg-slate-100 text-slate-500 rounded-xl px-3 py-2 text-xs font-mono cursor-not-allowed">
                             </div>
                             <div>
@@ -3975,8 +3975,8 @@
         </div>
 
         <!-- 3. PLATFORM SENSITIVE CONFIRMATION MODAL (SUSPEND / ACTIVATE) -->
-        <div id="platform-status-confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[110] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4">
+        <div id="platform-status-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="plat-confirm-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[110] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <span id="plat-confirm-kicker" class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border">Confirm Action</span>
@@ -4002,7 +4002,7 @@
         </div>
 
         <!-- BROKER MODULE MODALS (LENDER, CASE, SUBMISSION, FUND, COMMISSION) -->
-        <div id="broker-lender-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="broker-lender-modal" role="dialog" aria-modal="true" aria-labelledby="broker-lender-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[520px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <h3 id="broker-lender-modal-title" class="font-bold text-slate-900 text-base">Register Partner Lender</h3>
@@ -4011,11 +4011,11 @@
                 <form id="broker-lender-form" onsubmit="handleBrokerLenderSubmit(event)" class="space-y-3 text-xs">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Code *</label>
+                            <label for="blf-code" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Code *</label>
                             <input type="text" id="blf-code" required minlength="2" maxlength="40" class="w-full fintech-input rounded-xl px-3 py-2 text-xs font-mono uppercase" placeholder="BBVA-MX">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Type *</label>
+                            <label for="blf-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Type *</label>
                             <select id="blf-type" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                                 <option value="BANK">BANK</option>
                                 <option value="SOFOM">SOFOM</option>
@@ -4027,31 +4027,31 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Institution Name *</label>
+                        <label for="blf-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Institution Name *</label>
                         <input type="text" id="blf-name" required minlength="2" maxlength="160" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="BBVA México">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Default Commission (bps, 250 = 2.50%)</label>
+                            <label for="blf-bps" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Default Commission (bps, 250 = 2.50%)</label>
                             <input type="number" id="blf-bps" min="0" max="5000" value="250" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Name</label>
+                            <label for="blf-contact-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Name</label>
                             <input type="text" id="blf-contact-name" maxlength="120" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Email</label>
+                            <label for="blf-contact-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Email</label>
                             <input type="email" id="blf-contact-email" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Phone</label>
+                            <label for="blf-contact-phone" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contact Phone</label>
                             <input type="text" id="blf-contact-phone" maxlength="40" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
+                        <label for="blf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
                         <textarea id="blf-notes" rows="2" class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
                     <div id="blf-active-wrap" class="hidden pt-1">
@@ -4069,43 +4069,43 @@
             </div>
         </div>
 
-        <div id="broker-case-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="broker-case-modal" role="dialog" aria-modal="true" aria-labelledby="broker-case-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[520px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-base">New Broker Case</h3>
+                    <h3 id="broker-case-modal-title" class="font-bold text-slate-900 text-base">New Broker Case</h3>
                     <button type="button" onclick="closeBrokerCaseModal()" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="broker-case-form" onsubmit="handleBrokerCaseSubmit(event)" class="space-y-3 text-xs">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Active Customer *</label>
+                        <label for="bcf-customer-id" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Active Customer *</label>
                         <select id="bcf-customer-id" required class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></select>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Type *</label>
+                            <label for="bcf-product-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Type *</label>
                             <input type="text" id="bcf-product-type" required minlength="2" maxlength="100" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="PyME Working Capital">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN) *</label>
+                            <label for="bcf-amount-pesos" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN) *</label>
                             <input type="number" id="bcf-amount-pesos" required min="1" step="0.01" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="500000">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Term (Months)</label>
+                            <label for="bcf-term-months" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Term (Months)</label>
                             <input type="number" id="bcf-term-months" min="1" max="360" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="24">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Source Lead ID (Optional)</label>
+                            <label for="bcf-source-lead-id" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Source Lead ID (Optional)</label>
                             <input type="number" id="bcf-source-lead-id" min="1" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Purpose</label>
+                        <label for="bcf-purpose" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Purpose</label>
                         <input type="text" id="bcf-purpose" maxlength="200" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="Inventory expansion">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
+                        <label for="bcf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
                         <textarea id="bcf-notes" rows="2" class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
                     <div id="broker-case-form-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
@@ -4117,7 +4117,7 @@
             </div>
         </div>
 
-        <div id="broker-submission-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+        <div id="broker-submission-modal" role="dialog" aria-modal="true" aria-labelledby="broker-sub-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[520px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <h3 id="broker-sub-modal-title" class="font-bold text-slate-900 text-base">Submit Case to Partner Lender</h3>
@@ -4125,12 +4125,12 @@
                 </div>
                 <form id="broker-sub-form" onsubmit="handleBrokerSubmissionSubmit(event)" class="space-y-3 text-xs">
                     <div id="bsf-lender-wrap">
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Partner Lender *</label>
+                        <label for="bsf-lender-id" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Partner Lender *</label>
                         <select id="bsf-lender-id" required class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></select>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Submission Status *</label>
+                            <label for="bsf-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Submission Status *</label>
                             <select id="bsf-status" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                                 <option value="SUBMITTED">SUBMITTED</option>
                                 <option value="IN_UNDERWRITING">IN_UNDERWRITING</option>
@@ -4140,32 +4140,32 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">External Reference</label>
+                            <label for="bsf-ext-ref" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">External Reference</label>
                             <input type="text" id="bsf-ext-ref" maxlength="100" class="w-full fintech-input rounded-xl px-3 py-2 text-xs font-mono">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Offered Amount (MXN)</label>
+                            <label for="bsf-amount" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Offered Amount (MXN)</label>
                             <input type="number" id="bsf-amount" min="1" step="0.01" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Offered Rate (bps)</label>
+                            <label for="bsf-rate-bps" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Offered Rate (bps)</label>
                             <input type="number" id="bsf-rate-bps" min="0" max="100000" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="1850">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Offered Term (Months)</label>
+                            <label for="bsf-term" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Offered Term (Months)</label>
                             <input type="number" id="bsf-term" min="1" max="360" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Commission (bps)</label>
+                            <label for="bsf-comm-bps" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Commission (bps)</label>
                             <input type="number" id="bsf-comm-bps" min="0" max="5000" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Decision Notes</label>
+                        <label for="bsf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Decision Notes</label>
                         <textarea id="bsf-notes" rows="2" class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
                     <div id="broker-sub-form-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
@@ -4177,35 +4177,35 @@
             </div>
         </div>
 
-        <div id="broker-fund-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4">
+        <div id="broker-fund-modal" role="dialog" aria-modal="true" aria-labelledby="broker-fund-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-base">Mark Case Funded &amp; Generate Commission</h3>
+                    <h3 id="broker-fund-modal-title" class="font-bold text-slate-900 text-base">Mark Case Funded &amp; Generate Commission</h3>
                     <button type="button" onclick="closeBrokerFundModal()" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="broker-fund-form" onsubmit="handleBrokerFundSubmit(event)" class="space-y-3 text-xs">
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Funded Amount (MXN)</label>
+                            <label for="bff-amount-pesos" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Funded Amount (MXN)</label>
                             <input type="number" id="bff-amount-pesos" min="1" step="0.01" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Commission Rate (bps)</label>
+                            <label for="bff-comm-bps" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Commission Rate (bps)</label>
                             <input type="number" id="bff-comm-bps" min="0" max="5000" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">External Loan Ref</label>
+                            <label for="bff-ext-ref" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">External Loan Ref</label>
                             <input type="text" id="bff-ext-ref" maxlength="100" class="w-full fintech-input rounded-xl px-3 py-2 text-xs font-mono">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Expected Pay Date</label>
+                            <label for="bff-expected-pay-date" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Expected Pay Date</label>
                             <input type="date" id="bff-expected-pay-date" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
+                        <label for="bff-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
                         <textarea id="bff-notes" rows="2" class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
                     <div id="broker-fund-form-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
@@ -4217,15 +4217,15 @@
             </div>
         </div>
 
-        <div id="broker-commission-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4">
+        <div id="broker-commission-modal" role="dialog" aria-modal="true" aria-labelledby="broker-comm-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <h3 id="broker-comm-modal-title" class="font-bold text-slate-900 text-base">Update Commission</h3>
                     <button type="button" onclick="closeBrokerCommissionModal()" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="broker-comm-form" onsubmit="handleBrokerCommissionSubmit(event)" class="space-y-3 text-xs">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Status *</label>
+                        <label for="bcmf-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">New Status *</label>
                         <select id="bcmf-status" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                             <option value="INVOICED">INVOICED</option>
                             <option value="PAID">PAID</option>
@@ -4234,16 +4234,16 @@
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Paid Amount (MXN)</label>
+                            <label for="bcmf-paid-pesos" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Paid Amount (MXN)</label>
                             <input type="number" id="bcmf-paid-pesos" min="0" step="0.01" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Reference</label>
+                            <label for="bcmf-pay-ref" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Reference</label>
                             <input type="text" id="bcmf-pay-ref" maxlength="100" class="w-full fintech-input rounded-xl px-3 py-2 text-xs font-mono">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
+                        <label for="bcmf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
                         <textarea id="bcmf-notes" rows="2" class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
                     <div id="broker-comm-form-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
@@ -4256,32 +4256,32 @@
         </div>
 
         <!-- VISUAL CALENDAR QUICK SCHEDULE MODAL (CALL vs IN-PERSON APPOINTMENT) -->
-        <div id="calendar-schedule-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4">
+        <div id="calendar-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-schedule-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h3 class="font-bold text-slate-900 text-base">Schedule Call / In-Person Appointment</h3>
+                    <h3 id="calendar-schedule-modal-title" class="font-bold text-slate-900 text-base">Schedule Call / In-Person Appointment</h3>
                     <button type="button" onclick="closeCalendarScheduleModal()" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="cal-sched-form" onsubmit="handleCalendarScheduleSubmit(event)" class="space-y-3 text-xs">
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Prospect *</label>
+                        <label for="csf-lead-id" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Prospect *</label>
                         <select id="csf-lead-id" required class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></select>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Activity Type *</label>
+                            <label for="csf-activity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Activity Type *</label>
                             <select id="csf-activity-type" required class="w-full fintech-input rounded-xl px-3 py-2 text-xs font-semibold">
                                 <option value="CALL">Phone Call</option>
                                 <option value="MEETING">In-Person Appointment</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date &amp; Time *</label>
+                            <label for="csf-datetime" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date &amp; Time *</label>
                             <input type="datetime-local" id="csf-datetime" required class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
+                        <label for="csf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Notes</label>
                         <textarea id="csf-notes" rows="2" class="w-full fintech-input rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
                     <div id="cal-sched-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
@@ -4338,18 +4338,18 @@
     <div id="nura-toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[130] flex flex-col items-stretch sm:items-end gap-2.5 w-auto sm:w-full sm:max-w-sm pointer-events-none no-print"></div>
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
-    <script src="/static/js/00-ui-kit.js?v=20261128-ux1a"></script>
+    <script src="/static/js/00-ui-kit.js?v=20261128-ux3"></script>
     <script src="/static/js/01-financial-engine.js?v=20261126-e4b3"></script>
     <script src="/static/js/02-http-i18n.js?v=20261128-ux2"></script>
     <script src="/static/js/03-core-auth.js?v=20261128-ux2"></script>
-    <script src="/static/js/04-platform.js?v=20261128-ux2"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261128-r1a"></script>
-    <script src="/static/js/06-leads.js?v=20261128-r1a"></script>
+    <script src="/static/js/04-platform.js?v=20261128-ux3"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=20261128-ux3"></script>
+    <script src="/static/js/06-leads.js?v=20261128-ux3"></script>
     <script src="/static/js/07-loans-payments.js?v=20261126-e4b4"></script>
     <script src="/static/js/08-team-assistant.js?v=20261128-r1b"></script>
     <script src="/static/js/09-extensions.js?v=20261127-e5c"></script>
-    <script src="/static/js/09b-lending-extensions.js?v=20261126-e5a"></script>
-    <script src="/static/js/10-broker.js?v=20261127-e5c"></script>
+    <script src="/static/js/09b-lending-extensions.js?v=20261128-ux3"></script>
+    <script src="/static/js/10-broker.js?v=20261128-ux3"></script>
     <script src="/static/js/11-calendar.js?v=20261127-e5c"></script>
 </body>
 </html>

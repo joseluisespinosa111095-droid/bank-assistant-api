@@ -324,9 +324,11 @@
             document.getElementById(`broker-${v}-view`)?.classList.toggle('hidden', v !== subView);
             const btn = document.getElementById(`seg-broker-${v}-btn`);
             if (btn) {
-                btn.className = (v === subView)
+                const isSelected = (v === subView);
+                btn.className = isSelected
                     ? 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm'
                     : 'py-2 px-3.5 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+                btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
             }
         });
         if (subView === 'cases') {

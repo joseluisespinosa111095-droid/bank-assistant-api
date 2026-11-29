@@ -744,19 +744,23 @@ async function loadDashboardSummary() {
                     : (k === 'broker' ? 'broker-only-ui ' : '');
                 if (!hasLending && (k === 'summary' || k === 'loans')) {
                     btn.classList.add('hidden', 'module-hidden');
+                    btn.setAttribute('aria-selected', 'false');
                     panel.classList.add('hidden');
                     return;
                 }
                 if (!hasBroker && k === 'broker') {
                     btn.classList.add('hidden', 'module-hidden');
+                    btn.setAttribute('aria-selected', 'false');
                     panel.classList.add('hidden');
                     return;
                 }
                 if (k === effectiveKey) {
                     btn.className = `${moduleCls}py-2 px-4 rounded-xl font-semibold bg-white text-slate-900 shadow-sm whitespace-nowrap`;
+                    btn.setAttribute('aria-selected', 'true');
                     panel.classList.remove('hidden');
                 } else {
                     btn.className = `${moduleCls}py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap`;
+                    btn.setAttribute('aria-selected', 'false');
                     panel.classList.add('hidden');
                 }
             });

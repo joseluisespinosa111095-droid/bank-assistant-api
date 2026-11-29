@@ -566,6 +566,86 @@
         });
     }
 
+    // =========================================================================
+    // GLOBAL ESCAPE HANDLER FOR APP MODALS (UX-3)
+    // =========================================================================
+    const MODAL_CLOSE_HANDLERS = Object.freeze({
+        'lead-form-modal': 'closeLeadFormModal',
+        'loan-origination-modal': 'closeLoanOriginationModal',
+        'lead-stage-modal': 'closeLeadStageModal',
+        'lead-interaction-modal': 'closeLeadInteractionModal',
+        'lead-convert-modal': 'closeLeadConvertModal',
+        'customer-form-modal': 'closeCustomerFormModal',
+        'loan-approve-modal': 'closeLoanApproveModal',
+        'loan-activate-modal': 'closeLoanActivateModal',
+        'loan-cancel-modal': 'closeLoanCancelModal',
+        'loan-payment-modal': 'closeLoanPaymentModal',
+        'loan-reversal-modal': 'closeLoanReversalModal',
+        'loan-default-modal': 'closeLoanDefaultModal',
+        'loan-collection-modal': 'closeLoanCollectionModal',
+        'profile-detail-modal': 'closeProfileSection',
+        'team-modal': 'closeTeamModal',
+        'audit-modal': 'closeAuditLogsModal',
+        'info-modal': 'cerrarModalProximamente',
+        'platform-create-org-modal': 'closePlatformCreateOrgModal',
+        'platform-org-detail-modal': 'closePlatformOrgDetailModal',
+        'platform-status-confirm-modal': 'closePlatformStatusConfirmModal',
+        'broker-lender-modal': 'closeBrokerLenderModal',
+        'broker-case-modal': 'closeBrokerCaseModal',
+        'broker-submission-modal': 'closeBrokerSubmissionModal',
+        'broker-fund-modal': 'closeBrokerFundModal',
+        'broker-commission-modal': 'closeBrokerCommissionModal',
+        'calendar-schedule-modal': 'closeCalendarScheduleModal'
+    });
+
+    function getEffectiveModalZIndex(el) {
+        if (!el) return 0;
+        if (typeof global.getComputedStyle === 'function') {
+            const parsed = parseInt(global.getComputedStyle(el).zIndex, 10);
+            if (!Number.isNaN(parsed)) return parsed;
+        }
+        const cls = typeof el.className === 'string' ? el.className : '';
+        const bracketMatch = cls.match(/\bz-\[(\d+)\]/);
+        if (bracketMatch) return parseInt(bracketMatch[1], 10);
+        const plainMatch = cls.match(/\bz-(\d+)\b/);
+        if (plainMatch) return parseInt(plainMatch[1], 10);
+        return 0;
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+
+        // 1. Always yield to active NuraUI dialog (z-[140]) or open mobile drawer
+        if (activeDialog) return;
+        const nuraBackdrop = document.getElementById('nura-dialog-backdrop');
+        if (nuraBackdrop && !nuraBackdrop.classList.contains('hidden')) return;
+        const sidebar = document.getElementById('app-sidebar');
+        if (sidebar && sidebar.classList.contains('mobile-drawer-open')) return;
+
+        // 2. Find topmost visible app modal by computed/declared z-index (tie-break by DOM order)
+        const openModals = Array.prototype.slice.call(
+            document.querySelectorAll('[id$="-modal"]:not(.hidden)')
+        ).filter((el) => Object.prototype.hasOwnProperty.call(MODAL_CLOSE_HANDLERS, el.id));
+
+        if (openModals.length === 0) return;
+
+        let topmost = openModals[0];
+        let highestZ = getEffectiveModalZIndex(topmost);
+        for (let i = 1; i < openModals.length; i++) {
+            const z = getEffectiveModalZIndex(openModals[i]);
+            if (z >= highestZ) {
+                highestZ = z;
+                topmost = openModals[i];
+            }
+        }
+
+        const closeFnName = MODAL_CLOSE_HANDLERS[topmost.id];
+        if (closeFnName && typeof global[closeFnName] === 'function') {
+            e.preventDefault();
+            global[closeFnName]();
+        }
+    });
+
     global.NuraUI = Object.freeze({
         toast,
         confirm: confirmDialog,
