@@ -22,17 +22,117 @@ function copyDocHashToClipboard(hashStr, btnEl) {
     }).catch(() => {});
 }
 
+function formatDocumentFileSize(bytes) {
+    const n = Number(bytes || 0);
+    if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${n} B`;
+}
+
+function clearSelectedDocumentPreview() {
+    const preview = document.getElementById('doc-selected-preview');
+    if (preview) {
+        preview.innerHTML = '';
+        preview.classList.add('hidden');
+    }
+}
+
+function renderSelectedDocumentPreview(file) {
+    const preview = document.getElementById('doc-selected-preview');
+    if (!preview) return;
+    if (!file) {
+        clearSelectedDocumentPreview();
+        return;
+    }
+    const maxBytes = 10 * 1024 * 1024;
+    const isTooLarge = file.size > maxBytes;
+    const sizeText = formatDocumentFileSize(file.size);
+    preview.className = `mt-2 p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+        isTooLarge
+            ? 'bg-red-50 border-red-200 text-red-800'
+            : 'bg-white border-slate-200 text-slate-800'
+    }`;
+    preview.innerHTML = `
+        <div class="min-w-0 flex-1 flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 ${isTooLarge ? 'text-red-600' : 'text-brand-600'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <div class="min-w-0">
+                <p class="font-semibold truncate">${escapeHtml(file.name)}</p>
+                <p class="text-[11px] ${isTooLarge ? 'text-red-700 font-semibold' : 'text-slate-500'}">${escapeHtml(sizeText)}${isTooLarge ? ' • Exceeds 10 MB maximum limit' : ''}</p>
+            </div>
+        </div>
+        <button type="button" onclick="clearSelectedDocumentFile()" aria-label="Remove selected file" class="shrink-0 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition font-bold">✕</button>
+    `;
+    preview.classList.remove('hidden');
+}
+
+function clearSelectedDocumentFile() {
+    const fileInput = document.getElementById('doc-upload-file');
+    if (fileInput) fileInput.value = '';
+    clearSelectedDocumentPreview();
+}
+
+function initDocumentDropzone() {
+    const dropzone = document.getElementById('doc-dropzone');
+    const fileInput = document.getElementById('doc-upload-file');
+    if (!dropzone || !fileInput || dropzone.dataset.bound === 'true') return;
+    dropzone.dataset.bound = 'true';
+
+    dropzone.addEventListener('click', (e) => {
+        if (e.target !== fileInput) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', () => {
+        renderSelectedDocumentPreview(fileInput.files && fileInput.files[0] ? fileInput.files[0] : null);
+    });
+
+    const setHighlight = (active) => {
+        dropzone.classList.toggle('border-brand-600', active);
+        dropzone.classList.toggle('bg-brand-50', active);
+        dropzone.classList.toggle('border-slate-300', !active);
+        dropzone.classList.toggle('bg-white', !active);
+    };
+
+    dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        setHighlight(true);
+    });
+    dropzone.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget && dropzone.contains(e.relatedTarget)) return;
+        setHighlight(false);
+    });
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        setHighlight(false);
+        const dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!dropped) return;
+        try {
+            const dt = new DataTransfer();
+            dt.items.add(dropped);
+            fileInput.files = dt.files;
+        } catch (_) {
+            // Fallback for older environments without mutable DataTransfer.
+        }
+        renderSelectedDocumentPreview(dropped);
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDocumentDropzone);
+} else {
+    initDocumentDropzone();
+}
+
 async function loadCustomerDocuments(customerId) {
     const tbody = document.getElementById('cust-docs-tbody');
     if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Loading documents from PostgreSQL...</td></tr>';
+    tbody.innerHTML = NuraUI.tableSkeleton(5, 3);
     try {
         const res = await fetch(`/api/customers/${customerId}/documents`);
         if (!res.ok) throw new Error('Failed to load customer documents');
         const docs = await res.json();
         tbody.innerHTML = '';
         if (!Array.isArray(docs) || docs.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No KYC or contractual documents uploaded for this customer yet.</td></tr>';
+            tbody.innerHTML = NuraUI.tableEmptyState(5, 'No KYC or contractual documents uploaded yet.', { icon: 'document' });
             return;
         }
         docs.forEach(d => {
@@ -101,13 +201,15 @@ async function handleDocumentUpload(e) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Upload failed");
         document.getElementById('document-upload-form').reset();
+        clearSelectedDocumentPreview();
+        NuraUI.toast('Document uploaded successfully.', { type: 'success' });
         await loadCustomerDocuments(currentSelectedCustomer.id);
     } catch (err) {
         errBox.innerText = err.message;
         errBox.classList.remove('hidden');
     } finally {
         btn.disabled = false;
-        btn.innerText = 'Upload to DB';
+        btn.innerText = 'Upload Document';
     }
 }
 
@@ -123,6 +225,7 @@ async function deleteDocument(customerId, docId) {
             headers: { 'X-CSRF-Token': getCookie('csrf_token') }
         });
         if (!res.ok) throw new Error('Delete failed');
+        NuraUI.toast('Document deleted.', { type: 'success' });
         await loadCustomerDocuments(customerId);
     } catch (err) {
         NuraUI.toast(err.message, { type: 'error' });

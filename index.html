@@ -64,7 +64,7 @@
                 <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">NURA CRM</h1>
                 <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Credit Origination & Portfolio System</p>
             </div>
-            <div id="auth-error" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
+            <div id="auth-error" role="alert" aria-live="assertive" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
             <!-- LOGIN FORM VIEW -->
             <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3.5 text-xs">
                 <div>
@@ -76,9 +76,14 @@
                         <label for="auth-password" class="block text-[10px] font-semibold text-slate-500 uppercase">Password</label>
                         <button type="button" onclick="showAuthSubView('forgot')" class="text-[11px] font-semibold text-brand-600 hover:underline">Forgot Password?</button>
                     </div>
-                    <input type="password" id="auth-password" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="••••••••">
+                    <div class="relative">
+                        <input type="password" id="auth-password" required class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="••••••••">
+                        <button type="button" onclick="togglePasswordVisibility('auth-password', this)" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
                 </div>
-                <button type="submit" id="auth-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs mt-2">Sign In to NURA CRM</button>
+                <button type="submit" id="auth-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs mt-2 flex items-center justify-center gap-2">Sign In to NURA CRM</button>
             </form>
 
             <!-- FORGOT PASSWORD REQUEST VIEW (HIDDEN BY DEFAULT) -->
@@ -87,13 +92,13 @@
                     <h2 class="text-sm font-bold text-slate-900">Reset Your Password</h2>
                     <p class="text-[11px] text-slate-500">Enter your account email address and we'll send you secure recovery instructions.</p>
                 </div>
-                <div id="forgot-alert-box" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs"></div>
+                <div id="forgot-alert-box" role="status" aria-live="polite" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs"></div>
                 <form id="forgot-form" onsubmit="handlePasswordResetRequest(event)" class="space-y-3.5">
                     <div>
                         <label for="forgot-email" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Account Email Address</label>
                         <input type="email" id="forgot-email" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="name@email.com">
                     </div>
-                    <button type="submit" id="forgot-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs">Send Recovery Instructions</button>
+                    <button type="submit" id="forgot-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs flex items-center justify-center gap-2">Send Recovery Instructions</button>
                 </form>
                 <div class="text-center pt-1">
                     <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Back to Sign In</button>
@@ -106,18 +111,28 @@
                     <h2 class="text-sm font-bold text-slate-900">Set New Password</h2>
                     <p class="text-[11px] text-slate-500">Choose a secure password with at least 8 characters.</p>
                 </div>
-                <div id="reset-confirm-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
+                <div id="reset-confirm-error" role="alert" aria-live="assertive" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
                 <form id="reset-confirm-form" onsubmit="handlePasswordResetConfirm(event)" class="space-y-3.5">
                     <input type="hidden" id="reset-token-input">
                     <div>
                         <label for="reset-new-pw" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">New Password *</label>
-                        <input type="password" id="reset-new-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="Minimum 8 characters">
+                        <div class="relative">
+                            <input type="password" id="reset-new-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="Minimum 8 characters">
+                            <button type="button" onclick="togglePasswordVisibility('reset-new-pw', this)" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label for="reset-confirm-pw" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Confirm New Password *</label>
-                        <input type="password" id="reset-confirm-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="Re-enter new password">
+                        <div class="relative">
+                            <input type="password" id="reset-confirm-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="Re-enter new password">
+                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-pw', this)" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
                     </div>
-                    <button type="submit" id="reset-confirm-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs">Update Password &amp; Sign In</button>
+                    <button type="submit" id="reset-confirm-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs flex items-center justify-center gap-2">Update Password &amp; Sign In</button>
                 </form>
                 <div class="text-center pt-1">
                     <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Back to Sign In</button>
@@ -1188,27 +1203,38 @@
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
                                         <h3 class="text-sm font-bold text-slate-900">Customer Document Dossier (KYC & Contracts)</h3>
-                                        <p class="text-[11px] text-slate-500">Secure PostgreSQL BYTEA Storage • Encrypted at rest</p>
+                                        <p class="text-[11px] text-slate-500">Secure Document Storage • Encrypted at rest</p>
                                     </div>
                                 </div>
-                                <div id="cust-doc-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
+                                <div id="cust-doc-error" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
                                 
-                                <form id="document-upload-form" onsubmit="handleDocumentUpload(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs flex flex-col sm:flex-row gap-3 items-end">
-                                    <div class="flex-1 w-full">
-                                        <label for="doc-upload-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Document Type *</label>
-                                        <select id="doc-upload-type" required class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-semibold">
-                                            <option value="INE_ID">INE / Official ID</option>
-                                            <option value="PROOF_OF_ADDRESS">Proof of Address</option>
-                                            <option value="BANK_STATEMENT">Bank Statement</option>
-                                            <option value="SIGNED_CONTRACT">Signed Contract</option>
-                                            <option value="OTHER">Other Document</option>
-                                        </select>
+                                <form id="document-upload-form" onsubmit="handleDocumentUpload(event)" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs">
+                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                                        <div class="sm:col-span-4 w-full">
+                                            <label for="doc-upload-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Document Type *</label>
+                                            <select id="doc-upload-type" required class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs font-semibold">
+                                                <option value="INE_ID">INE / Official ID</option>
+                                                <option value="PROOF_OF_ADDRESS">Proof of Address</option>
+                                                <option value="BANK_STATEMENT">Bank Statement</option>
+                                                <option value="SIGNED_CONTRACT">Signed Contract</option>
+                                                <option value="OTHER">Other Document</option>
+                                            </select>
+                                        </div>
+                                        <div class="sm:col-span-8 w-full">
+                                            <label for="doc-upload-file" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">File (PDF, JPG, PNG, WEBP - Max 10MB) *</label>
+                                            <div id="doc-dropzone" class="relative rounded-2xl border-2 border-dashed border-slate-300 bg-white hover:border-brand-600 transition-colors p-3.5 text-center cursor-pointer">
+                                                <input type="file" id="doc-upload-file" accept=".pdf,.jpg,.jpeg,.png,.webp" required class="sr-only">
+                                                <div class="flex flex-col sm:flex-row items-center justify-center gap-2 text-slate-600 pointer-events-none">
+                                                    <svg class="w-5 h-5 text-brand-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                                                    <span class="text-xs font-semibold">Drag &amp; drop file here or <span class="text-brand-600 underline">browse</span></span>
+                                                </div>
+                                            </div>
+                                            <div id="doc-selected-preview" class="hidden mt-2 p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs"></div>
+                                        </div>
                                     </div>
-                                    <div class="flex-1 w-full">
-                                        <label for="doc-upload-file" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">File (PDF, JPG, PNG - Max 10MB) *</label>
-                                        <input type="file" id="doc-upload-file" accept=".pdf,.jpg,.jpeg,.png,.webp" required class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                                    <div class="flex justify-end">
+                                        <button type="submit" id="doc-upload-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs w-full sm:w-auto shrink-0">Upload Document</button>
                                     </div>
-                                    <button type="submit" id="doc-upload-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs w-full sm:w-auto shrink-0">Upload to DB</button>
                                 </form>
 
                                 <div class="overflow-x-auto rounded-xl border border-slate-200/80">
@@ -2301,10 +2327,10 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div id="chat-messages" class="flex-1 overflow-y-auto space-y-4 pr-1 mt-1 flex flex-col"></div>
-                                <div class="pt-3 border-t border-slate-100 mt-3 flex gap-2">
-                                    <input type="text" id="chat-input" placeholder="Message Nura..." onkeypress="handleKeyPress(event)" class="flex-1 fintech-input rounded-xl px-4 py-3 text-xs sm:text-[13px]">
-                                    <button type="button" onclick="enviarMensajeChat()" id="send-chat-btn" class="btn-primary px-5 rounded-xl text-xs">Send</button>
+                                <div id="chat-messages" role="log" aria-live="polite" class="flex-1 overflow-y-auto space-y-4 pr-1 mt-1 flex flex-col"></div>
+                                <div class="pt-3 border-t border-slate-100 mt-3 flex items-end gap-2">
+                                    <textarea id="chat-input" rows="1" aria-label="Message Nura" placeholder="Message Nura..." onkeydown="handleKeyPress(event)" oninput="autoResizeChatInput(this)" class="flex-1 fintech-input rounded-xl px-4 py-3 text-xs sm:text-[13px] resize-none max-h-28"></textarea>
+                                    <button type="button" onclick="enviarMensajeChat()" id="send-chat-btn" class="btn-primary px-5 py-3 rounded-xl text-xs shrink-0">Send</button>
                                 </div>
                             </div>
                         </div>
@@ -4341,13 +4367,13 @@
     <script src="/static/js/00-ui-kit.js?v=20261128-ux4"></script>
     <script src="/static/js/01-financial-engine.js?v=20261126-e4b3"></script>
     <script src="/static/js/02-http-i18n.js?v=20261128-ux2"></script>
-    <script src="/static/js/03-core-auth.js?v=20261128-ux2"></script>
+    <script src="/static/js/03-core-auth.js?v=20261128-ux5"></script>
     <script src="/static/js/04-platform.js?v=20261128-ux4"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261128-ux4"></script>
     <script src="/static/js/06-leads.js?v=20261128-ux4"></script>
     <script src="/static/js/07-loans-payments.js?v=20261128-ux4"></script>
-    <script src="/static/js/08-team-assistant.js?v=20261128-r1b"></script>
-    <script src="/static/js/09-extensions.js?v=20261127-e5c"></script>
+    <script src="/static/js/08-team-assistant.js?v=20261128-ux5"></script>
+    <script src="/static/js/09-extensions.js?v=20261128-ux5"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-ux3"></script>
     <script src="/static/js/10-broker.js?v=20261128-ux4"></script>
     <script src="/static/js/11-calendar.js?v=20261127-e5c"></script>

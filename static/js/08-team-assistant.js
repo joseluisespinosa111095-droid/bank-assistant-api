@@ -307,6 +307,73 @@
             return "Hello, I'm Nura. How can I help you with your leads, customers, or follow-ups today?";
         }
 
+        function getAssistantQuickPrompts() {
+            const hasLending = (typeof hasModule === 'function') ? hasModule('LENDING') : false;
+            const hasBroker = (typeof hasModule === 'function') ? hasModule('BROKER') : false;
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+
+            if (hasLending && hasBroker) {
+                return isEs
+                    ? [
+                        'Resume los prospectos y llamadas pendientes de hoy',
+                        '¿Cómo está la cartera vencida y cobranza activa?',
+                        'Resume los casos de broker con ofertas pendientes',
+                        '¿Qué comisiones de broker están pendientes de cobro?'
+                    ]
+                    : [
+                        'Summarize today\'s pending leads and call list',
+                        'How is overdue portfolio and active collections?',
+                        'Summarize broker cases with pending lender offers',
+                        'Which broker commissions are currently unpaid?'
+                    ];
+            }
+            if (hasLending) {
+                return isEs
+                    ? [
+                        'Resume los prospectos y llamadas pendientes de hoy',
+                        '¿Cuál es el estado de pagos vencidos esta semana?',
+                        '¿Qué préstamos requieren seguimiento prioritario?'
+                    ]
+                    : [
+                        'Summarize today\'s pending leads and call list',
+                        'What is the overdue payment status this week?',
+                        'Which loans need priority collections follow-up?'
+                    ];
+            }
+            if (hasBroker) {
+                return isEs
+                    ? [
+                        'Resume los prospectos y citas pendientes de hoy',
+                        '¿Qué casos de broker tienen ofertas activas?',
+                        '¿Cuál es el resumen de comisiones ganadas vs pagadas?'
+                    ]
+                    : [
+                        'Summarize today\'s pending leads and appointments',
+                        'Which broker cases have active lender offers?',
+                        'What is the earned vs paid commissions summary?'
+                    ];
+            }
+            return isEs
+                ? [
+                    'Resume mis prospectos abiertos en el pipeline',
+                    '¿Qué llamadas o seguimientos vencen hoy?',
+                    'Dame un resumen de clientes recientes'
+                ]
+                : [
+                    'Summarize my open leads in the pipeline',
+                    'Which calls or follow-ups are due today?',
+                    'Give me a summary of recent customers'
+                ];
+        }
+
+        function triggerAssistantQuickPrompt(promptText) {
+            const input = document.getElementById('chat-input');
+            if (!input) return;
+            input.value = promptText;
+            autoResizeChatInput(input);
+            enviarMensajeChat();
+        }
+
         async function cargarMensajes(convId) {
             try {
                 const res = await fetch(`/api/conversations/${convId}/messages`);
@@ -323,6 +390,19 @@
                         p.innerText = getAssistantWelcomeMessage();
                         welcome.appendChild(p);
                         container.appendChild(welcome);
+
+                        const chipsWrap = document.createElement('div');
+                        chipsWrap.id = 'chat-quick-prompts';
+                        chipsWrap.className = 'flex flex-wrap gap-2 mt-2 max-w-[90%]';
+                        getAssistantQuickPrompts().forEach((promptText) => {
+                            const chip = document.createElement('button');
+                            chip.type = 'button';
+                            chip.className = 'text-left text-xs font-semibold px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-100 transition';
+                            chip.innerText = promptText;
+                            chip.onclick = () => triggerAssistantQuickPrompt(promptText);
+                            chipsWrap.appendChild(chip);
+                        });
+                        container.appendChild(chipsWrap);
                     } else {
                         messages.forEach(msg => {
                             const div = document.createElement('div');
@@ -336,7 +416,18 @@
             } catch (e) { console.error("Error loading messages", e); }
         }
 
-        function handleKeyPress(e) { if (e.key === 'Enter') enviarMensajeChat(); }
+        function autoResizeChatInput(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                enviarMensajeChat();
+            }
+        }
 
         async function enviarMensajeChat() {
             const input = document.getElementById('chat-input');
@@ -344,10 +435,12 @@
             if (!texto) return;
 
             input.value = '';
+            input.style.height = '';
             const sendBtn = document.getElementById('send-chat-btn');
             sendBtn.disabled = true;
 
             const container = document.getElementById('chat-messages');
+            document.getElementById('chat-quick-prompts')?.remove();
             const userDiv = document.createElement('div');
             userDiv.className = 'chat-msg-user p-3.5 ml-12 text-[13px] leading-relaxed self-end max-w-[85%]';
             userDiv.innerText = texto;
@@ -356,8 +449,9 @@
             const typingId = 'typing-' + Date.now();
             const typingDiv = document.createElement('div');
             typingDiv.id = typingId;
+            typingDiv.setAttribute('aria-label', 'Nura is typing');
             typingDiv.className = 'chat-msg-executive p-3.5 mr-12 self-start max-w-[85%] flex items-center h-[46px] mt-2';
-            typingDiv.innerHTML = '<div class="typing-indicator flex items-center h-full"><span></span><span></span><span></span></div>';
+            typingDiv.innerHTML = '<div class="typing-indicator flex items-center h-full" aria-hidden="true"><span></span><span></span><span></span></div><span class="sr-only">Nura is typing...</span>';
             container.appendChild(typingDiv);
             container.scrollTop = container.scrollHeight;
 

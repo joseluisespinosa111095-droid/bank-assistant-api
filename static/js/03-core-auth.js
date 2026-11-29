@@ -125,13 +125,36 @@
             }
         }
 
+        function togglePasswordVisibility(inputId, btnEl) {
+            const input = document.getElementById(inputId);
+            if (!input || !btnEl) return;
+            const willShow = (input.type === 'password');
+            input.type = willShow ? 'text' : 'password';
+            btnEl.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+            btnEl.setAttribute('aria-label', willShow ? 'Hide password' : 'Show password');
+            btnEl.innerHTML = willShow
+                ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+                : '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        }
+
+        function setAuthButtonLoading(btn, loadingText) {
+            if (!btn) return () => {};
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<svg class="w-3.5 h-3.5 animate-spin shrink-0" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"></path></svg><span>${escapeHtml(loadingText)}</span>`;
+            return () => {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            };
+        }
+
         async function handlePasswordResetRequest(e) {
             e.preventDefault();
             const email = document.getElementById('forgot-email').value;
             const alertBox = document.getElementById('forgot-alert-box');
             const submitBtn = document.getElementById('forgot-submit-btn');
             alertBox.classList.add('hidden');
-            submitBtn.disabled = true;
+            const restoreBtn = setAuthButtonLoading(submitBtn, 'Sending...');
 
             try {
                 const res = await fetch('/api/auth/password-reset/request', {
@@ -148,7 +171,7 @@
                 alertBox.innerText = "If an active account is associated with that email address, password reset instructions have been sent.";
                 alertBox.classList.remove('hidden');
             } finally {
-                submitBtn.disabled = false;
+                restoreBtn();
             }
         }
 
@@ -172,7 +195,7 @@
                 return;
             }
 
-            submitBtn.disabled = true;
+            const restoreBtn = setAuthButtonLoading(submitBtn, 'Updating...');
             try {
                 const res = await fetch('/api/auth/password-reset/confirm', {
                     method: 'POST',
@@ -188,7 +211,7 @@
                 errBox.innerText = err.message;
                 errBox.classList.remove('hidden');
             } finally {
-                submitBtn.disabled = false;
+                restoreBtn();
             }
         }
 
@@ -280,7 +303,7 @@
             const errBox = document.getElementById('auth-error');
             const submitBtn = document.getElementById('auth-submit-btn');
             errBox.classList.add('hidden');
-            submitBtn.disabled = true;
+            const restoreBtn = setAuthButtonLoading(submitBtn, 'Signing in...');
 
             try {
                 const res = await fetch('/api/auth/login', {
@@ -295,7 +318,7 @@
                 errBox.innerText = err.message;
                 errBox.classList.remove('hidden');
             } finally {
-                submitBtn.disabled = false;
+                restoreBtn();
             }
         }
 
