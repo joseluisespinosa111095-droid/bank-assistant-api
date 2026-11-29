@@ -117,3 +117,34 @@
                 transform: translateX(0);
             }
         }
+
+/* DATA HIERARCHY, SKELETONS & EMPTY STATES (UX-4) */
+        table td, table th, .privacy-metric, .nura-num {
+            font-variant-numeric: tabular-nums;
+        }
+        @keyframes nuraSkeletonPulse {
+            0%, 100% { opacity: 0.45; }
+            50% { opacity: 0.9; }
+        }
+        .nura-skeleton-bar {
+            display: block;
+            height: 0.75rem;
+            border-radius: 0.5rem;
+            background: linear-gradient(90deg, #E2E8F0 0%, #F1F5F9 50%, #E2E8F0 100%);
+            animation: nuraSkeletonPulse 1.5s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .nura-skeleton-bar {
+                animation: none;
+            }
+        }
+        .nura-empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+            text-align: center;
+            margin: 0 auto;
+            max-width: 28rem;
+        }

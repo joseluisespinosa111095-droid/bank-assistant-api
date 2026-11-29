@@ -103,6 +103,8 @@
                 }
             }
 
+            tbody.innerHTML = NuraUI.tableSkeleton(9, 4);
+
             try {
                 const res = await fetch(`/api/loans?${params.toString()}`);
                 if (thisRequestId !== loansRequestSeq) return;
@@ -168,16 +170,10 @@
                         ? 'No loans in this category within the first 100 evaluated active records. Narrow your search to evaluate specific loans.'
                         : 'There are no loans matching the selected filter.';
 
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="9" class="py-12 px-6 text-center">
-                                <div class="max-w-md mx-auto space-y-2">
-                                    <p class="text-sm font-bold text-slate-900">No loans found</p>
-                                    <p class="text-xs text-slate-500">${escapeHtml(emptyMessage)}</p>
-                                </div>
-                            </td>
-                        </tr>
-                    `;
+                    tbody.innerHTML = NuraUI.tableEmptyState(9, 'No loans found', {
+                        subtitle: emptyMessage,
+                        icon: 'credit'
+                    });
                 } else {
                     items.forEach(l => {
                         if (!l || typeof l !== 'object') return;
@@ -394,12 +390,7 @@
             const paidTimestamps = document.getElementById('ld-schedule-paid-timestamps');
 
             if (tbody) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="8" class="py-8 px-4 text-center text-slate-400">
-                            Loading amortization schedule...
-                        </td>
-                    </tr>`;
+                tbody.innerHTML = NuraUI.tableSkeleton(8, 4);
             }
             if (countLabel) countLabel.innerText = 'Loading schedule...';
             if (paidTimestamps) paidTimestamps.innerText = '—';
@@ -441,12 +432,7 @@
             }
 
             if (installmentsInput.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="8" class="py-8 px-4 text-center text-slate-500">
-                            No amortization installments generated for this loan record.
-                        </td>
-                    </tr>`;
+                tbody.innerHTML = NuraUI.tableEmptyState(8, 'No amortization installments generated for this loan record.', { icon: 'file' });
                 if (countLabel) countLabel.innerText = '0 installments recorded';
                 if (paidTimestamps) paidTimestamps.innerText = 'No settlement timestamps recorded';
                 return;
@@ -469,7 +455,7 @@
                             <td class="py-2.5 px-3 text-right font-mono text-slate-400">N/A</td>
                             <td class="py-2.5 px-3 text-right font-mono text-slate-400">N/A</td>
                             <td class="py-2.5 px-3 text-right font-mono text-slate-400">N/A</td>
-                            <td class="py-2.5 px-3 text-center"><span class="text-[10px] font-bold text-slate-400">N/A</span></td>
+                            <td class="py-2.5 px-3 text-center"><span class="text-xs font-bold text-slate-400">N/A</span></td>
                         </tr>`;
                     return;
                 }
@@ -1394,7 +1380,7 @@
             const countBadge = document.getElementById('ld-payments-count-badge');
             if (!tbody) return;
 
-            tbody.innerHTML = '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-400">Loading payment ledger...</td></tr>';
+            tbody.innerHTML = NuraUI.tableSkeleton(7, 3);
 
             try {
                 const res = await fetch(`/api/loans/${loanId}/payments`);
@@ -1410,7 +1396,7 @@
                 }
 
                 if (list.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-400">No payments recorded for this loan yet.</td></tr>';
+                    tbody.innerHTML = NuraUI.tableEmptyState(7, 'No payments recorded for this loan yet.', { icon: 'credit' });
                     return;
                 }
 
@@ -2387,7 +2373,7 @@
 
             tfoot.innerHTML = `
                 <tr>
-                    <td colspan="3" class="py-3 px-3 text-right uppercase tracking-wider text-[10px]">${escapeHtml(t('sim.table.tfoot_total', { count: res.installmentsCount }))}</td>
+                    <td colspan="3" class="py-3 px-3 text-right uppercase tracking-wider text-xs">${escapeHtml(t('sim.table.tfoot_total', { count: res.installmentsCount }))}</td>
                     <td class="py-3 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(sumPrincipal)}</td>
                     <td class="py-3 px-3 text-right font-mono text-amber-300">${NuraFinancialEngine.formatMXNFromCents(sumInterest)}</td>
                     <td class="py-3 px-3 text-right font-mono text-emerald-300">${NuraFinancialEngine.formatMXNFromCents(sumPayment)}</td>

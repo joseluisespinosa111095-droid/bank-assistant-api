@@ -196,6 +196,8 @@ async function loadDashboardSummary() {
             if (search) params.set('search', search);
             if (status && status !== 'ALL') params.set('status', status);
 
+            if (tbody) tbody.innerHTML = NuraUI.tableSkeleton(6, 4);
+
             try {
                 const res = await fetch(`/api/customers?${params.toString()}`);
                 if (res.status === 401) {
@@ -214,16 +216,10 @@ async function loadDashboardSummary() {
 
                 tbody.innerHTML = '';
                 if (!data.items || data.items.length === 0) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="6" class="py-12 px-6 text-center">
-                                <div class="max-w-md mx-auto space-y-2">
-                                    <p class="text-sm font-bold text-slate-900">No customers found</p>
-                                    <p class="text-xs text-slate-500">Click "+ New Customer" or convert a qualified Lead.</p>
-                                </div>
-                            </td>
-                        </tr>
-                    `;
+                    tbody.innerHTML = NuraUI.tableEmptyState(6, 'No customers found', {
+                        subtitle: 'Click "+ New Customer" or convert a qualified Lead.',
+                        icon: 'users'
+                    });
                 } else {
                     data.items.forEach(c => {
                         const tr = document.createElement('tr');
@@ -439,13 +435,7 @@ async function loadDashboardSummary() {
                     if (loansTbody) {
                         loansTbody.innerHTML = '';
                         if (loansList.length === 0) {
-                            loansTbody.innerHTML = `
-                                <tr>
-                                    <td colspan="10" class="py-8 text-center text-slate-400">
-                                        No loans associated with this customer yet.
-                                    </td>
-                                </tr>
-                            `;
+                            loansTbody.innerHTML = NuraUI.tableEmptyState(10, 'No loans associated with this customer yet.', { icon: 'credit' });
                         } else {
                             loansList.forEach(l => {
                                 const tr = document.createElement('tr');

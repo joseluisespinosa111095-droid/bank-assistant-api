@@ -211,14 +211,21 @@
             const el = document.getElementById(id);
             if (el) el.innerText = String(text);
         };
+        const setPrivacyMoney = (id, formatted) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('privacy-metric');
+            el.setAttribute('data-real-value', formatted);
+            el.innerText = (typeof isPrivacyOn !== 'undefined' && isPrivacyOn) ? '••••••••' : formatted;
+        };
 
-        setTxt('dash-broker-pipeline-val', _fmtCents(data.active_pipeline_cents || 0));
+        setPrivacyMoney('dash-broker-pipeline-val', _fmtCents(data.active_pipeline_cents || 0));
         setTxt('dash-broker-active-cases-count', counts.active_cases ?? 0);
-        setTxt('dash-broker-funded-val', _fmtCents(data.funded_volume_cents || 0));
+        setPrivacyMoney('dash-broker-funded-val', _fmtCents(data.funded_volume_cents || 0));
         setTxt('dash-broker-funded-cases-count', counts.funded_cases ?? 0);
-        setTxt('dash-broker-comm-earned-val', _fmtCents(comm.total_earned_cents || 0));
-        setTxt('dash-broker-comm-paid-val', _fmtCents(comm.paid_cents || 0));
-        setTxt('dash-broker-comm-pending-val', _fmtCents((comm.pending_cents || 0) + (comm.invoiced_cents || 0)));
+        setPrivacyMoney('dash-broker-comm-earned-val', _fmtCents(comm.total_earned_cents || 0));
+        setPrivacyMoney('dash-broker-comm-paid-val', _fmtCents(comm.paid_cents || 0));
+        setPrivacyMoney('dash-broker-comm-pending-val', _fmtCents((comm.pending_cents || 0) + (comm.invoiced_cents || 0)));
         setTxt('dash-broker-active-lenders-val', data.active_lenders_count ?? counts.active_lenders ?? 0);
         setTxt('dash-broker-offers-count', counts.offers_received_cases ?? 0);
         const lCount = data.active_lenders_count ?? 0;
@@ -296,7 +303,7 @@
         const tbody = document.getElementById('customer-broker-cases-tbody');
         if (tbody) {
             if (cases.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No broker cases associated with this customer yet.</td></tr>';
+                tbody.innerHTML = NuraUI.tableEmptyState(7, 'No broker cases associated with this customer yet.', { icon: 'briefcase' });
             } else {
                 tbody.innerHTML = cases.map(c => `
                     <tr class="hover:bg-slate-50/90 transition cursor-pointer" onclick="openBrokerCaseFromAnywhere(${Number(c.id)})">
@@ -372,6 +379,8 @@
         if (status && status !== 'ALL') params.set('status', status);
         if (search) params.set('search', search);
 
+        if (tbody) tbody.innerHTML = NuraUI.tableSkeleton(7, 4);
+
         try {
             const data = await brokerFetch(`/api/broker/cases?${params.toString()}`);
             const items = Array.isArray(data?.items) ? data.items : [];
@@ -380,7 +389,7 @@
 
             if (tbody) {
                 if (items.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400">No broker cases found. Click "+ New Broker Case" to originate a brokerage file.</td></tr>';
+                    tbody.innerHTML = NuraUI.tableEmptyState(7, 'No broker cases found. Click "+ New Broker Case" to originate a brokerage file.', { icon: 'briefcase' });
                 } else {
                     tbody.innerHTML = items.map(c => `
                         <tr class="hover:bg-slate-50/90 transition cursor-pointer" onclick="openBrokerCaseDetail(${Number(c.id)})">
@@ -480,7 +489,7 @@
         const subs = Array.isArray(c.submissions) ? c.submissions : [];
         if (subTbody) {
             if (subs.length === 0) {
-                subTbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No lender submissions yet. Submit this case to one or more partner lenders.</td></tr>';
+                subTbody.innerHTML = NuraUI.tableEmptyState(7, 'No lender submissions yet. Submit this case to one or more partner lenders.', { icon: 'file' });
             } else {
                 subTbody.innerHTML = subs.map(s => {
                     const offerAmt = s.offered_amount_cents != null ? _fmtCents(s.offered_amount_cents) : '—';
@@ -546,6 +555,8 @@
         if (activeOnly) params.set('active_only', 'true');
         if (search) params.set('search', search);
 
+        if (tbody) tbody.innerHTML = NuraUI.tableSkeleton(6, 4);
+
         try {
             const list = await brokerFetch(`/api/broker/lenders${params.toString() ? `?${params.toString()}` : ''}`);
             brokerState.lendersCache = Array.isArray(list) ? list : [];
@@ -553,7 +564,7 @@
 
             if (tbody) {
                 if (brokerState.lendersCache.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-slate-400">No partner lenders registered yet. Add banks, SOFOMs, or fintech lenders.</td></tr>';
+                    tbody.innerHTML = NuraUI.tableEmptyState(6, 'No partner lenders registered yet. Add banks, SOFOMs, or fintech lenders.', { icon: 'briefcase' });
                 } else {
                     tbody.innerHTML = brokerState.lendersCache.map(l => `
                         <tr class="hover:bg-slate-50/80">
@@ -563,7 +574,7 @@
                                 ${l.contact_name ? `<p class="text-[10px] text-slate-500">${_esc(l.contact_name)} ${l.contact_email ? `• ${_esc(l.contact_email)}` : ''}</p>` : ''}
                             </td>
                             <td class="py-3.5 px-4 text-xs font-semibold text-slate-700">${_esc(l.lender_type)}</td>
-                            <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900">${_esc(_fmtBps(l.default_commission_bps))} <span class="text-[10px] text-slate-400">(${Number(l.default_commission_bps || 0)} bps)</span></td>
+                            <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900">${_esc(_fmtBps(l.default_commission_bps))} <span class="text-xs text-slate-400">(${Number(l.default_commission_bps || 0)} bps)</span></td>
                             <td class="py-3.5 px-4">
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${l.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">${l.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
                             </td>
@@ -588,6 +599,8 @@
         const params = new URLSearchParams({ page: String(page), page_size: '20' });
         if (status && status !== 'ALL') params.set('status', status);
 
+        if (tbody) tbody.innerHTML = NuraUI.tableSkeleton(8, 4);
+
         try {
             const data = await brokerFetch(`/api/broker/commissions?${params.toString()}`);
             const items = Array.isArray(data?.items) ? data.items : [];
@@ -597,7 +610,7 @@
 
             if (tbody) {
                 if (items.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-400">No commissions recorded yet. Fund a broker case with a selected offer to generate a commission.</td></tr>';
+                    tbody.innerHTML = NuraUI.tableEmptyState(8, 'No commissions recorded yet. Fund a broker case with a selected offer to generate a commission.', { icon: 'credit' });
                 } else {
                     tbody.innerHTML = items.map(cm => {
                         const isEditable = canManage && !['PAID', 'CANCELLED'].includes(cm.status);

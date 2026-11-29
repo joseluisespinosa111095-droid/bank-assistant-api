@@ -252,7 +252,6 @@ def test_02_headless_chrome_visibility_matrix_and_zero_network_leakage():
             'side-btn-loans',
             'side-btn-simulator',
             'dash-btn-simulator',
-            'privacy-btn',
             'dash-lending-kpis-grid',
             'dash-lending-distribution-card',
             'ctab-btn-summary',
@@ -266,6 +265,7 @@ def test_02_headless_chrome_visibility_matrix_and_zero_network_leakage():
             'dash-broker-section',
             'ctab-btn-broker'
         ];
+        const privacyIds = ['privacy-btn'];
 
         const probe = (ids) => {
             const res = {};
@@ -280,15 +280,15 @@ def test_02_headless_chrome_visibility_matrix_and_zero_network_leakage():
         // 1. Visibility Matrix across CORE-only, CORE+BROKER, and CORE+LENDING+BROKER
         const userCore = { role: 'OWNER_ADMIN', tenant_name: 'Core Co', tenant_slug: 'core-co', enabled_modules: ['CORE'] };
         applyShellMode(false, userCore);
-        const visCore = { lending: probe(lendingIds), broker: probe(brokerIds) };
+        const visCore = { lending: probe(lendingIds), broker: probe(brokerIds), privacy: probe(privacyIds) };
 
         const userBroker = { role: 'OWNER_ADMIN', tenant_name: 'Broker Co', tenant_slug: 'broker-co', enabled_modules: ['CORE', 'BROKER'] };
         applyShellMode(false, userBroker);
-        const visBroker = { lending: probe(lendingIds), broker: probe(brokerIds) };
+        const visBroker = { lending: probe(lendingIds), broker: probe(brokerIds), privacy: probe(privacyIds) };
 
         const userHybrid = { role: 'OWNER_ADMIN', tenant_name: 'Hybrid Co', tenant_slug: 'hybrid-co', enabled_modules: ['CORE', 'LENDING', 'BROKER'] };
         applyShellMode(false, userHybrid);
-        const visHybrid = { lending: probe(lendingIds), broker: probe(brokerIds) };
+        const visHybrid = { lending: probe(lendingIds), broker: probe(brokerIds), privacy: probe(privacyIds) };
 
         // 2. Network Spy across all 4 profiles verifying 0 unauthorized vertical API calls
         const recordedUrls = [];
@@ -345,26 +345,29 @@ def test_02_headless_chrome_visibility_matrix_and_zero_network_leakage():
     """
     out = _run_cdp_eval(js_test)
 
-    # 1. CORE-only: 0 lending elements visible, 0 broker elements visible
+    # 1. CORE-only: 0 lending elements visible, 0 broker elements visible, privacy-btn hidden
     for eid, st in out["visCore"]["lending"].items():
         assert st["display"] == "none", f"CORE-only lending leak on #{eid}: {st}"
     for eid, st in out["visCore"]["broker"].items():
         assert st["display"] == "none", f"CORE-only broker leak on #{eid}: {st}"
+    assert out["visCore"]["privacy"]["privacy-btn"]["display"] == "none", f"CORE-only privacy-btn leak: {out['visCore']['privacy']}"
 
-    # 2. CORE + BROKER: 0 lending elements visible, ALL broker elements visible (including responsive desktop controls)
+    # 2. CORE + BROKER: 0 lending elements visible, ALL broker elements + privacy-btn visible (including responsive desktop controls)
     for eid, st in out["visBroker"]["lending"].items():
         assert st["display"] == "none", f"CORE+BROKER lending leak on #{eid}: {st}"
     for eid, st in out["visBroker"]["broker"].items():
         assert st["display"] != "none", f"CORE+BROKER broker element unexpectedly hidden #{eid}: {st}"
+    assert out["visBroker"]["privacy"]["privacy-btn"]["display"] != "none", f"CORE+BROKER privacy-btn unexpectedly hidden: {out['visBroker']['privacy']}"
     assert out["visBroker"]["broker"]["top-btn-new-broker-case"]["display"] == "flex"
     assert "hidden" in out["visBroker"]["broker"]["top-btn-new-broker-case"]["classes"].split()
     assert "module-hidden" not in out["visBroker"]["broker"]["top-btn-new-broker-case"]["classes"].split()
 
-    # 3. CORE + LENDING + BROKER: BOTH lending AND broker elements visible simultaneously
+    # 3. CORE + LENDING + BROKER: BOTH lending AND broker elements + privacy-btn visible simultaneously
     for eid, st in out["visHybrid"]["lending"].items():
         assert st["display"] != "none", f"HYBRID lending element unexpectedly hidden #{eid}: {st}"
     for eid, st in out["visHybrid"]["broker"].items():
         assert st["display"] != "none", f"HYBRID broker element unexpectedly hidden #{eid}: {st}"
+    assert out["visHybrid"]["privacy"]["privacy-btn"]["display"] != "none", f"HYBRID privacy-btn unexpectedly hidden: {out['visHybrid']['privacy']}"
 
     # 4. Network isolation assertions
     # CORE-only: 0 /api/broker/* and 0 /api/loans/*

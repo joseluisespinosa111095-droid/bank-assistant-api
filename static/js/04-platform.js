@@ -168,6 +168,7 @@
                 if (profileAdminHeader) profileAdminHeader.innerText = (NuraI18n.currentLang === 'es') ? 'Cuenta de Plataforma y Seguridad' : 'Platform Account & Security';
                 teamBtn?.classList.add('hidden');
                 auditBtn?.classList.add('hidden');
+                document.getElementById('privacy-btn')?.classList.add('hidden', 'module-hidden');
             } else {
                 const orgName = (user && user.tenant_name) ? user.tenant_name : '';
                 const hasLending = (typeof hasModule === 'function') ? hasModule('LENDING', user) : false;
@@ -215,6 +216,12 @@
                         el.classList.toggle('hidden', !hasBroker);
                     }
                 });
+                const privacyBtn = document.getElementById('privacy-btn');
+                if (privacyBtn) {
+                    const showPrivacy = Boolean(hasLending || hasBroker);
+                    privacyBtn.classList.toggle('module-hidden', !showPrivacy);
+                    privacyBtn.classList.toggle('hidden', !showPrivacy);
+                }
                 const coreFunnelCard = document.getElementById('dash-core-funnel-card');
                 if (coreFunnelCard) {
                     coreFunnelCard.classList.toggle('lg:col-span-5', hasLending);
@@ -284,7 +291,7 @@
             if (auditEventEl) auditEventEl.value = '';
             if (auditResEl) auditResEl.value = '';
             if (auditLimitEl) auditLimitEl.value = '50';
-            if (auditTbody) auditTbody.innerHTML = '<tr><td colspan="7" class="py-10 px-4 text-center text-slate-400">Loading platform audit logs...</td></tr>';
+            if (auditTbody) auditTbody.innerHTML = NuraUI.tableSkeleton(7, 4);
             if (auditCountLabel) auditCountLabel.innerText = 'Loading...';
 
             document.getElementById('sidebar-platform-nav')?.classList.add('hidden');
@@ -323,6 +330,7 @@
                     el.classList.remove('hidden');
                 }
             });
+            document.getElementById('privacy-btn')?.classList.remove('module-hidden', 'hidden');
             if (typeof resetBrokerWorkspaceState === 'function') {
                 resetBrokerWorkspaceState();
             }
@@ -385,14 +393,10 @@
             }
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="py-10 px-4 text-center">
-                            <p class="text-xs font-bold text-slate-700">No organizations found</p>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Adjust the search or status filter, or onboard a new organization.</p>
-                        </td>
-                    </tr>
-                `;
+                tbody.innerHTML = NuraUI.tableEmptyState(6, 'No organizations found', {
+                    subtitle: 'Adjust the search or status filter, or onboard a new organization.',
+                    icon: 'briefcase'
+                });
                 return;
             }
 
@@ -475,7 +479,7 @@
             const refreshBtn = document.getElementById('btn-platform-refresh-orgs');
 
             if (tbody && platformTenantsCache.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-10 px-4 text-center text-slate-400">Loading organizations...</td></tr>';
+                tbody.innerHTML = NuraUI.tableSkeleton(6, 4);
             }
             if (countLabel) countLabel.innerText = 'Loading...';
             if (refreshBtn) refreshBtn.disabled = true;
@@ -899,7 +903,7 @@
             const usersTbody = document.getElementById('plat-detail-users-tbody');
             if (usersTbody) {
                 if (userList.length === 0) {
-                    usersTbody.innerHTML = '<tr><td colspan="4" class="py-8 px-3.5 text-center text-slate-400">No users registered in this organization.</td></tr>';
+                    usersTbody.innerHTML = NuraUI.tableEmptyState(4, 'No users registered in this organization.', { icon: 'users' });
                 } else {
                     usersTbody.innerHTML = userList.map(u => {
                         const uActive = Boolean(u.is_active);
@@ -1234,14 +1238,10 @@
             }
 
             if (list.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="7" class="py-10 px-4 text-center">
-                            <p class="text-xs font-bold text-slate-700">No platform audit events found</p>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Try clearing the event type or resource ID filters.</p>
-                        </td>
-                    </tr>
-                `;
+                tbody.innerHTML = NuraUI.tableEmptyState(7, 'No platform audit events found', {
+                    subtitle: 'Try clearing the event type or resource ID filters.',
+                    icon: 'shield'
+                });
                 return;
             }
 
@@ -1309,7 +1309,7 @@
             if (resourceId) params.set('resource_id', resourceId);
 
             if (tbody) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-10 px-4 text-center text-slate-400">Loading platform audit logs...</td></tr>';
+                tbody.innerHTML = NuraUI.tableSkeleton(7, 4);
             }
             if (countLabel) countLabel.innerText = 'Loading...';
             if (refreshBtn) refreshBtn.disabled = true;

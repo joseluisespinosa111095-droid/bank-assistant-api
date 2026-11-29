@@ -646,9 +646,75 @@
         }
     });
 
+    // =========================================================================
+    // TABLE LOADING SKELETON & EMPTY STATE HELPERS (UX-4)
+    // =========================================================================
+    function escapeHtmlText(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    const EMPTY_STATE_ICONS = Object.freeze({
+        inbox: '<svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+        users: '<svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        credit: '<svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>',
+        briefcase: '<svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>',
+        shield: '<svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        file: '<svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
+    });
+
+    function tableSkeleton(colspan, rows) {
+        const safeCols = Math.max(1, parseInt(colspan, 10) || 1);
+        const safeRows = Math.max(1, Math.min(10, parseInt(rows, 10) || 4));
+        const widthPairs = [
+            ['w-2/5', 'w-1/4'],
+            ['w-1/2', 'w-1/5'],
+            ['w-1/3', 'w-1/3'],
+            ['w-3/5', 'w-1/6']
+        ];
+        const parts = [];
+        for (let i = 0; i < safeRows; i++) {
+            const pair = widthPairs[i % widthPairs.length];
+            parts.push(
+                `<tr><td colspan="${safeCols}" aria-busy="true" class="py-3.5 px-4">` +
+                `<div class="flex items-center gap-3">` +
+                `<span class="nura-skeleton-bar ${pair[0]}"></span>` +
+                `<span class="nura-skeleton-bar ${pair[1]}"></span>` +
+                `<span class="nura-skeleton-bar w-16 ml-auto"></span>` +
+                `</div></td></tr>`
+            );
+        }
+        return parts.join('');
+    }
+
+    function tableEmptyState(colspan, message, options) {
+        const safeCols = Math.max(1, parseInt(colspan, 10) || 1);
+        const opts = options && typeof options === 'object' ? options : {};
+        const iconKey = (typeof opts.icon === 'string' && Object.prototype.hasOwnProperty.call(EMPTY_STATE_ICONS, opts.icon))
+            ? opts.icon
+            : 'inbox';
+        const svgMarkup = EMPTY_STATE_ICONS[iconKey];
+        const safeMessage = escapeHtmlText(message);
+        const safeSubtitle = opts.subtitle ? escapeHtmlText(opts.subtitle) : '';
+        return (
+            `<tr><td colspan="${safeCols}" class="py-10 px-6 text-center">` +
+            `<div class="nura-empty-state">` +
+            svgMarkup +
+            `<p class="text-xs sm:text-sm font-bold text-slate-700 mt-1">${safeMessage}</p>` +
+            (safeSubtitle ? `<p class="text-xs text-slate-500">${safeSubtitle}</p>` : '') +
+            `</div></td></tr>`
+        );
+    }
+
     global.NuraUI = Object.freeze({
         toast,
         confirm: confirmDialog,
-        prompt: promptDialog
+        prompt: promptDialog,
+        tableSkeleton,
+        tableEmptyState
     });
 })(window);

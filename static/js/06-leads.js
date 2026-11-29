@@ -34,6 +34,8 @@
             if (stage && stage !== 'ALL') params.set('stage', stage);
             if (product && product !== 'ALL') params.set('product_interest', product);
 
+            if (tbody) tbody.innerHTML = NuraUI.tableSkeleton(8, 4);
+
             try {
                 const res = await fetch(`/api/leads?${params.toString()}`);
                 if (!res.ok) throw new Error("Could not load leads");
@@ -53,16 +55,10 @@
 
                 tbody.innerHTML = '';
                 if (!data.items || data.items.length === 0) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="8" class="py-12 px-6 text-center">
-                                <div class="max-w-md mx-auto space-y-2">
-                                    <p class="text-sm font-bold text-slate-900">No leads found</p>
-                                    <p class="text-xs text-slate-500">Click "+ New Lead" to register a prospect in PostgreSQL.</p>
-                                </div>
-                            </td>
-                        </tr>
-                    `;
+                    tbody.innerHTML = NuraUI.tableEmptyState(8, 'No leads found', {
+                        subtitle: 'Click "+ New Lead" to register a prospect in PostgreSQL.',
+                        icon: 'users'
+                    });
                 } else {
                     data.items.forEach(l => {
                         const tr = document.createElement('tr');
