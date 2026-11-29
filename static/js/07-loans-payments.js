@@ -221,7 +221,7 @@
                             : '';
 
                         const actionBtnHtml = hasValidLoanId
-                            ? `<button type="button" class="text-xs font-bold text-blue-600 hover:underline">Inspect →</button>`
+                            ? `<button type="button" class="text-xs font-bold text-brand-600 hover:underline">Inspect →</button>`
                             : `<span class="text-slate-400 text-xs">Invalid ID</span>`;
 
                         tr.innerHTML = `
@@ -910,7 +910,7 @@
                             </div>
                             <p class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(c.entity_type)} • Phone: ${escapeHtml(c.phone_primary)} • Active Loans: ${Number.isSafeInteger(c.active_loans_count) ? c.active_loans_count : 0}</p>
                         </div>
-                        <button type="button" class="py-1.5 px-3 rounded-lg text-[11px] font-bold shrink-0 bg-blue-600 text-white hover:bg-blue-700">
+                        <button type="button" class="py-1.5 px-3 rounded-lg text-[11px] font-bold shrink-0 bg-brand-600 text-white hover:bg-brand-700">
                             Select
                         </button>
                     `;

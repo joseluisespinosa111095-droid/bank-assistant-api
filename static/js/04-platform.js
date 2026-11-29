@@ -609,7 +609,7 @@
                             ${isChecked ? 'checked' : ''}
                             ${isDisabled ? 'disabled' : ''}
                             ${onchangeAttr}
-                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:opacity-60"
+                            class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 disabled:opacity-60"
                         >
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">

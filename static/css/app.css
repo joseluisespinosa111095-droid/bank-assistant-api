@@ -1,18 +1,36 @@
+        :root {
+            --nura-brand: #0066CC;
+            --nura-brand-hover: #0052A3;
+            --nura-brand-soft: #EFF6FF;
+            --nura-focus-ring: rgba(0, 102, 204, 0.35);
+        }
         body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #F8FAFC; color: #0F172A; -webkit-font-smoothing: antialiased; }
         .fintech-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03); }
         .fintech-input { background: #F8FAFC; border: 1px solid #CBD5E1; color: #0F172A; transition: all 0.2s ease; }
-        .fintech-input:focus { border-color: #0066CC; box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.12); outline: none; background: #FFFFFF; }
-        .btn-primary { background: #0066CC; color: #FFFFFF; font-weight: 600; transition: background 0.2s ease, transform 0.1s ease; }
-        .btn-primary:active { transform: scale(0.98); }
-        .btn-primary:hover { background: #0052A3; }
-        .nav-item.active { color: #0066CC; }
+        .fintech-input:focus { border-color: var(--nura-brand); box-shadow: 0 0 0 3px var(--nura-focus-ring); outline: none; background: #FFFFFF; }
+        .btn-primary,
+        .nura-btn-primary { background: var(--nura-brand); color: #FFFFFF; font-weight: 600; transition: background 0.2s ease, transform 0.1s ease; }
+        .btn-primary:active,
+        .nura-btn-primary:active { transform: scale(0.98); }
+        .btn-primary:hover,
+        .nura-btn-primary:hover { background: var(--nura-brand-hover); }
+        .nura-btn-secondary { background: #FFFFFF; color: #334155; border: 1px solid #E2E8F0; font-weight: 600; transition: background 0.2s ease, border-color 0.2s ease; }
+        .nura-btn-secondary:hover { background: #F8FAFC; border-color: #CBD5E1; }
+        .nura-btn-ghost { background: transparent; color: var(--nura-brand); font-weight: 600; transition: background 0.2s ease, color 0.2s ease; }
+        .nura-btn-ghost:hover { background: var(--nura-brand-soft); color: var(--nura-brand-hover); }
+        .nura-btn-danger { background: #DC2626; color: #FFFFFF; font-weight: 600; transition: background 0.2s ease, transform 0.1s ease; }
+        .nura-btn-danger:hover { background: #B91C1C; }
+        .nura-btn-danger:active { transform: scale(0.98); }
+        button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+        button:focus-visible, a:focus-visible, [role="tab"]:focus-visible, summary:focus-visible { outline: 2px solid var(--nura-brand); outline-offset: 2px; }
+        .nav-item.active { color: var(--nura-brand); }
         .nav-item { color: #64748B; transition: color 0.2s ease; }
         .side-nav-item { color: #94A3B8; transition: all 0.2s ease; }
         .side-nav-item:hover { color: #FFFFFF; background-color: rgba(255, 255, 255, 0.06); }
-        .side-nav-item.active { color: #FFFFFF; background-color: #0066CC; box-shadow: 0 4px 12px rgba(0, 102, 204, 0.35); }
+        .side-nav-item.active { color: #FFFFFF; background-color: var(--nura-brand); box-shadow: 0 4px 12px var(--nura-focus-ring); }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
-        .chat-msg-user { background-color: #0066CC; color: #FFFFFF; border-radius: 18px 18px 4px 18px; box-shadow: 0 2px 6px rgba(0,102,204,0.15); }
+        .chat-msg-user { background-color: var(--nura-brand); color: #FFFFFF; border-radius: 18px 18px 4px 18px; box-shadow: 0 2px 6px rgba(0,102,204,0.15); }
         .chat-msg-executive { background-color: #FFFFFF; color: #1E293B; border: 1px solid #E2E8F0; border-radius: 18px 18px 18px 4px; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }
         .typing-indicator span { display: inline-block; width: 5px; height: 5px; background-color: #94A3B8; border-radius: 50%; margin: 0 2px; animation: bounce 1.4s infinite ease-in-out both; }
         .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
@@ -77,12 +95,12 @@
             transform: scale(1);
         }
         .nura-dialog-btn-primary {
-            background-color: #0066CC;
+            background-color: var(--nura-brand);
         }
         .nura-dialog-btn-primary:hover {
-            background-color: #0052A3;
+            background-color: var(--nura-brand-hover);
         }
         .nura-ui-focus:focus-visible {
-            outline: 2px solid #0066CC;
+            outline: 2px solid var(--nura-brand);
             outline-offset: 2px;
         }

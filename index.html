@@ -5,8 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>NURA CRM | Credit Origination, Servicing & Portfolio Management</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#EFF6FF',
+                            100: '#DBEAFE',
+                            500: '#0A75E0',
+                            600: '#0066CC',
+                            700: '#0052A3',
+                            800: '#004080'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261127-e5a1">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261128-ux1b">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -56,7 +74,7 @@
                 <div>
                     <div class="flex items-center justify-between mb-1">
                         <label class="block text-[10px] font-semibold text-slate-500 uppercase">Password</label>
-                        <button type="button" onclick="showAuthSubView('forgot')" class="text-[11px] font-semibold text-blue-600 hover:underline">Forgot Password?</button>
+                        <button type="button" onclick="showAuthSubView('forgot')" class="text-[11px] font-semibold text-brand-600 hover:underline">Forgot Password?</button>
                     </div>
                     <input type="password" id="auth-password" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="••••••••">
                 </div>
@@ -207,7 +225,7 @@
 
                 <div class="p-4 border-t border-slate-800 bg-slate-950/40">
                     <div class="flex items-center gap-3 mb-3">
-                        <div class="h-9 w-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs shrink-0" id="sidebar-user-initials">US</div>
+                        <div class="h-9 w-9 rounded-full bg-brand-600 flex items-center justify-center text-white font-bold text-xs shrink-0" id="sidebar-user-initials">US</div>
                         <div class="min-w-0 flex-1">
                             <p id="sidebar-user-name" class="text-xs font-bold text-white truncate">CRM User</p>
                             <p id="sidebar-user-email" class="text-[10px] text-slate-400 truncate">user@bank.com</p>
@@ -243,7 +261,7 @@
 
                         <div class="flex items-center gap-2 shrink-0">
                             <div id="topbar-commercial-actions" class="flex items-center gap-2">
-                                <button type="button" id="top-btn-new-lead" onclick="openLeadFormModal('create')" class="hidden sm:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-sm">
+                                <button type="button" id="top-btn-new-lead" onclick="openLeadFormModal('create')" class="hidden sm:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition shadow-sm">
                                     <span>+ New Lead</span>
                                 </button>
                                 <button type="button" id="top-btn-new-customer" onclick="openCustomerFormModal('create')" class="hidden sm:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
@@ -270,7 +288,7 @@
 
                 <!-- FLOATING NURA ASSISTANT BUTTON -->
                 <div id="floating-executive-btn" class="fixed bottom-24 lg:bottom-8 right-4 lg:right-8 z-40 transition-all duration-300 no-print">
-                    <button type="button" onclick="switchTab('ia')" class="bg-blue-600 hover:bg-blue-700 text-white rounded-full py-3 px-4 shadow-[0_8px_20px_rgba(0,102,204,0.35)] border border-blue-500 flex items-center gap-2 transition-transform transform active:scale-95">
+                    <button type="button" onclick="switchTab('ia')" class="bg-brand-600 hover:bg-brand-700 text-white rounded-full py-3 px-4 shadow-[0_8px_20px_rgba(0,102,204,0.35)] border border-brand-500 flex items-center gap-2 transition-transform transform active:scale-95">
                         <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
                         <span class="text-xs font-semibold">Ask Nura</span>
                     </button>
@@ -315,7 +333,7 @@
                                     <p id="saldo-val" class="privacy-metric text-xl font-extrabold text-slate-900 mt-2" data-real-value="$0.00 MXN">$0.00 MXN</p>
                                     <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Unpaid principal balance on active, unliquidated loans (0 loans).</p>
                                 </div>
-                                <span class="text-[10px] font-bold text-blue-600 group-hover:underline mt-3 inline-block">Filter Active Loans →</span>
+                                <span class="text-[10px] font-bold text-brand-600 group-hover:underline mt-3 inline-block">Filter Active Loans →</span>
                             </button>
 
                             <button type="button" onclick="navigateToLoansFilter('current')" class="fintech-card p-4 bg-white hover:border-amber-400 text-left transition flex flex-col justify-between group">
@@ -327,7 +345,7 @@
                                     <p id="dash-due-today-val" class="privacy-metric text-xl font-extrabold text-slate-900 mt-2" data-real-value="$0.00 MXN">$0.00 MXN</p>
                                     <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Scheduled installments maturing today (<span id="dash-due-today-inst-count" class="font-bold">0</span> due).</p>
                                 </div>
-                                <span class="text-[10px] font-bold text-blue-600 group-hover:underline mt-3 inline-block">View Current Schedule →</span>
+                                <span class="text-[10px] font-bold text-brand-600 group-hover:underline mt-3 inline-block">View Current Schedule →</span>
                             </button>
 
                             <button type="button" onclick="openCollectionsQueueFromDashboard()" class="fintech-card p-4 bg-white hover:border-red-400 text-left transition flex flex-col justify-between group">
@@ -351,7 +369,7 @@
                                     <p id="dash-outstanding-principal-val" class="privacy-metric text-xl font-extrabold text-slate-900 mt-2" data-real-value="$0.00 MXN">$0.00 MXN</p>
                                     <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Principal pending recovery (Total due: <span id="dash-total-amount-due-val" class="privacy-metric font-semibold" data-real-value="$0.00 MXN">$0.00 MXN</span>).</p>
                                 </div>
-                                <span class="text-[10px] font-bold text-blue-600 group-hover:underline mt-3 inline-block">Inspect All Loans →</span>
+                                <span class="text-[10px] font-bold text-brand-600 group-hover:underline mt-3 inline-block">Inspect All Loans →</span>
                             </button>
 
                             <button type="button" onclick="navigateToLoansFilter('all')" class="fintech-card p-4 bg-white hover:border-emerald-400 text-left transition flex flex-col justify-between group">
@@ -420,7 +438,7 @@
                                         <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Customers & Origination Funnel</h3>
                                         <p class="text-[11px] text-slate-500">Live PostgreSQL Customers & Leads connected</p>
                                     </div>
-                                    <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-blue-600 hover:underline">Open Pipeline →</button>
+                                    <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-brand-600 hover:underline">Open Pipeline →</button>
                                 </div>
 
                                 <div class="grid grid-cols-3 gap-2.5">
@@ -447,7 +465,7 @@
                                         <span class="text-slate-300">|</span>
                                         <span>Upcoming (7d): <strong id="dash-calls-upcoming-count" class="text-slate-800">0</strong></span>
                                     </div>
-                                    <button type="button" onclick="switchTab('leads'); switchLeadsSubView('call-list');" class="text-[11px] font-semibold text-blue-600 hover:underline">Call Queue →</button>
+                                    <button type="button" onclick="switchTab('leads'); switchLeadsSubView('call-list');" class="text-[11px] font-semibold text-brand-600 hover:underline">Call Queue →</button>
                                 </div>
 
                                 <div class="pt-2 border-t border-slate-100 space-y-2">
@@ -646,7 +664,7 @@
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 text-xs text-slate-500">
-                                        <button type="button" onclick="closeLeadDetailView()" class="text-blue-600 hover:underline font-semibold">← Back to Leads & Pipeline</button>
+                                        <button type="button" onclick="closeLeadDetailView()" class="text-brand-600 hover:underline font-semibold">← Back to Leads & Pipeline</button>
                                         <span>/</span>
                                         <span id="detail-lead-number-crumb" class="font-bold font-mono text-slate-800">LD-00001</span>
                                     </div>
@@ -744,7 +762,7 @@
                                             <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Call Logs & Interactions History</h3>
                                             <p class="text-[11px] text-slate-500">Automatically preserved and linked when converted to Customer</p>
                                         </div>
-                                        <button type="button" onclick="openLeadInteractionModal()" class="text-xs font-bold text-blue-600 hover:underline">+ Add Entry</button>
+                                        <button type="button" onclick="openLeadInteractionModal()" class="text-xs font-bold text-brand-600 hover:underline">+ Add Entry</button>
                                     </div>
                                     <div id="ldet-interactions-list" class="space-y-3 text-xs max-h-[460px] overflow-y-auto pr-1"></div>
                                 </div>
@@ -831,7 +849,7 @@
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 text-xs text-slate-500">
-                                        <button type="button" onclick="closeCustomerProfileView()" class="text-blue-600 hover:underline font-semibold flex items-center gap-1">
+                                        <button type="button" onclick="closeCustomerProfileView()" class="text-brand-600 hover:underline font-semibold flex items-center gap-1">
                                             <span>← Back to Customers Directory</span>
                                         </button>
                                         <span>/</span>
@@ -1363,7 +1381,7 @@
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 text-xs text-slate-500">
-                                        <button type="button" onclick="closeLoanDetailView()" class="text-blue-600 hover:underline font-semibold flex items-center gap-1">
+                                        <button type="button" onclick="closeLoanDetailView()" class="text-brand-600 hover:underline font-semibold flex items-center gap-1">
                                             <span>← Back to Loans Table</span>
                                         </button>
                                         <span>/</span>
@@ -1380,7 +1398,7 @@
                                         <button type="button" id="ld-btn-approve" onclick="openLoanApproveModal()" class="hidden py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm">
                                             ✓ Approve Loan
                                         </button>
-                                        <button type="button" id="ld-btn-activate" onclick="openLoanActivateModal()" class="hidden py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-sm">
+                                        <button type="button" id="ld-btn-activate" onclick="openLoanActivateModal()" class="hidden py-2 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition shadow-sm">
                                             🏦 Record Disbursement &amp; Activate
                                         </button>
                                         <button type="button" id="ld-btn-cancel" onclick="openLoanCancelModal()" class="hidden py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold text-xs transition">
@@ -2031,7 +2049,7 @@
                                         </div>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <button type="button" id="btn-bcd-add-sub" onclick="openBrokerSubmissionModal('create')" class="py-2 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm">+ Submit to Lender</button>
+                                        <button type="button" id="btn-bcd-add-sub" onclick="openBrokerSubmissionModal('create')" class="py-2 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-sm">+ Submit to Lender</button>
                                         <button type="button" id="btn-bcd-fund" onclick="openBrokerFundModal()" class="hidden py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm">✓ Mark Funded &amp; Create Commission</button>
                                         <button type="button" id="btn-bcd-close-lost" onclick="closeSelectedBrokerCaseAsLost()" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-red-50 text-red-700 font-semibold text-xs">Close Lost</button>
                                     </div>
@@ -2247,7 +2265,7 @@
                                     </div>
                                     <div class="flex gap-1.5">
                                         <button type="button" onclick="eliminarConversacionActual()" class="text-[11px] text-red-500 hover:text-red-700 font-semibold bg-red-50 hover:bg-red-100 transition px-2.5 py-1.5 rounded-lg">Delete</button>
-                                        <button type="button" onclick="nuevaConversacion()" class="text-[11px] text-blue-600 hover:text-blue-700 font-semibold bg-blue-50 hover:bg-blue-100 transition px-3 py-1.5 rounded-lg">+ New</button>
+                                        <button type="button" onclick="nuevaConversacion()" class="text-[11px] text-brand-600 hover:text-brand-700 font-semibold bg-brand-50 hover:bg-brand-100 transition px-3 py-1.5 rounded-lg">+ New</button>
                                     </div>
                                 </div>
                                 <div id="conversations-bar" class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-y-auto lg:max-h-[260px] no-scrollbar text-xs"></div>
@@ -2256,7 +2274,7 @@
                             <div class="lg:col-span-8 fintech-card p-4 sm:p-5 bg-white flex flex-col h-[500px] lg:h-[600px]">
                                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
                                     <div class="flex items-center gap-3">
-                                        <div class="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold shadow-sm">N</div>
+                                        <div class="h-10 w-10 rounded-full bg-brand-600 flex items-center justify-center text-white font-bold shadow-sm">N</div>
                                         <div>
                                             <h2 class="text-sm font-bold text-slate-900">Nura CRM Assistant</h2>
                                             <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Advisory Mode • Read-Only Safety</span>
@@ -2615,7 +2633,7 @@
                         <div class="space-y-4">
                             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                                 <div class="flex items-center gap-2">
-                                    <span class="h-5 w-5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-center">1</span>
+                                    <span class="h-5 w-5 rounded-full bg-brand-600 text-white text-[10px] font-extrabold flex items-center justify-center">1</span>
                                     <h4 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Stage 1 — Borrower &amp; Contractual Loan Terms</h4>
                                 </div>
                                 <span id="lo-customer-status-hint" class="text-[10px] font-semibold text-slate-400">Requires ACTIVE customer status</span>
@@ -2637,7 +2655,7 @@
                                 <!-- Selected Borrower Compact Card -->
                                 <div id="lo-selected-customer-card" class="hidden p-3.5 rounded-2xl bg-white border border-blue-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                     <div class="flex items-start sm:items-center gap-3 min-w-0">
-                                        <div class="h-10 w-10 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm">✓</div>
+                                        <div class="h-10 w-10 rounded-xl bg-brand-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-sm">✓</div>
                                         <div class="space-y-1 min-w-0">
                                             <div class="flex items-center gap-2 flex-wrap">
                                                 <p id="lo-sel-cust-name" class="text-sm font-extrabold text-slate-900 truncate">Borrower Name</p>
@@ -2753,7 +2771,7 @@
                         <div class="space-y-4">
                             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                                 <div class="flex items-center gap-2">
-                                    <span class="h-5 w-5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-center">2</span>
+                                    <span class="h-5 w-5 rounded-full bg-brand-600 text-white text-[10px] font-extrabold flex items-center justify-center">2</span>
                                     <h4 class="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Stage 2 — Financial Summary &amp; Amortization Schedule</h4>
                                 </div>
                                 <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">Exact MXN Cents</span>
@@ -2809,7 +2827,7 @@
                                         <span id="lo-prev-table-title" class="text-xs font-bold text-slate-800">Projected Installments (16 Weeks)</span>
                                         <span class="font-mono text-[9px] text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded">FLOOR_REGULAR_EXACT_FINAL</span>
                                     </div>
-                                    <button type="button" id="lo-schedule-toggle-btn" onclick="toggleLoanOriginationScheduleExpand()" class="text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 px-3 py-1 rounded-xl transition">
+                                    <button type="button" id="lo-schedule-toggle-btn" onclick="toggleLoanOriginationScheduleExpand()" class="text-xs font-bold text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 border border-brand-100 px-3 py-1 rounded-xl transition">
                                         Show All Installments ↓
                                     </button>
                                 </div>
@@ -2837,7 +2855,7 @@
                     <!-- ===================================================== -->
                     <div class="sticky bottom-0 bg-white border-t border-slate-200 px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 z-20 shadow-[0_-4px_12px_rgba(15,23,42,0.04)]">
                         <label class="flex items-start gap-2.5 cursor-pointer select-none max-w-2xl">
-                            <input type="checkbox" id="lo-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                            <input type="checkbox" id="lo-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                             <span class="text-[11px] text-slate-700 leading-snug">
                                 <strong class="text-slate-900">Stage 3 — Confirm Loan Origination:</strong> I have verified the selected active borrower, principal amount, flat interest rate, term, and payment dates. This action creates an official <code>DRAFT</code> loan contract in PostgreSQL.
                             </span>
@@ -3302,7 +3320,7 @@
                             <strong>Operational Notice:</strong> NURA CRM does not execute automated bank transfers. Recording this action logs the operator's confirmation that funds were disbursed externally and immediately activates the loan's principal and interest balances in PostgreSQL.
                         </p>
                         <label class="flex items-start gap-2.5 cursor-pointer select-none pt-1 border-t border-amber-200/70">
-                            <input type="checkbox" id="ldisb-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                            <input type="checkbox" id="ldisb-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                             <span class="text-[11px] text-amber-950 leading-snug">
                                 <strong>Confirm External Disbursement:</strong> I confirm that the principal funds have been actually disbursed to the borrower and the reference above is accurate.
                             </span>
@@ -3397,12 +3415,12 @@
                             <div class="p-2.5 rounded-xl bg-white border border-slate-200/70">
                                 <p class="text-[9px] font-bold text-amber-800 uppercase">Current Payable</p>
                                 <p id="lpay-current-payable" class="font-extrabold font-mono text-amber-900 mt-0.5 text-xs">—</p>
-                                <button type="button" onclick="setPaymentQuickAmount('payable')" class="mt-1 text-[10px] font-bold text-blue-600 hover:underline">Use Payable</button>
+                                <button type="button" onclick="setPaymentQuickAmount('payable')" class="mt-1 text-[10px] font-bold text-brand-600 hover:underline">Use Payable</button>
                             </div>
                             <div class="p-2.5 rounded-xl bg-white border border-slate-200/70">
                                 <p class="text-[9px] font-bold text-slate-500 uppercase">Next Installment</p>
                                 <p id="lpay-next-installment" class="font-extrabold font-mono text-slate-900 mt-0.5 text-xs">—</p>
-                                <button type="button" onclick="setPaymentQuickAmount('installment')" class="mt-1 text-[10px] font-bold text-blue-600 hover:underline">Use Installment</button>
+                                <button type="button" onclick="setPaymentQuickAmount('installment')" class="mt-1 text-[10px] font-bold text-brand-600 hover:underline">Use Installment</button>
                             </div>
                             <div class="p-2.5 rounded-xl bg-white border border-slate-200/70">
                                 <p class="text-[9px] font-bold text-emerald-800 uppercase">Full Payoff</p>

@@ -306,7 +306,7 @@
                         <td class="py-3 px-4 text-right font-mono text-slate-800">${_esc(_fmtCents(c.requested_amount_cents))}</td>
                         <td class="py-3 px-4 text-right font-mono font-bold text-emerald-700">${c.funded_amount_cents != null ? _esc(_fmtCents(c.funded_amount_cents)) : '—'}</td>
                         <td class="py-3 px-4 text-center font-semibold text-slate-700">${Number(c.submissions_count || 0)} (${Number(c.approved_offers_count || 0)} appr.)</td>
-                        <td class="py-3 px-4 text-right"><button type="button" class="text-xs font-bold text-indigo-600 hover:underline">Open Case →</button></td>
+                        <td class="py-3 px-4 text-right"><button type="button" class="text-xs font-bold text-brand-600 hover:underline">Open Case →</button></td>
                     </tr>
                 `).join('');
             }
@@ -394,7 +394,7 @@
                                 ${Number(c.submissions_count || 0)} sent • ${Number(c.approved_offers_count || 0)} appr.
                                 ${c.selected_lender_name ? `<div class="text-[10px] text-emerald-700 font-bold">✓ ${_esc(c.selected_lender_name)}</div>` : ''}
                             </td>
-                            <td class="py-3.5 px-4 text-right"><button type="button" class="text-xs font-bold text-indigo-600 hover:underline">Manage →</button></td>
+                            <td class="py-3.5 px-4 text-right"><button type="button" class="text-xs font-bold text-brand-600 hover:underline">Manage →</button></td>
                         </tr>
                     `).join('');
                 }

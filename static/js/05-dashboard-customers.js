@@ -252,7 +252,7 @@ async function loadDashboardSummary() {
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${kycBadgeClass}">${escapeHtml(c.verification_status || 'NOT_PROVIDED')}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <button type="button" class="text-xs font-bold text-blue-600 hover:underline">View Profile →</button>
+                                <button type="button" class="text-xs font-bold text-brand-600 hover:underline">View Profile →</button>
                             </td>
                         `;
                         tbody.appendChild(tr);
@@ -479,7 +479,7 @@ async function loadDashboardSummary() {
                                     <td class="py-3 px-4 text-right font-mono font-bold ${hasOverdue ? 'text-red-600' : 'text-slate-800'}">${escapeHtml(payableToday)}</td>
                                     <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(l.maturity_date || '—')}</td>
                                     <td class="py-3 px-4 text-right">
-                                        <button type="button" class="text-xs font-bold text-blue-600 hover:underline">Inspect →</button>
+                                        <button type="button" class="text-xs font-bold text-brand-600 hover:underline">Inspect →</button>
                                     </td>
                                 `;
                                 loansTbody.appendChild(tr);

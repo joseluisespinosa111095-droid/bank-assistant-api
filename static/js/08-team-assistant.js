@@ -245,7 +245,7 @@
                     if (convs.length > 0) {
                         convs.forEach(c => {
                             const btn = document.createElement('button');
-                            btn.className = `whitespace-nowrap lg:whitespace-normal text-left px-3 py-2 rounded-xl font-medium transition ${c.id === currentConversationId ? 'bg-blue-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`;
+                            btn.className = `whitespace-nowrap lg:whitespace-normal text-left px-3 py-2 rounded-xl font-medium transition ${c.id === currentConversationId ? 'bg-brand-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`;
                             btn.innerText = c.title;
                             btn.onclick = () => seleccionarConversacion(c.id);
                             bar.appendChild(btn);
@@ -426,12 +426,12 @@
                             </div>
                             <div class="grid grid-cols-2 gap-2 pt-1">
                                 <button type="button" onclick="NuraI18n.setLanguage('en', { persist: true })"
-                                    class="py-2.5 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${activeLang === 'en' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">
+                                    class="py-2.5 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${activeLang === 'en' ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">
                                     <span>English</span>
                                     ${activeLang === 'en' ? '<span class="text-[10px]">✓</span>' : ''}
                                 </button>
                                 <button type="button" onclick="NuraI18n.setLanguage('es', { persist: true })"
-                                    class="py-2.5 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${activeLang === 'es' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">
+                                    class="py-2.5 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${activeLang === 'es' ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}">
                                     <span>Español</span>
                                     ${activeLang === 'es' ? '<span class="text-[10px]">✓</span>' : ''}
                                 </button>
