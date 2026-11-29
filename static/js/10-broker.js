@@ -353,7 +353,7 @@
                         <td class="py-3 px-4 text-right font-mono text-slate-800">${_esc(_fmtCents(c.requested_amount_cents))}</td>
                         <td class="py-3 px-4 text-right font-mono font-bold text-emerald-700">${c.funded_amount_cents != null ? _esc(_fmtCents(c.funded_amount_cents)) : '—'}</td>
                         <td class="py-3 px-4 text-center font-semibold text-slate-700">${Number(c.submissions_count || 0)} (${Number(c.approved_offers_count || 0)} appr.)</td>
-                        <td class="py-3 px-4 text-right"><button type="button" class="text-xs font-bold text-brand-600 hover:underline">Open Case →</button></td>
+                        <td class="py-3 px-4 text-right"><button type="button" class="nura-table-action">Open Case →</button></td>
                     </tr>
                 `).join('');
             }
@@ -445,7 +445,7 @@
                                 ${Number(c.submissions_count || 0)} sent • ${Number(c.approved_offers_count || 0)} appr.
                                 ${c.selected_lender_name ? `<div class="text-[10px] text-emerald-700 font-bold">✓ ${_esc(c.selected_lender_name)}</div>` : ''}
                             </td>
-                            <td class="py-3.5 px-4 text-right"><button type="button" class="text-xs font-bold text-brand-600 hover:underline">Manage →</button></td>
+                            <td class="py-3.5 px-4 text-right"><button type="button" class="nura-table-action">Manage →</button></td>
                         </tr>
                     `).join('');
                 }
@@ -609,7 +609,7 @@
                             <td class="py-3 px-4 text-center text-slate-700">${s.offered_term_months ? `${Number(s.offered_term_months)}m` : '—'}</td>
                             <td class="py-3 px-4 text-right font-mono text-brand-700 font-semibold">${_esc(offerComm)}</td>
                             <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-                                ${isEditable ? `<button type="button" onclick="openBrokerSubmissionModal('edit', ${Number(s.id)})" class="py-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Update Offer</button>` : ''}
+                                ${isEditable ? `<button type="button" onclick="openBrokerSubmissionModal('edit', ${Number(s.id)})" class="nura-table-action">Update Offer</button>` : ''}
                                 ${isSelectable ? `<button type="button" onclick="selectBrokerSubmissionOffer(${Number(s.id)})" class="py-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Select Winner</button>` : ''}
                             </td>
                         </tr>
@@ -679,7 +679,7 @@
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${l.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">${_esc(formatBrokerStatusLabel(l.is_active ? 'ACTIVE' : 'INACTIVE'))}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                ${canManage ? `<button type="button" onclick="openBrokerLenderModal('edit', ${Number(l.id)})" class="py-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Edit</button>` : '<span class="text-[10px] text-slate-400">Read-only</span>'}
+                                ${canManage ? `<button type="button" onclick="openBrokerLenderModal('edit', ${Number(l.id)})" class="nura-table-action">Edit</button>` : '<span class="text-[10px] text-slate-400">Read-only</span>'}
                             </td>
                         </tr>
                     `).join('');
@@ -727,7 +727,7 @@
                                     ${cm.payment_reference ? `<div class="text-[10px] font-mono text-slate-400 mt-0.5">${_esc(cm.payment_reference)}</div>` : ''}
                                 </td>
                                 <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                    ${isEditable ? `<button type="button" onclick="openBrokerCommissionModal(${Number(cm.id)})" class="py-1 px-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold">Update</button>` : '<span class="text-[10px] text-slate-400">—</span>'}
+                                    ${isEditable ? `<button type="button" onclick="openBrokerCommissionModal(${Number(cm.id)})" class="nura-table-action">Update</button>` : '<span class="text-[10px] text-slate-400">—</span>'}
                                 </td>
                             </tr>
                         `;

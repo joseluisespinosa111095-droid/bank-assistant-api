@@ -213,11 +213,11 @@
 
                         const dpdVal = Number.isSafeInteger(l.days_past_due) ? l.days_past_due : 0;
                         const dpdBadgeHtml = dpdVal > 0
-                            ? `<span class="ml-1 inline-block text-[9px] font-extrabold font-mono px-1.5 py-0.5 rounded bg-red-100 text-red-800 border border-red-200">${dpdVal}d DPD</span>`
+                            ? `<span class="ml-1 inline-block text-[11px] font-extrabold font-mono px-1.5 py-0.5 rounded bg-red-100 text-red-800 border border-red-200">${dpdVal}d DPD</span>`
                             : '';
 
                         const actionBtnHtml = hasValidLoanId
-                            ? `<button type="button" class="text-xs font-bold text-brand-600 hover:underline">Inspect →</button>`
+                            ? `<button type="button" class="nura-table-action">Inspect →</button>`
                             : `<span class="text-slate-400 text-xs">Invalid ID</span>`;
 
                         tr.innerHTML = `
@@ -374,11 +374,11 @@
                 && Number.isSafeInteger(inst.remaining_amount_cents) && inst.remaining_amount_cents > 0;
 
             if (hasPartialPayment && rawStatus !== 'PARTIALLY_PAID') {
-                html += `<div class="mt-1"><span class="inline-block text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200 uppercase">PARTIAL PAYMENT</span></div>`;
+                html += `<div class="mt-1"><span class="inline-block text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 uppercase">PARTIAL PAYMENT</span></div>`;
             }
 
             if (rawStatus === 'PAID' && inst && typeof inst.paid_at === 'string' && inst.paid_at.trim()) {
-                html += `<div class="mt-0.5 text-[9px] text-slate-400 font-mono">${escapeHtml(formatDateTimeShort(inst.paid_at))}</div>`;
+                html += `<div class="mt-0.5 text-[11px] text-slate-400 font-mono">${escapeHtml(formatDateTimeShort(inst.paid_at))}</div>`;
             }
 
             return html;

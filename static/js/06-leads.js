@@ -87,7 +87,7 @@
                             </td>
                             <td class="py-3.5 px-4 text-[11px] text-slate-600">${escapeHtml(followUpText)}</td>
                             <td class="py-3.5 px-4 text-right">
-                                <button type="button" class="text-xs font-bold text-brand-600 hover:underline">Open →</button>
+                                <button type="button" class="nura-table-action">Open →</button>
                             </td>
                         `;
                         tbody.appendChild(tr);

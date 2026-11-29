@@ -150,7 +150,7 @@ async function loadCustomerDocuments(customerId) {
                 <td class="py-3 px-3.5">
                     <div class="flex items-center gap-2">
                         <span class="font-mono font-bold text-slate-700 text-[11px]">${sizeKb} KB</span>
-                        <button type="button" onclick="copyDocHashToClipboard('${escapeHtml(rawHash)}', this)" class="text-[9px] font-mono bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-blue-700 border border-slate-200 px-1.5 py-0.5 rounded transition" title="SHA-256: ${escapeHtml(rawHash)} (Click to copy)">
+                        <button type="button" onclick="copyDocHashToClipboard('${escapeHtml(rawHash)}', this)" class="text-[11px] font-mono bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-blue-700 border border-slate-200 px-1.5 py-0.5 rounded transition" title="SHA-256: ${escapeHtml(rawHash)} (Click to copy)">
                             SHA: ${escapeHtml(shortHash)}
                         </button>
                     </div>

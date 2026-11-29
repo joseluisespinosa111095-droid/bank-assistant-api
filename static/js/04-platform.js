@@ -435,7 +435,7 @@
                             : (code === 'BROKER'
                                 ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                 : 'bg-slate-100 text-slate-600 border-slate-200');
-                        return `<span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded border ${cls}">${escapeHtml(code)}</span>`;
+                        return `<span class="text-[11px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded border ${cls}">${escapeHtml(code)}</span>`;
                     }).join('')}</div>`
                     : '';
 
@@ -463,7 +463,7 @@
                         <td class="py-3.5 px-4 text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTimeShort(item.created_at))}</td>
                         <td class="py-3.5 px-4 text-right whitespace-nowrap">
                             <div class="inline-flex items-center gap-1.5">
-                                <button type="button" onclick="openPlatformOrgDetailModal(${tenantId})" class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">View / Edit</button>
+                                <button type="button" onclick="openPlatformOrgDetailModal(${tenantId})" class="nura-table-action">View / Edit</button>
                                 ${statusActionHtml}
                             </div>
                         </td>

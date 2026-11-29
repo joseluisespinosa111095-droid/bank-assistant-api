@@ -141,7 +141,7 @@
                         class="w-full text-left px-1.5 py-1 rounded-lg border text-[10px] leading-tight transition flex items-center gap-1 ${pillCls}">
                         <span class="shrink-0">${icon}</span>
                         <span class="font-bold truncate">${_esc(ev.person_name)}</span>
-                        <span class="ml-auto font-mono text-[9px] opacity-75 shrink-0">${_esc(ev.time)}</span>
+                        <span class="ml-auto font-mono text-[11px] opacity-75 shrink-0">${_esc(ev.time)}</span>
                     </button>
                 `;
             }).join('');

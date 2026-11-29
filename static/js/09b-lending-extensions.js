@@ -586,14 +586,14 @@ async function printLoanContractAndPagare() {
             <div class="border border-slate-400 rounded-lg p-3 mb-3">
                 <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 border-b border-slate-300 pb-1 mb-2">Resumen de condiciones financieras pactadas (Moneda: Pesos Mexicanos MXN)</p>
                 <div class="grid grid-cols-4 gap-2.5">
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Capital Original</span><strong class="font-mono">${E(principalFormatted)}</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Tasa Ordinaria Mensual</span><strong class="font-mono">${E(rateFormatted)} / mes</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Interés Total</span><strong class="font-mono">${E(totalInterestFormatted)}</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Total a Pagar</span><strong class="font-mono">${E(totalRepayFormatted)}</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Plazo Semanal</span><strong>${E(l.term_installments_count)} pagos (${E(l.assumed_interest_months)} meses)</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Cuota Regular</span><strong class="font-mono">${E(regInstallmentFormatted)}</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Base de Cálculo</span><strong>${E(baseCalculoTexto)}</strong></div>
-                    <div><span class="text-[9px] text-slate-500 uppercase block">Fechas clave</span><strong class="font-mono text-[10px]">${E(l.start_date)} → ${E(l.first_payment_date)} → ${E(l.maturity_date)}</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Capital Original</span><strong class="font-mono">${E(principalFormatted)}</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Tasa Ordinaria Mensual</span><strong class="font-mono">${E(rateFormatted)} / mes</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Interés Total</span><strong class="font-mono">${E(totalInterestFormatted)}</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Total a Pagar</span><strong class="font-mono">${E(totalRepayFormatted)}</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Plazo Semanal</span><strong>${E(l.term_installments_count)} pagos (${E(l.assumed_interest_months)} meses)</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Cuota Regular</span><strong class="font-mono">${E(regInstallmentFormatted)}</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Base de Cálculo</span><strong>${E(baseCalculoTexto)}</strong></div>
+                    <div><span class="text-[11px] text-slate-500 uppercase block">Fechas clave</span><strong class="font-mono text-[10px]">${E(l.start_date)} → ${E(l.first_payment_date)} → ${E(l.maturity_date)}</strong></div>
                 </div>
             </div>
 

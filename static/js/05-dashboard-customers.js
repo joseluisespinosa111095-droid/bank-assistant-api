@@ -248,7 +248,7 @@ async function loadDashboardSummary() {
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${kycBadgeClass}">${escapeHtml(c.verification_status || 'NOT_PROVIDED')}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <button type="button" class="text-xs font-bold text-brand-600 hover:underline">View Profile →</button>
+                                <button type="button" class="nura-table-action">View Profile →</button>
                             </td>
                         `;
                         tbody.appendChild(tr);
@@ -469,7 +469,7 @@ async function loadDashboardSummary() {
                                     <td class="py-3 px-4 text-right font-mono font-bold ${hasOverdue ? 'text-red-600' : 'text-slate-800'}">${escapeHtml(payableToday)}</td>
                                     <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(l.maturity_date || '—')}</td>
                                     <td class="py-3 px-4 text-right">
-                                        <button type="button" class="text-xs font-bold text-brand-600 hover:underline">Inspect →</button>
+                                        <button type="button" class="nura-table-action">Inspect →</button>
                                     </td>
                                 `;
                                 loansTbody.appendChild(tr);
@@ -509,7 +509,7 @@ async function loadDashboardSummary() {
                     const div = document.createElement('div');
                     div.className = 'p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1';
                     const inheritedBadge = i.lead_id
-                        ? '<span class="text-[9px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">Inherited from Lead</span>'
+                        ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">Inherited from Lead</span>'
                         : '';
                     div.innerHTML = `
                         <div class="flex items-center justify-between gap-2 flex-wrap">
