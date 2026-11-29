@@ -56,7 +56,7 @@
                 tbody.innerHTML = '';
                 if (!data.items || data.items.length === 0) {
                     tbody.innerHTML = NuraUI.tableEmptyState(8, 'No leads found', {
-                        subtitle: 'Click "+ New Lead" to register a prospect in PostgreSQL.',
+                        subtitle: 'Click "+ New Lead" to register a prospect.',
                         icon: 'users'
                     });
                 } else {

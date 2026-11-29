@@ -71,7 +71,7 @@
                     "common.next": "Next",
                     "common.actions": "Actions",
                     "common.status": "Status",
-                    "common.live_pg": "Live PostgreSQL",
+                    "common.live_pg": "Live",
                     "common.not_provided": "Not Provided",
                     "common.not_available": "Not available",
                     "common.not_specified": "Not specified",
@@ -199,7 +199,7 @@
                     "dash.dist.defaulted": "Defaulted",
                     "dash.dist.cartera_vencida": "Cartera Vencida",
                     "dash.funnel.title": "Customers & Origination Funnel",
-                    "dash.funnel.subtitle": "Live PostgreSQL Customers & Leads connected",
+                    "dash.funnel.subtitle": "Live Customers & Leads connected",
                     "dash.funnel.open_pipeline": "Open Pipeline →",
                     "dash.funnel.customers": "Customers",
                     "dash.funnel.directory": "Directory →",
@@ -225,9 +225,9 @@
                     "leads.th.amount": "Requested Amount",
                     "leads.th.stage": "Pipeline Stage",
                     "leads.th.followup": "Next Follow-up / Outcome",
-                    "leads.loading": "Loading leads from PostgreSQL...",
+                    "leads.loading": "Loading leads...",
                     "leads.empty.title": "No leads found",
-                    "leads.empty.desc": "Click \"+ New Lead\" to register a prospect in PostgreSQL.",
+                    "leads.empty.desc": "Click \"+ New Lead\" to register a prospect.",
                     "leads.row.priority": "Priority:",
                     "leads.row.last_outcome": "Last: {outcome}",
                     "leads.row.no_call": "No call scheduled",
@@ -293,7 +293,7 @@
                     "cust.th.active_loans": "Active Loans",
                     "cust.th.status": "Customer Status",
                     "cust.th.last_pay": "Last Payment Date",
-                    "cust.loading": "Loading customers from PostgreSQL...",
+                    "cust.loading": "Loading customers...",
                     "cust.empty.title": "No customers found",
                     "cust.empty.desc": "Click \"+ New Customer\" or convert a qualified Lead.",
                     "cust.row.business_rep": "Business • Rep: {rep}",
@@ -309,7 +309,7 @@
                     "cust.tab.interactions": "D. Interactions & Notes",
                     "cust.tab.documents": "E. Documents (KYC)",
                     "cust.personal.heading": "Registered Borrower Information",
-                    "cust.personal.sub": "Live PostgreSQL record",
+                    "cust.personal.sub": "Live record",
                     "cust.personal.number": "Customer Number (Immutable)",
                     "cust.personal.name": "Full Legal Name / Razón Social",
                     "cust.personal.dob": "Date of Birth / Incorporation",
@@ -328,7 +328,7 @@
                     "cust.personal.legal_rep": "Authorized Legal Representative",
                     "cust.personal.corp_rfc": "Corporate Tax ID (RFC)",
                     "cust.sum.heading": "Aggregated Customer Credit Summary",
-                    "cust.sum.sub": "Real-time aggregation across all active loans for this borrower in PostgreSQL",
+                    "cust.sum.sub": "Real-time aggregation across all active loans for this borrower",
                     "cust.sum.out_principal": "Current Outstanding Principal",
                     "cust.sum.out_principal_sub": "Unpaid principal across active loans",
                     "cust.sum.total_due": "Total Contractual Amount Due",
@@ -340,7 +340,7 @@
                     "cust.sum.rem_inst": "Remaining Installments",
                     "cust.sum.last_pay": "Last Payment Recorded",
                     "cust.loans.heading": "Associated Customer Loans",
-                    "cust.loans.sub": "All loan records linked to this borrower in PostgreSQL",
+                    "cust.loans.sub": "All loan records linked to this borrower",
                     "cust.loans.simulate": "Simulate Offer",
                     "cust.loans.originate": "+ Originate Loan",
                     "cust.loans.empty": "No loans associated with this customer yet.",
@@ -351,22 +351,22 @@
                     "cust.int.visibility": "Visibility",
                     "cust.int.outcome": "Call Outcome (Optional)",
                     "cust.int.placeholder": "Write interaction summary, call notes, or agreement details...",
-                    "cust.int.save_btn": "Save Interaction to PostgreSQL",
+                    "cust.int.save_btn": "Save Interaction",
                     "cust.int.loading": "Loading customer interactions...",
                     "cust.int.empty": "No interactions or notes recorded for this customer yet.",
                     "cust.int.inherited": "Inherited from Lead",
                     "cust.int.recorded_by": "Recorded by",
                     "cust.docs.heading": "Customer Document Dossier (KYC & Contracts)",
-                    "cust.docs.sub": "Secure PostgreSQL BYTEA Storage • Encrypted at rest",
+                    "cust.docs.sub": "Secure Document Storage • Encrypted at rest",
                     "cust.docs.type": "Document Type *",
                     "cust.docs.file": "File (PDF, JPG, PNG - Max 10MB) *",
-                    "cust.docs.upload_btn": "Upload to DB",
+                    "cust.docs.upload_btn": "Upload Document",
                     "cust.docs.uploading": "Uploading...",
                     "cust.docs.th_type": "Type",
                     "cust.docs.th_filename": "Filename",
                     "cust.docs.th_size": "Size & Hash",
                     "cust.docs.th_uploaded_by": "Uploaded By",
-                    "cust.docs.loading": "Loading documents from PostgreSQL...",
+                    "cust.docs.loading": "Loading documents...",
                     "cust.docs.empty": "No KYC or contractual documents uploaded for this customer yet.",
                     "cust.docs.view_dl": "View / Download",
                     "cust.docs.hash_copied": "✓ Hash Copied",
@@ -407,7 +407,7 @@
                     "loans.th.rem_total": "Rem. Contract Total",
                     "loans.th.payable": "Current Payable",
                     "loans.th.maturity": "Maturity Date",
-                    "loans.loading": "Loading loans from PostgreSQL...",
+                    "loans.loading": "Loading loans...",
                     "loans.empty.title": "No loans found",
                     "loans.empty.desc": "There are no loans matching the selected filter.",
                     "loans.empty.partial": "No loans in this category within the first 100 evaluated active records. Narrow your search to evaluate specific loans.",
@@ -427,7 +427,7 @@
                     "loans.cq.label_overdue": "Queue: Active Overdue Loans (Immediate Collection Required)",
                     "loans.cq.label_today": "Queue: Installments Maturing Today",
                     "loans.cq.label_defaulted": "Queue: Defaulted Portfolio (Cartera Vencida / Legal Recovery)",
-                    "loans.cq.loading": "Loading collections queue from PostgreSQL...",
+                    "loans.cq.loading": "Loading collections queue...",
                     "loans.cq.empty_title": "No delinquent or due loans in this queue",
                     "loans.cq.empty_desc": "All scheduled installments for this filter are up to date.",
                     "loans.cq.last_interaction": "Last Interaction ({outcome})",
@@ -445,7 +445,7 @@
                     "loans.detail.btn_default": "⚠️ Mark Defaulted",
                     "loans.detail.btn_customer": "Open Customer Profile →",
                     "loans.detail.fin_heading": "Loan Financial Position & Accounting Summary",
-                    "loans.detail.fin_sub": "Live PostgreSQL balance derivation • Exact MXN cents without frontend recalculation",
+                    "loans.detail.fin_sub": "Live balance derivation • Exact MXN cents without frontend recalculation",
                     "loans.detail.ledger_badge": "Live Accounting Ledger",
                     "loans.detail.g1_title": "1. Global Contractual Position (Lifecycle Obligations)",
                     "loans.detail.g1_sub": "Contract-wide Balances",
@@ -518,7 +518,7 @@
                     "loans.payments.reversed_label": "Reversed",
                     "loans.payments.receipt_btn": "🖨️ Receipt",
                     "loans.audit.heading": "Operational Lifecycle & Servicing Audit",
-                    "loans.audit.sub": "Immutable audit timestamps and actor traceability recorded in PostgreSQL",
+                    "loans.audit.sub": "Immutable audit timestamps and actor traceability",
                     "loans.audit.s1_title": "1. Credit Underwriting Approval",
                     "loans.audit.app_date": "Approval Date:",
                     "loans.audit.app_user": "Approving User:",
@@ -603,7 +603,7 @@
                     "profile.lang.save_error": "Could not save language preference to server.",
                     "profile.security.title": "Security & Privacy",
                     "profile.security.desc": "Portfolio figure visibility and access controls",
-                    "profile.security.modal_body": "Session authenticated with HttpOnly cookies, CSRF token protection, and append-only PostgreSQL audit logs.",
+                    "profile.security.modal_body": "Session authenticated with HttpOnly cookies, CSRF token protection, and append-only audit logs.",
 
                     // --- Module 7: NURA Assistant ---
                     "ia.conv_title": "Conversations",
@@ -637,7 +637,7 @@
                     "print.receipt.unpaid_prin": "Current Loan Unpaid Principal",
                     "print.receipt.rem_int": "Current Remaining Interest",
                     "print.receipt.rem_total": "Current Remaining Contract Total",
-                    "print.receipt.footer_note": "Authoritative receipt generated from the NURA CRM PostgreSQL immutable payment ledger. Allocations follow chronological waterfall priority (Interest first, then Principal).",
+                    "print.receipt.footer_note": "Authoritative receipt generated from the NURA CRM immutable payment ledger. Allocations follow chronological waterfall priority (Interest first, then Principal).",
                     "print.receipt.stamp": "Authorized Operations Stamp",
                     "print.stmt.title": "Official Loan Account Statement",
                     "print.stmt.borrower": "Borrower:",
@@ -704,7 +704,7 @@
                     "common.next": "Siguiente",
                     "common.actions": "Acciones",
                     "common.status": "Estatus",
-                    "common.live_pg": "PostgreSQL en Vivo",
+                    "common.live_pg": "En Vivo",
                     "common.not_provided": "No Proporcionado",
                     "common.not_available": "No disponible",
                     "common.not_specified": "No especificado",
@@ -832,7 +832,7 @@
                     "dash.dist.defaulted": "Castigados",
                     "dash.dist.cartera_vencida": "Cartera Vencida",
                     "dash.funnel.title": "Embudo de Clientes y Originación",
-                    "dash.funnel.subtitle": "Clientes y Prospectos conectados en vivo con PostgreSQL",
+                    "dash.funnel.subtitle": "Clientes y Prospectos conectados en vivo",
                     "dash.funnel.open_pipeline": "Abrir Pipeline →",
                     "dash.funnel.customers": "Clientes",
                     "dash.funnel.directory": "Directorio →",
@@ -858,9 +858,9 @@
                     "leads.th.amount": "Monto Solicitado",
                     "leads.th.stage": "Etapa del Pipeline",
                     "leads.th.followup": "Próximo Seguimiento / Resultado",
-                    "leads.loading": "Cargando prospectos desde PostgreSQL...",
+                    "leads.loading": "Cargando prospectos...",
                     "leads.empty.title": "No se encontraron prospectos",
-                    "leads.empty.desc": "Haz clic en \"+ Nuevo Prospecto\" para registrar un prospecto en PostgreSQL.",
+                    "leads.empty.desc": "Haz clic en \"+ Nuevo Prospecto\" para registrar un prospecto.",
                     "leads.row.priority": "Prioridad:",
                     "leads.row.last_outcome": "Último: {outcome}",
                     "leads.row.no_call": "Sin llamada programada",
@@ -926,7 +926,7 @@
                     "cust.th.active_loans": "Préstamos Activos",
                     "cust.th.status": "Estatus del Cliente",
                     "cust.th.last_pay": "Fecha Último Pago",
-                    "cust.loading": "Cargando clientes desde PostgreSQL...",
+                    "cust.loading": "Cargando clientes...",
                     "cust.empty.title": "No se encontraron clientes",
                     "cust.empty.desc": "Haz clic en \"+ Nuevo Cliente\" o convierte un Prospecto calificado.",
                     "cust.row.business_rep": "Empresa • Rep: {rep}",
@@ -942,7 +942,7 @@
                     "cust.tab.interactions": "D. Interacciones y Notas",
                     "cust.tab.documents": "E. Documentos (KYC)",
                     "cust.personal.heading": "Información Registrada del Acreditado",
-                    "cust.personal.sub": "Registro en vivo en PostgreSQL",
+                    "cust.personal.sub": "Registro en vivo",
                     "cust.personal.number": "Número de Cliente (Inmutable)",
                     "cust.personal.name": "Nombre Legal Completo / Razón Social",
                     "cust.personal.dob": "Fecha de Nacimiento / Constitución",
@@ -961,7 +961,7 @@
                     "cust.personal.legal_rep": "Representante Legal Autorizado",
                     "cust.personal.corp_rfc": "RFC Corporativo",
                     "cust.sum.heading": "Resumen Crediticio Acumulado del Cliente",
-                    "cust.sum.sub": "Agregación en tiempo real de todos los préstamos activos de este acreditado en PostgreSQL",
+                    "cust.sum.sub": "Agregación en tiempo real de todos los préstamos activos de este acreditado",
                     "cust.sum.out_principal": "Capital Insoluto Actual",
                     "cust.sum.out_principal_sub": "Capital pendiente en préstamos activos",
                     "cust.sum.total_due": "Monto Total Contractual por Pagar",
@@ -973,7 +973,7 @@
                     "cust.sum.rem_inst": "Cuotas Restantes",
                     "cust.sum.last_pay": "Último Pago Registrado",
                     "cust.loans.heading": "Préstamos Asociados al Cliente",
-                    "cust.loans.sub": "Todos los contratos de préstamo vinculados a este acreditado en PostgreSQL",
+                    "cust.loans.sub": "Todos los contratos de préstamo vinculados a este acreditado",
                     "cust.loans.simulate": "Simular Oferta",
                     "cust.loans.originate": "+ Originar Préstamo",
                     "cust.loans.empty": "Aún no hay préstamos asociados a este cliente.",
@@ -984,22 +984,22 @@
                     "cust.int.visibility": "Visibilidad",
                     "cust.int.outcome": "Resultado de Llamada (Opcional)",
                     "cust.int.placeholder": "Escribe el resumen de la interacción, notas de llamada o detalles del acuerdo...",
-                    "cust.int.save_btn": "Guardar Interacción en PostgreSQL",
+                    "cust.int.save_btn": "Guardar Interacción",
                     "cust.int.loading": "Cargando interacciones del cliente...",
                     "cust.int.empty": "Aún no hay interacciones ni notas registradas para este cliente.",
                     "cust.int.inherited": "Heredado de Prospecto",
                     "cust.int.recorded_by": "Registrado por",
                     "cust.docs.heading": "Expediente Documental del Cliente (KYC y Contratos)",
-                    "cust.docs.sub": "Almacenamiento Seguro BYTEA en PostgreSQL • Encriptado en reposo",
+                    "cust.docs.sub": "Almacenamiento Seguro de Documentos • Encriptado en reposo",
                     "cust.docs.type": "Tipo de Documento *",
                     "cust.docs.file": "Archivo (PDF, JPG, PNG - Máx 10MB) *",
-                    "cust.docs.upload_btn": "Subir a BD",
+                    "cust.docs.upload_btn": "Subir Documento",
                     "cust.docs.uploading": "Subiendo...",
                     "cust.docs.th_type": "Tipo",
                     "cust.docs.th_filename": "Nombre de Archivo",
                     "cust.docs.th_size": "Tamaño y Hash",
                     "cust.docs.th_uploaded_by": "Subido Por",
-                    "cust.docs.loading": "Cargando documentos desde PostgreSQL...",
+                    "cust.docs.loading": "Cargando documentos...",
                     "cust.docs.empty": "Aún no se han subido documentos KYC o contractuales para este cliente.",
                     "cust.docs.view_dl": "Ver / Descargar",
                     "cust.docs.hash_copied": "✓ Hash Copiado",
@@ -1040,7 +1040,7 @@
                     "loans.th.rem_total": "Total Contrato Rest.",
                     "loans.th.payable": "Exigible Hoy",
                     "loans.th.maturity": "Fecha Vencimiento",
-                    "loans.loading": "Cargando préstamos desde PostgreSQL...",
+                    "loans.loading": "Cargando préstamos...",
                     "loans.empty.title": "No se encontraron préstamos",
                     "loans.empty.desc": "No existen préstamos que coincidan con el filtro seleccionado.",
                     "loans.empty.partial": "No hay préstamos en esta categoría dentro de los primeros 100 registros activos evaluados. Acota tu búsqueda.",
@@ -1060,7 +1060,7 @@
                     "loans.cq.label_overdue": "Cola: Préstamos Activos en Mora (Cobranza Inmediata)",
                     "loans.cq.label_today": "Cola: Cuotas que Vencen el Día de Hoy",
                     "loans.cq.label_defaulted": "Cola: Cartera Vencida / Recuperación Legal",
-                    "loans.cq.loading": "Cargando cola de cobranza desde PostgreSQL...",
+                    "loans.cq.loading": "Cargando cola de cobranza...",
                     "loans.cq.empty_title": "No hay préstamos vencidos ni exigibles en esta cola",
                     "loans.cq.empty_desc": "Todas las cuotas programadas para este filtro están al corriente.",
                     "loans.cq.last_interaction": "Última Interacción ({outcome})",
@@ -1078,7 +1078,7 @@
                     "loans.detail.btn_default": "⚠️ Marcar Cartera Vencida",
                     "loans.detail.btn_customer": "Abrir Perfil del Cliente →",
                     "loans.detail.fin_heading": "Posición Financiera y Resumen Contable del Préstamo",
-                    "loans.detail.fin_sub": "Derivación de saldos en vivo desde PostgreSQL • Centavos exactos en MXN sin recálculo en frontend",
+                    "loans.detail.fin_sub": "Derivación de saldos en vivo • Centavos exactos en MXN sin recálculo en frontend",
                     "loans.detail.ledger_badge": "Libro Contable en Vivo",
                     "loans.detail.g1_title": "1. Posición Contractual Global (Obligaciones del Ciclo de Vida)",
                     "loans.detail.g1_sub": "Saldos Globales del Contrato",
@@ -1151,7 +1151,7 @@
                     "loans.payments.reversed_label": "Revertido",
                     "loans.payments.receipt_btn": "🖨️ Recibo",
                     "loans.audit.heading": "Auditoría Operativa del Ciclo de Vida y Cobranza",
-                    "loans.audit.sub": "Marcas de tiempo inmutables y trazabilidad de operadores registradas en PostgreSQL",
+                    "loans.audit.sub": "Marcas de tiempo inmutables y trazabilidad de operadores",
                     "loans.audit.s1_title": "1. Aprobación de Suscripción de Crédito",
                     "loans.audit.app_date": "Fecha de Aprobación:",
                     "loans.audit.app_user": "Usuario Aprobador:",
@@ -1236,7 +1236,7 @@
                     "profile.lang.save_error": "No se pudo guardar la preferencia de idioma en el servidor.",
                     "profile.security.title": "Seguridad y Privacidad",
                     "profile.security.desc": "Visibilidad de montos financieros del portafolio y controles de acceso",
-                    "profile.security.modal_body": "Sesión autenticada con cookies HttpOnly, protección contra CSRF y bitácora de auditoría inmutable en PostgreSQL.",
+                    "profile.security.modal_body": "Sesión autenticada con cookies HttpOnly, protección contra CSRF y bitácora de auditoría inmutable.",
 
                     // --- Module 7: NURA Assistant ---
                     "ia.conv_title": "Conversaciones",
@@ -1270,7 +1270,7 @@
                     "print.receipt.unpaid_prin": "Capital Insoluto Actual del Préstamo",
                     "print.receipt.rem_int": "Interés Contractual Restante",
                     "print.receipt.rem_total": "Saldo Total Contractual Restante",
-                    "print.receipt.footer_note": "Recibo oficial generado desde el libro inmutable de pagos en PostgreSQL de NURA CRM. La asignación aplica prelación cronológica en cascada (Interés primero, después Capital).",
+                    "print.receipt.footer_note": "Recibo oficial generado desde el libro inmutable de pagos de NURA CRM. La asignación aplica prelación cronológica en cascada (Interés primero, después Capital).",
                     "print.receipt.stamp": "Sello de Operaciones Autorizadas",
                     "print.stmt.title": "Estado de Cuenta Oficial del Préstamo",
                     "print.stmt.borrower": "Acreditado:",
@@ -1514,7 +1514,7 @@
                 "Settled": "Pagados",
                 "Defaulted": "Castigados",
                 "Customers & Origination Funnel": "Embudo de Clientes y Originación",
-                "Live PostgreSQL Customers & Leads connected": "Clientes y Prospectos conectados en vivo con PostgreSQL",
+                "Live Customers & Leads connected": "Clientes y Prospectos conectados en vivo",
                 "Open Pipeline →": "Abrir Pipeline →",
                 "Directory →": "Directorio →",
                 "Open Leads": "Prospectos Abiertos",
@@ -1524,7 +1524,7 @@
 
                 // --- Module 2: Leads & Pipeline ---
                 "Leads & Commercial Pipeline": "Prospectos y Pipeline Comercial",
-                "Live PostgreSQL": "PostgreSQL en Vivo",
+                "Live": "En Vivo",
                 "Prospect qualification, stage transitions, daily Call List queue, and atomic conversion to Customer": "Calificación de prospectos, transiciones de etapa, cola diaria de llamadas y conversión atómica a Cliente",
                 "Pipeline Stages": "Etapas del Pipeline",
                 "Call List & Follow-ups": "Cola de Llamadas y Seguimiento",
@@ -1542,7 +1542,7 @@
                 "Pipeline Stage": "Etapa del Pipeline",
                 "Next Follow-up / Outcome": "Próximo Seguimiento / Resultado",
                 "Actions": "Acciones",
-                "Loading leads from PostgreSQL...": "Cargando prospectos desde PostgreSQL...",
+                "Loading leads...": "Cargando prospectos...",
                 "Previous": "Anterior",
                 "Next": "Siguiente",
                 "Overdue Calls": "Llamadas Vencidas",
@@ -1591,7 +1591,7 @@
                 "Active Loans": "Préstamos Activos",
                 "Customer Status": "Estatus del Cliente",
                 "Last Payment Date": "Fecha Último Pago",
-                "Loading customers from PostgreSQL...": "Cargando clientes desde PostgreSQL...",
+                "Loading customers...": "Cargando clientes...",
                 "← Back to Customers Directory": "← Volver al Directorio de Clientes",
                 "Balance:": "Saldo:",
                 "Edit Customer Information": "Editar Información del Cliente",
@@ -1600,7 +1600,7 @@
                 "D. Interactions & Notes": "D. Interacciones y Notas",
                 "E. Documents (KYC)": "E. Documentos (KYC)",
                 "Registered Borrower Information": "Información Registrada del Acreditado",
-                "Live PostgreSQL record": "Registro en vivo en PostgreSQL",
+                "Live record": "Registro en vivo",
                 "Customer Number (Immutable)": "Número de Cliente (Inmutable)",
                 "Full Legal Name / Razón Social": "Nombre Legal Completo / Razón Social",
                 "Date of Birth / Incorporation": "Fecha de Nacimiento / Constitución",
@@ -1617,7 +1617,7 @@
                 "Authorized Legal Representative": "Representante Legal Autorizado",
                 "Corporate Tax ID (RFC)": "RFC Corporativo",
                 "Aggregated Customer Credit Summary": "Resumen Crediticio Acumulado del Cliente",
-                "Real-time aggregation across all active loans for this borrower in PostgreSQL": "Agregación en tiempo real de todos los préstamos activos de este acreditado en PostgreSQL",
+                "Real-time aggregation across all active loans for this borrower": "Agregación en tiempo real de todos los préstamos activos de este acreditado",
                 "Current Outstanding Principal": "Capital Insoluto Actual",
                 "Unpaid principal across active loans": "Capital pendiente en préstamos activos",
                 "Total Contractual Amount Due": "Monto Total Contractual por Pagar",
@@ -1630,7 +1630,7 @@
                 "Remaining Installments": "Cuotas Restantes",
                 "Last Payment Recorded": "Último Pago Registrado",
                 "Associated Customer Loans": "Préstamos Asociados al Cliente",
-                "All loan records linked to this borrower in PostgreSQL": "Todos los contratos de préstamo vinculados a este acreditado en PostgreSQL",
+                "All loan records linked to this borrower": "Todos los contratos de préstamo vinculados a este acreditado",
                 "Simulate Offer": "Simular Oferta",
                 "+ Originate Loan": "+ Originar Préstamo",
                 "Loan Number": "No. Préstamo",
@@ -1654,9 +1654,9 @@
                 "CUSTOMER_FACING": "VISIBLE AL CLIENTE",
                 "Call Outcome (Optional)": "Resultado de Llamada (Opcional)",
                 "— None / General Note —": "— Ninguno / Nota General —",
-                "Save Interaction to PostgreSQL": "Guardar Interacción en PostgreSQL",
+                "Save Interaction": "Guardar Interacción",
                 "Customer Document Dossier (KYC & Contracts)": "Expediente Documental del Cliente (KYC y Contratos)",
-                "Secure PostgreSQL BYTEA Storage • Encrypted at rest": "Almacenamiento Seguro BYTEA en PostgreSQL • Encriptado en reposo",
+                "Secure Document Storage • Encrypted at rest": "Almacenamiento Seguro de Documentos • Encriptado en reposo",
                 "Document Type *": "Tipo de Documento *",
                 "INE / Official ID": "INE / Identificación Oficial",
                 "Proof of Address": "Comprobante de Domicilio",
@@ -1664,7 +1664,9 @@
                 "Signed Contract": "Contrato Firmado",
                 "Other Document": "Otro Documento",
                 "File (PDF, JPG, PNG - Max 10MB) *": "Archivo (PDF, JPG, PNG - Máx 10MB) *",
-                "Upload to DB": "Subir a BD",
+                "File (PDF, JPG, PNG, WEBP - Max 10MB) *": "Archivo (PDF, JPG, PNG, WEBP - Máx 10MB) *",
+                "Upload Document": "Subir Documento",
+                "Upload to DB": "Subir Documento",
                 "Type": "Tipo",
                 "Filename": "Archivo",
                 "Size & Hash": "Tamaño y Hash",
@@ -1689,7 +1691,7 @@
                 "Customer": "Cliente",
                 "Product & Rate": "Producto y Tasa",
                 "Status & DPD": "Estatus y Mora",
-                "Loading loans from PostgreSQL...": "Cargando préstamos desde PostgreSQL...",
+                "Loading loans...": "Cargando préstamos...",
                 "Active Overdue Loans": "Préstamos Activos en Mora",
                 "Filter Overdue →": "Filtrar en Mora →",
                 "Maturing Today (Due)": "Vencen Hoy (Exigibles)",
@@ -1707,7 +1709,7 @@
                 "💳 Record Payment": "💳 Registrar Pago",
                 "⚠️ Mark Defaulted": "⚠️ Marcar Cartera Vencida",
                 "Loan Financial Position & Accounting Summary": "Posición Financiera y Resumen Contable del Préstamo",
-                "Live PostgreSQL balance derivation • Exact MXN cents without frontend recalculation": "Derivación de saldos en vivo desde PostgreSQL • Centavos exactos en MXN sin recálculo en frontend",
+                "Live balance derivation • Exact MXN cents without frontend recalculation": "Derivación de saldos en vivo • Centavos exactos en MXN sin recálculo en frontend",
                 "Live Accounting Ledger": "Libro Contable en Vivo",
                 "1. Global Contractual Position (Lifecycle Obligations)": "1. Posición Contractual Global (Obligaciones del Contrato)",
                 "Contract-wide Balances": "Saldos Globales del Contrato",
@@ -1770,7 +1772,7 @@
                 "Total Received": "Total Recibido",
                 "No payments recorded for this loan yet.": "Aún no hay pagos registrados para este préstamo.",
                 "Operational Lifecycle & Servicing Audit": "Auditoría Operativa del Ciclo de Vida y Cobranza",
-                "Immutable audit timestamps and actor traceability recorded in PostgreSQL": "Marcas de tiempo inmutables y trazabilidad de operadores registradas en PostgreSQL",
+                "Immutable audit timestamps and actor traceability": "Marcas de tiempo inmutables y trazabilidad de operadores",
                 "1. Credit Underwriting Approval": "1. Aprobación de Suscripción de Crédito",
                 "Approval Date:": "Fecha de Aprobación:",
                 "Approving User:": "Usuario Aprobador:",
@@ -1878,7 +1880,7 @@
                 "Save Customer": "Guardar Cliente",
                 "Originate New Loan Contract": "Originar Nuevo Contrato de Préstamo",
                 "Initial Status: DRAFT": "Estatus Inicial: BORRADOR",
-                "Complete borrower selection, contractual parameters, and schedule review before creating the PostgreSQL record": "Completa la selección del acreditado, parámetros contractuales y revisión del calendario antes de crear el registro en PostgreSQL",
+                "Complete borrower selection, contractual parameters, and schedule review before creating the loan record": "Completa la selección del acreditado, parámetros contractuales y revisión del calendario antes de crear el registro del préstamo",
                 "1. Borrower & Terms": "1. Acreditado y Términos",
                 "2. Financial Review": "2. Revisión Financiera",
                 "3. Confirm": "3. Confirmar",
@@ -2152,7 +2154,62 @@
                 "DECLINED": "RECHAZADO",
                 "WITHDRAWN": "RETIRADO",
                 "SELECTED": "SELECCIONADO",
-                "INVOICED": "FACTURADA"
+                "INVOICED": "FACTURADA",
+
+                // --- UX-04 / UX-05 Completeness: Auth, KYC Documents, Form Sections & Dashboard ---
+                "Modular Commercial & Financial CRM": "CRM Comercial y Financiero Modular",
+                "Document uploaded successfully.": "Documento subido correctamente.",
+                "Document deleted.": "Documento eliminado.",
+                "No KYC or contractual documents uploaded yet.": "Aún no se han subido documentos KYC ni contractuales.",
+                "Drag & drop file here": "Arrastra y suelta el archivo aquí",
+                "Drag & drop file here or": "Arrastra y suelta el archivo aquí o",
+                "browse": "explorar",
+                "Show password": "Mostrar contraseña",
+                "Hide password": "Ocultar contraseña",
+                "Signing in...": "Iniciando sesión...",
+                "Sending...": "Enviando...",
+                "Updating...": "Actualizando...",
+                "Identity": "Identidad",
+                "Contact Information": "Información de Contacto",
+                "Commercial & Qualification": "Comercial y Calificación",
+                "Additional Details": "Detalles Adicionales",
+                "Commercial Operations": "Operación Comercial",
+                "Direct Lending Portfolio": "Cartera Propia",
+                "Credit Brokerage": "Intermediación",
+                "Language": "Idioma",
+                "Password": "Contraseña",
+                "Forgot Password?": "¿Olvidaste tu contraseña?",
+                "Sign In to NURA CRM": "Iniciar Sesión en NURA CRM",
+                "Reset Your Password": "Restablecer Contraseña",
+                "Enter your account email address and we'll send you secure recovery instructions.": "Ingresa el correo de tu cuenta y te enviaremos instrucciones seguras de recuperación.",
+                "Account Email Address": "Correo de la Cuenta",
+                "Send Recovery Instructions": "Enviar Instrucciones de Recuperación",
+                "← Back to Sign In": "← Volver a Iniciar Sesión",
+                "Set New Password": "Establecer Nueva Contraseña",
+                "Choose a secure password with at least 8 characters.": "Elige una contraseña segura de al menos 8 caracteres.",
+                "New Password *": "Nueva Contraseña *",
+                "Confirm New Password *": "Confirmar Nueva Contraseña *",
+                "Update Password & Sign In": "Actualizar Contraseña e Iniciar Sesión",
+                "Authorized team access only. Public registration is disabled.": "Acceso exclusivo para equipo autorizado. El registro público está deshabilitado."
+            },
+
+            syncLanguageSwitchers() {
+                const current = (this.currentLang === 'es') ? 'es' : 'en';
+                document.querySelectorAll('[data-lang-switch]').forEach(btn => {
+                    const lang = btn.getAttribute('data-lang-switch');
+                    const active = (lang === current);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    const isSidebar = Boolean(btn.closest('#app-sidebar'));
+                    if (active) {
+                        btn.className = isSidebar
+                            ? 'px-2 py-0.5 rounded-md bg-brand-600 text-white transition'
+                            : 'px-2.5 py-1 rounded-md bg-brand-600 text-white transition';
+                    } else {
+                        btn.className = isSidebar
+                            ? 'px-2 py-0.5 rounded-md text-slate-300 hover:text-white transition'
+                            : 'px-2.5 py-1 rounded-md text-slate-500 hover:text-slate-800 transition';
+                    }
+                });
             },
 
             applyStaticTranslations(rootNode = null) {
@@ -2173,10 +2230,14 @@
                     if (key) el.setAttribute('title', this.t(key));
                 });
 
-                // Translate static DOM inside #app-view and #print-view-container (never #auth-view)
+                // Translate static DOM inside #auth-view, #app-view and #print-view-container
                 const containers = rootNode
                     ? [rootNode]
-                    : [document.getElementById('app-view'), document.getElementById('print-view-container')].filter(Boolean);
+                    : [
+                        document.getElementById('auth-view'),
+                        document.getElementById('app-view'),
+                        document.getElementById('print-view-container')
+                    ].filter(Boolean);
 
                 const isEs = (this.currentLang === 'es');
 
@@ -2273,6 +2334,8 @@
                 if (printStmtBtn) {
                     printStmtBtn.innerText = this.t('loans.detail.print_statement');
                 }
+
+                this.syncLanguageSwitchers();
             },
 
             refreshDynamicViewsOnLanguageChange() {
@@ -2324,6 +2387,7 @@
                 } catch (_) {}
 
                 this.applyStaticTranslations();
+                this.syncLanguageSwitchers();
                 this.refreshDynamicViewsOnLanguageChange();
 
                 if (options && options.persist === true && currentUser) {
@@ -2367,3 +2431,18 @@
         function translateApiError(rawMsg) {
             return NuraI18n.translateApiError(rawMsg);
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                const savedLang = localStorage.getItem('nura_lang');
+                if (savedLang === 'es') {
+                    NuraI18n.currentLang = 'es';
+                    document.documentElement.lang = 'es';
+                    NuraI18n.applyStaticTranslations();
+                } else {
+                    NuraI18n.syncLanguageSwitchers();
+                }
+            } catch (_) {
+                NuraI18n.syncLanguageSwitchers();
+            }
+        });

@@ -782,7 +782,7 @@ async function loadCollectionsQueue(bucket = 'ALL') {
         }
     });
 
-    cardsBox.innerHTML = '<p class="col-span-2 py-8 text-center text-xs text-slate-400">Loading collections queue from PostgreSQL...</p>';
+    cardsBox.innerHTML = '<p class="col-span-2 py-8 text-center text-xs text-slate-400">Loading collections queue...</p>';
 
     try {
         const res = await fetch(`/api/collections/queue?bucket=${encodeURIComponent(bucket)}`);

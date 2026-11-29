@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>NURA CRM | Credit Origination, Servicing & Portfolio Management</title>
+    <title>NURA CRM | Modular Commercial &amp; Financial CRM</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -62,7 +62,7 @@
                     </svg>
                 </div>
                 <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">NURA CRM</h1>
-                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Credit Origination & Portfolio System</p>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Modular Commercial &amp; Financial CRM</p>
             </div>
             <div id="auth-error" role="alert" aria-live="assertive" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
             <!-- LOGIN FORM VIEW -->
@@ -138,8 +138,12 @@
                     <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Back to Sign In</button>
                 </div>
             </div>
-            <div class="text-center pt-2 border-t border-slate-100">
+            <div class="pt-3 border-t border-slate-100 flex flex-col items-center gap-2.5 text-center">
                 <p class="text-[11px] text-slate-400">Authorized team access only. Public registration is disabled.</p>
+                <div id="auth-lang-switcher" class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-bold" role="group" aria-label="Language">
+                    <button type="button" id="auth-lang-en" data-lang-switch="en" onclick="NuraI18n.setLanguage('en', { persist: false })" aria-pressed="true" class="px-2.5 py-1 rounded-md bg-brand-600 text-white transition">EN</button>
+                    <button type="button" id="auth-lang-es" data-lang-switch="es" onclick="NuraI18n.setLanguage('es', { persist: false })" aria-pressed="false" class="px-2.5 py-1 rounded-md text-slate-500 hover:text-slate-800 transition">ES</button>
+                </div>
             </div>
         </div>
     </div>
@@ -263,6 +267,13 @@
                             <p id="sidebar-user-email" class="text-[10px] text-slate-400 truncate">user@bank.com</p>
                         </div>
                     </div>
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Language</span>
+                        <div id="sidebar-lang-switcher" class="inline-flex items-center rounded-lg bg-slate-800 border border-slate-700 p-0.5 text-[10px] font-bold" role="group" aria-label="Language">
+                            <button type="button" id="sidebar-lang-en" data-lang-switch="en" onclick="NuraI18n.setLanguage('en', { persist: true })" aria-pressed="true" class="px-2 py-0.5 rounded-md bg-brand-600 text-white transition">EN</button>
+                            <button type="button" id="sidebar-lang-es" data-lang-switch="es" onclick="NuraI18n.setLanguage('es', { persist: true })" aria-pressed="false" class="px-2 py-0.5 rounded-md text-slate-300 hover:text-white transition">ES</button>
+                        </div>
+                    </div>
                     <button type="button" onclick="cerrarSesion()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center gap-2">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                         <span>Sign Out</span>
@@ -357,7 +368,11 @@
                         </div>
                         <div id="dashboard-summary-error" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
 
-                        <!-- 5 LENDING ACCOUNTING KPI CARDS (A, B, C, D, E) -->
+                        <!-- LENDING SECTION HEADER + 5 LENDING ACCOUNTING KPI CARDS (A, B, C, D, E) -->
+                        <div class="lending-only-ui flex items-center gap-2 pt-1">
+                            <span class="h-1.5 w-1.5 rounded-full bg-brand-600 shrink-0"></span>
+                            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Direct Lending Portfolio</h2>
+                        </div>
                         <div id="dash-lending-kpis-grid" class="lending-only-ui grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                             <button type="button" onclick="navigateToLoansFilter('active')" class="fintech-card p-4 bg-white hover:border-blue-400 text-left transition flex flex-col justify-between group">
                                 <div>
@@ -470,8 +485,9 @@
                             <div id="dash-core-funnel-card" class="lg:col-span-5 fintech-card p-5 bg-white space-y-4">
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
+                                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600 mb-0.5">Commercial Operations</p>
                                         <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Customers & Origination Funnel</h3>
-                                        <p class="text-[11px] text-slate-500">Live PostgreSQL Customers & Leads connected</p>
+                                        <p class="text-[11px] text-slate-500">Live Customers &amp; Leads connected</p>
                                     </div>
                                     <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-brand-600 hover:underline">Open Pipeline →</button>
                                 </div>
@@ -514,6 +530,10 @@
 
                         <!-- BROKER PIPELINE & COMMISSIONS SUMMARY (ONLY WHEN BROKER MODULE IS ENABLED) -->
                         <div id="dash-broker-section" class="broker-only-ui space-y-4">
+                            <div class="flex items-center gap-2 pt-1">
+                                <span class="h-1.5 w-1.5 rounded-full bg-indigo-600 shrink-0"></span>
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Credit Brokerage</span>
+                            </div>
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Credit Broker Pipeline &amp; Commissions</h2>
@@ -558,7 +578,7 @@
                     </section>
 
                     <!-- ========================================================= -->
-                    <!-- MODULE 2: LEADS & PIPELINE — LIVE POSTGRESQL (#tab-leads) -->
+                    <!-- MODULE 2: LEADS & PIPELINE (#tab-leads) -->
                     <!-- ========================================================= -->
                     <section id="tab-leads" class="tab-content space-y-5">
                         <!-- MASTER LEADS & CALL LIST VIEW -->
@@ -567,7 +587,7 @@
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Leads & Commercial Pipeline</h1>
-                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live PostgreSQL</span>
+                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
                                     <p class="text-xs text-slate-500 mt-0.5">Prospect qualification, stage transitions, daily Call List queue, and atomic conversion to Customer</p>
                                 </div>
@@ -635,7 +655,7 @@
                                             </thead>
                                             <tbody id="leads-table-tbody" class="divide-y divide-slate-100 text-xs">
                                                 <tr>
-                                                    <td colspan="8" class="py-10 text-center text-slate-400">Loading leads from PostgreSQL...</td>
+                                                    <td colspan="8" class="py-10 text-center text-slate-400">Loading leads...</td>
                                                 </tr>
                                             </tbody>
                                         </table>
@@ -806,7 +826,7 @@
                     </section>
 
                     <!-- ========================================================= -->
-                    <!-- MODULE 3: CUSTOMERS — LIVE POSTGRESQL DIRECTORY           -->
+                    <!-- MODULE 3: CUSTOMERS DIRECTORY                             -->
                     <!-- ========================================================= -->
                     <section id="tab-customers" class="tab-content space-y-5">
                         <!-- MASTER DIRECTORY VIEW -->
@@ -815,7 +835,7 @@
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Customers Directory</h1>
-                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live PostgreSQL</span>
+                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
                                     <p class="text-xs text-slate-500 mt-0.5">Registered borrowers (Individuals & Businesses) with unique <code>CUST-XXXXX</code> identifiers</p>
                                 </div>
@@ -864,7 +884,7 @@
                                         </thead>
                                         <tbody id="customers-table-tbody" class="divide-y divide-slate-100 text-xs">
                                             <tr>
-                                                <td colspan="6" class="py-10 text-center text-slate-400">Loading customers from PostgreSQL...</td>
+                                                <td colspan="6" class="py-10 text-center text-slate-400">Loading customers...</td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -928,7 +948,7 @@
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
                                         <h3 class="text-sm font-bold text-slate-900" id="cust-info-heading">Registered Borrower Information</h3>
-                                        <p class="text-[11px] text-slate-500">Live PostgreSQL record</p>
+                                        <p class="text-[11px] text-slate-500">Live record</p>
                                     </div>
                                     <span id="detail-verification-badge" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">PENDING_VERIFICATION</span>
                                 </div>
@@ -1012,9 +1032,9 @@
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
                                         <h3 class="text-sm font-bold text-slate-900">Aggregated Customer Credit Summary</h3>
-                                        <p class="text-[11px] text-slate-500">Real-time aggregation across all active loans for this borrower in PostgreSQL</p>
+                                        <p class="text-[11px] text-slate-500">Real-time aggregation across all active loans for this borrower</p>
                                     </div>
-                                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live PostgreSQL</span>
+                                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                 </div>
 
                                 <!-- Primary Monetary Row -->
@@ -1062,7 +1082,7 @@
                                 <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <h3 class="text-sm font-bold text-slate-900">Associated Customer Loans</h3>
-                                        <p class="text-[11px] text-slate-500">All loan records linked to this borrower in PostgreSQL</p>
+                                        <p class="text-[11px] text-slate-500">All loan records linked to this borrower</p>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <button type="button" onclick="switchTab('simulator')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 transition">Simulate Offer</button>
@@ -1144,7 +1164,7 @@
                             </div>
 
 
-                            <!-- TAB D: LIVE INTERACTIONS & NOTES (CONNECTED TO POSTGRESQL) -->
+                            <!-- TAB D: LIVE INTERACTIONS & NOTES -->
                             <div id="ctab-panel-interactions" class="hidden fintech-card p-5 bg-white space-y-5">
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
@@ -1191,7 +1211,7 @@
                                         <textarea id="ci-content" required minlength="2" rows="2" class="w-full fintech-input bg-white rounded-xl p-3 text-xs" placeholder="Write interaction summary, call notes, or agreement details..."></textarea>
                                     </div>
                                     <div class="flex justify-end">
-                                        <button type="submit" id="ci-submit-btn" class="btn-primary py-2 px-4 rounded-xl text-xs">Save Interaction to PostgreSQL</button>
+                                        <button type="submit" id="ci-submit-btn" class="btn-primary py-2 px-4 rounded-xl text-xs">Save Interaction</button>
                                     </div>
                                 </form>
 
@@ -1264,7 +1284,7 @@
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Loans &amp; Portfolio Servicing</h1>
-                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live PostgreSQL</span>
+                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
                                     <p class="text-xs text-slate-500 mt-0.5">Authoritative loan accounting, waterfall collections queue, and delinquency management</p>
                                 </div>
@@ -1358,7 +1378,7 @@
                                             </thead>
                                             <tbody id="loans-table-tbody" class="divide-y divide-slate-100">
                                                 <tr>
-                                                    <td colspan="9" class="py-10 text-center text-slate-400">Loading loans from PostgreSQL...</td>
+                                                    <td colspan="9" class="py-10 text-center text-slate-400">Loading loans...</td>
                                                 </tr>
                                             </tbody>
                                         </table>
@@ -1479,7 +1499,7 @@
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
                                         <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Loan Financial Position &amp; Accounting Summary</h3>
-                                        <p class="text-[11px] text-slate-500">Live PostgreSQL balance derivation • Exact MXN cents without frontend recalculation</p>
+                                        <p class="text-[11px] text-slate-500">Live balance derivation • Exact MXN cents without frontend recalculation</p>
                                     </div>
                                     <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live Accounting Ledger</span>
                                 </div>
@@ -1560,7 +1580,7 @@
                                         <span class="text-[10px] font-semibold text-blue-600 group-open:rotate-180 transition-transform">▼</span>
                                     </summary>
                                     <div class="px-3.5 pb-3 pt-1 border-t border-slate-200/60 leading-relaxed text-slate-600">
-                                        Under the authoritative <code>ON_INSTALLMENT_DUE_DATE</code> convention executed in PostgreSQL, contractual interest is recognized as earned (Accrued Interest) strictly when an installment's due date arrives (<code>due_date &le; today</code>). Future scheduled installments (<code>due_date &gt; today</code>) do not accrue unearned interest prematurely.
+                                        Under the authoritative <code>ON_INSTALLMENT_DUE_DATE</code> convention, contractual interest is recognized as earned (Accrued Interest) strictly when an installment's due date arrives (<code>due_date &le; today</code>). Future scheduled installments (<code>due_date &gt; today</code>) do not accrue unearned interest prematurely.
                                     </div>
                                 </details>
                             </div>
@@ -1734,7 +1754,7 @@
                             <div class="fintech-card p-5 bg-white space-y-4">
                                 <div class="border-b border-slate-100 pb-3">
                                     <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Operational Lifecycle & Servicing Audit</h3>
-                                    <p class="text-[11px] text-slate-500">Immutable audit timestamps and actor traceability recorded in PostgreSQL</p>
+                                    <p class="text-[11px] text-slate-500">Immutable audit timestamps and actor traceability</p>
                                 </div>
 
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -2522,112 +2542,127 @@
 
                 <div id="lead-form-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
 
-                <form id="lead-form" onsubmit="handleLeadFormSubmit(event)" class="space-y-3.5 text-xs">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label for="lf-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
-                            <select id="lf-entity-type" onchange="toggleLeadModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="INDIVIDUAL">Individual (Persona Física)</option>
-                                <option value="BUSINESS">Business (Persona Moral)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="lf-source" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Lead Source *</label>
-                            <select id="lf-source" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="DIRECT_OUTREACH">DIRECT_OUTREACH</option>
-                                <option value="REFERRAL">REFERRAL</option>
-                                <option value="INBOUND_CALL">INBOUND_CALL</option>
-                                <option value="CAMPAIGN">CAMPAIGN</option>
-                                <option value="WEBSITE">WEBSITE</option>
-                                <option value="REPEAT_BORROWER">REPEAT_BORROWER</option>
-                                <option value="OTHER">OTHER</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="lf-priority" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Priority *</label>
-                            <select id="lf-priority" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="MEDIUM">MEDIUM</option>
-                                <option value="HIGH">HIGH</option>
-                                <option value="LOW">LOW</option>
-                            </select>
+                <form id="lead-form" onsubmit="handleLeadFormSubmit(event)" class="space-y-4 text-xs">
+                    <!-- SECTION 1: IDENTITY -->
+                    <div class="space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Identity</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="sm:col-span-2">
+                                <label for="lf-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
+                                <select id="lf-entity-type" onchange="toggleLeadModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="INDIVIDUAL">Individual (Persona Física)</option>
+                                    <option value="BUSINESS">Business (Persona Moral)</option>
+                                </select>
+                            </div>
+
+                            <div id="lf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label for="lf-first-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
+                                    <input type="text" id="lf-first-name" required maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
+                                </div>
+                                <div>
+                                    <label for="lf-middle-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
+                                    <input type="text" id="lf-middle-name" maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional">
+                                </div>
+                                <div>
+                                    <label for="lf-last-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
+                                    <input type="text" id="lf-last-name" required maxlength="75" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
+                                </div>
+                                <p id="lf-legacy-name-hint" class="hidden sm:col-span-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></p>
+                            </div>
+
+                            <div id="lf-business-name-group" class="hidden sm:col-span-2">
+                                <label for="lf-full-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
+                                <input type="text" id="lf-full-name" minlength="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Legal entity name">
+                            </div>
+
+                            <div id="lf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-blue-50/50 border border-blue-200/70">
+                                <div>
+                                    <label for="lf-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative</label>
+                                    <input type="text" id="lf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
+                                </div>
+                                <div>
+                                    <label for="lf-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
+                                    <input type="text" id="lf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial name">
+                                </div>
+                            </div>
+
+                            <div id="lf-curp-group">
+                                <label for="lf-curp" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
+                                <input type="text" id="lf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
+                            </div>
+                            <div>
+                                <label for="lf-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC) (Optional)</label>
+                                <input type="text" id="lf-rfc" maxlength="20" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional RFC">
+                            </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div id="lf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- SECTION 2: CONTACT INFORMATION -->
+                    <div class="border-t border-slate-100 pt-3 space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Contact Information</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="lf-first-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
-                                <input type="text" id="lf-first-name" required maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
+                                <label for="lf-phone" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
+                                <input type="text" id="lf-phone" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
                             </div>
                             <div>
-                                <label for="lf-middle-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
-                                <input type="text" id="lf-middle-name" maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional">
+                                <label for="lf-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
+                                <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="prospect@email.com">
                             </div>
-                            <div>
-                                <label for="lf-last-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
-                                <input type="text" id="lf-last-name" required maxlength="75" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
-                            </div>
-                            <p id="lf-legacy-name-hint" class="hidden sm:col-span-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></p>
                         </div>
+                    </div>
 
-                        <div id="lf-business-name-group" class="hidden sm:col-span-2">
-                            <label for="lf-full-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
-                            <input type="text" id="lf-full-name" minlength="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Legal entity name">
-                        </div>
-
-                        <div id="lf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-blue-50/50 border border-blue-200/70">
+                    <!-- SECTION 3: COMMERCIAL & QUALIFICATION -->
+                    <div class="border-t border-slate-100 pt-3 space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Commercial &amp; Qualification</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="lf-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative</label>
-                                <input type="text" id="lf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
+                                <label for="lf-source" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Lead Source *</label>
+                                <select id="lf-source" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="DIRECT_OUTREACH">DIRECT_OUTREACH</option>
+                                    <option value="REFERRAL">REFERRAL</option>
+                                    <option value="INBOUND_CALL">INBOUND_CALL</option>
+                                    <option value="CAMPAIGN">CAMPAIGN</option>
+                                    <option value="WEBSITE">WEBSITE</option>
+                                    <option value="REPEAT_BORROWER">REPEAT_BORROWER</option>
+                                    <option value="OTHER">OTHER</option>
+                                </select>
                             </div>
                             <div>
-                                <label for="lf-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
-                                <input type="text" id="lf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial name">
+                                <label for="lf-priority" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Priority *</label>
+                                <select id="lf-priority" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="MEDIUM">MEDIUM</option>
+                                    <option value="HIGH">HIGH</option>
+                                    <option value="LOW">LOW</option>
+                                </select>
                             </div>
-                        </div>
-
-                        <div id="lf-curp-group">
-                            <label for="lf-curp" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
-                            <input type="text" id="lf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
-                        </div>
-                        <div>
-                            <label for="lf-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC) (Optional)</label>
-                            <input type="text" id="lf-rfc" maxlength="20" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional RFC">
-                        </div>
-
-                        <div>
-                            <label for="lf-phone" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
-                            <input type="text" id="lf-phone" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
-                        </div>
-                        <div>
-                            <label for="lf-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
-                            <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="prospect@email.com">
-                        </div>
-                        <div>
-                            <label for="lf-product" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Interest *</label>
-                            <select id="lf-product" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="Personal Loan">Personal Loan</option>
-                                <option value="Business Loan">Business Loan</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="lf-amount-pesos" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN Pesos)</label>
-                            <input type="number" id="lf-amount-pesos" min="0" step="100" value="50000" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
-                        </div>
-                        <div>
-                            <label for="lf-followup" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
-                            <input type="datetime-local" id="lf-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs">
-                        </div>
-                        <div>
-                            <label for="lf-followup-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
-                            <select id="lf-followup-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="CALL">Phone Call</option>
-                                <option value="MEETING">In-Person Appointment</option>
-                            </select>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="lf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Initial Qualification Notes</label>
-                            <textarea id="lf-notes" rows="2" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Context, credit need, or referral details..."></textarea>
+                            <div>
+                                <label for="lf-product" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Product Interest *</label>
+                                <select id="lf-product" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="Personal Loan">Personal Loan</option>
+                                    <option value="Business Loan">Business Loan</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="lf-amount-pesos" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN Pesos)</label>
+                                <input type="number" id="lf-amount-pesos" min="0" step="100" value="50000" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
+                            </div>
+                            <div>
+                                <label for="lf-followup" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
+                                <input type="datetime-local" id="lf-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs">
+                            </div>
+                            <div>
+                                <label for="lf-followup-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
+                                <select id="lf-followup-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="CALL">Phone Call</option>
+                                    <option value="MEETING">In-Person Appointment</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="lf-notes" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Initial Qualification Notes</label>
+                                <textarea id="lf-notes" rows="2" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Context, credit need, or referral details..."></textarea>
+                            </div>
                         </div>
                     </div>
 
@@ -2652,7 +2687,7 @@
                             <h3 id="loan-origination-modal-title" class="font-extrabold text-slate-900 text-base sm:text-lg tracking-tight">Originate New Loan Contract</h3>
                             <span class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">Initial Status: DRAFT</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Complete borrower selection, contractual parameters, and schedule review before creating the PostgreSQL record</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Complete borrower selection, contractual parameters, and schedule review before creating the loan record</p>
                     </div>
                     <div class="flex items-center gap-3 self-end sm:self-center shrink-0">
                         <div class="hidden md:flex items-center gap-1.5 bg-slate-100/90 border border-slate-200/70 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-600">
@@ -2903,7 +2938,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer select-none max-w-2xl">
                             <input type="checkbox" id="lo-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                             <span class="text-[11px] text-slate-700 leading-snug">
-                                <strong class="text-slate-900">Stage 3 — Confirm Loan Origination:</strong> I have verified the selected active borrower, principal amount, flat interest rate, term, and payment dates. This action creates an official <code>DRAFT</code> loan contract in PostgreSQL.
+                                <strong class="text-slate-900">Stage 3 — Confirm Loan Origination:</strong> I have verified the selected active borrower, principal amount, flat interest rate, term, and payment dates. This action creates an official <code>DRAFT</code> loan contract.
                             </span>
                         </label>
                         <div class="flex items-center gap-2 shrink-0 self-end sm:self-center w-full sm:w-auto">
@@ -3088,107 +3123,125 @@
                 <div id="customer-form-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
 
                 <form id="customer-form" onsubmit="handleCustomerFormSubmit(event)" class="space-y-4 text-xs">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label for="cf-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
-                            <select id="cf-entity-type" onchange="toggleCustomerModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="INDIVIDUAL">Individual (Persona Física)</option>
-                                <option value="BUSINESS">Business (Persona Moral)</option>
-                            </select>
+                    <!-- SECTION 1: IDENTITY -->
+                    <div class="space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Identity</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label for="cf-entity-type" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
+                                <select id="cf-entity-type" onchange="toggleCustomerModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="INDIVIDUAL">Individual (Persona Física)</option>
+                                    <option value="BUSINESS">Business (Persona Moral)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="cf-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Customer Status *</label>
+                                <select id="cf-status" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="ACTIVE">ACTIVE</option>
+                                    <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+                                    <option value="INACTIVE">INACTIVE</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="cf-verification" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">KYC Verification *</label>
+                                <select id="cf-verification" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                    <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+                                    <option value="VERIFIED">VERIFIED</option>
+                                    <option value="NOT_PROVIDED">NOT_PROVIDED</option>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label for="cf-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Customer Status *</label>
-                            <select id="cf-status" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="ACTIVE">ACTIVE</option>
-                                <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
-                                <option value="INACTIVE">INACTIVE</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="cf-verification" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">KYC Verification *</label>
-                            <select id="cf-verification" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
-                                <option value="VERIFIED">VERIFIED</option>
-                                <option value="NOT_PROVIDED">NOT_PROVIDED</option>
-                            </select>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div id="cf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label for="cf-first-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
+                                    <input type="text" id="cf-first-name" required maxlength="50" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
+                                </div>
+                                <div>
+                                    <label for="cf-middle-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
+                                    <input type="text" id="cf-middle-name" maxlength="50" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional middle name">
+                                </div>
+                                <div>
+                                    <label for="cf-last-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
+                                    <input type="text" id="cf-last-name" required maxlength="75" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
+                                </div>
+                                <p id="cf-legacy-name-hint" class="hidden sm:col-span-3 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5"></p>
+                            </div>
+                            <div id="cf-business-name-group" class="hidden sm:col-span-2">
+                                <label for="cf-full-name" id="cf-name-label" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
+                                <input type="text" id="cf-full-name" minlength="3" maxlength="180" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Full legal name or Razón Social">
+                            </div>
+
+                            <div id="cf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/70">
+                                <div>
+                                    <label for="cf-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative Name *</label>
+                                    <input type="text" id="cf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
+                                </div>
+                                <div>
+                                    <label for="cf-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
+                                    <input type="text" id="cf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial brand name">
+                                </div>
+                            </div>
+
+                            <div id="cf-curp-group">
+                                <label for="cf-curp" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
+                                <input type="text" id="cf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
+                            </div>
+                            <div>
+                                <label for="cf-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC)</label>
+                                <input type="text" id="cf-rfc" class="w-full fintech-input rounded-xl p-2.5 text-xs uppercase" placeholder="Optional RFC">
+                            </div>
+                            <div>
+                                <label for="cf-dob" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date of Birth / Incorporation</label>
+                                <input type="date" id="cf-dob" class="w-full fintech-input rounded-xl p-2.5 text-xs">
+                            </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div id="cf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- SECTION 2: CONTACT INFORMATION -->
+                    <div class="border-t border-slate-100 pt-3 space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Contact Information</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="cf-first-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
-                                <input type="text" id="cf-first-name" required maxlength="50" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
+                                <label for="cf-phone-primary" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
+                                <input type="text" id="cf-phone-primary" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
                             </div>
                             <div>
-                                <label for="cf-middle-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
-                                <input type="text" id="cf-middle-name" maxlength="50" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional middle name">
+                                <label for="cf-phone-secondary" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Additional Phone Number</label>
+                                <input type="text" id="cf-phone-secondary" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional secondary phone">
                             </div>
-                            <div>
-                                <label for="cf-last-name" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
-                                <input type="text" id="cf-last-name" required maxlength="75" autocomplete="off" autocapitalize="words" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
+                            <div class="sm:col-span-2">
+                                <label for="cf-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
+                                <input type="email" id="cf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="customer@email.com">
                             </div>
-                            <p id="cf-legacy-name-hint" class="hidden sm:col-span-3 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5"></p>
+                            <div class="sm:col-span-2">
+                                <label for="cf-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Residential / Fiscal Address</label>
+                                <input type="text" id="cf-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Street, number, neighborhood, city, state, ZIP">
+                            </div>
                         </div>
-                        <div id="cf-business-name-group" class="hidden sm:col-span-2">
-                            <label for="cf-full-name" id="cf-name-label" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
-                            <input type="text" id="cf-full-name" minlength="3" maxlength="180" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Full legal name or Razón Social">
-                        </div>
+                    </div>
 
-                        <div id="cf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/70">
+                    <!-- SECTION 3: ADDITIONAL DETAILS -->
+                    <div class="border-t border-slate-100 pt-3 space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Additional Details</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="cf-legal-rep" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Legal Representative Name *</label>
-                                <input type="text" id="cf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
+                                <label for="cf-emp-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Activity Status</label>
+                                <input type="text" id="cf-emp-status" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Employed, Business Owner, etc.">
                             </div>
                             <div>
-                                <label for="cf-trade-name" class="block text-[10px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
-                                <input type="text" id="cf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial brand name">
+                                <label for="cf-employer" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employer or Business Name</label>
+                                <input type="text" id="cf-employer" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Company or business name">
                             </div>
-                        </div>
-
-                        <div>
-                            <label for="cf-phone-primary" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
-                            <input type="text" id="cf-phone-primary" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
-                        </div>
-                        <div>
-                            <label for="cf-phone-secondary" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Additional Phone Number</label>
-                            <input type="text" id="cf-phone-secondary" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional secondary phone">
-                        </div>
-                        <div>
-                            <label for="cf-email" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
-                            <input type="email" id="cf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="customer@email.com">
-                        </div>
-                        <div id="cf-curp-group">
-                            <label for="cf-curp" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
-                            <input type="text" id="cf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
-                        </div>
-                        <div>
-                            <label for="cf-rfc" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC)</label>
-                            <input type="text" id="cf-rfc" class="w-full fintech-input rounded-xl p-2.5 text-xs uppercase" placeholder="Optional RFC">
-                        </div>
-                        <div>
-                            <label for="cf-dob" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date of Birth / Incorporation</label>
-                            <input type="date" id="cf-dob" class="w-full fintech-input rounded-xl p-2.5 text-xs">
-                        </div>
-                        <div>
-                            <label for="cf-emp-status" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Activity Status</label>
-                            <input type="text" id="cf-emp-status" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Employed, Business Owner, etc.">
-                        </div>
-                        <div>
-                            <label for="cf-employer" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employer or Business Name</label>
-                            <input type="text" id="cf-employer" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Company or business name">
-                        </div>
-                        <div>
-                            <label for="cf-occupation" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Occupation / Industry</label>
-                            <input type="text" id="cf-occupation" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Role or industry sector">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="cf-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Residential / Fiscal Address</label>
-                            <input type="text" id="cf-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Street, number, neighborhood, city, state, ZIP">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="cf-emp-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Business Address</label>
-                            <input type="text" id="cf-emp-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Workplace or branch address">
+                            <div class="sm:col-span-2">
+                                <label for="cf-occupation" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Occupation / Industry</label>
+                                <input type="text" id="cf-occupation" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Role or industry sector">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="cf-emp-address" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Employment / Business Address</label>
+                                <input type="text" id="cf-emp-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Workplace or branch address">
+                            </div>
                         </div>
                     </div>
 
@@ -3363,7 +3416,7 @@
 
                     <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2">
                         <p class="text-[10px] text-amber-900 leading-relaxed">
-                            <strong>Operational Notice:</strong> NURA CRM does not execute automated bank transfers. Recording this action logs the operator's confirmation that funds were disbursed externally and immediately activates the loan's principal and interest balances in PostgreSQL.
+                            <strong>Operational Notice:</strong> NURA CRM does not execute automated bank transfers. Recording this action logs the operator's confirmation that funds were disbursed externally and immediately activates the loan's principal and interest balances.
                         </p>
                         <label class="flex items-start gap-2.5 cursor-pointer select-none pt-1 border-t border-amber-200/70">
                             <input type="checkbox" id="ldisb-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
@@ -3420,7 +3473,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer select-none">
                             <input type="checkbox" id="lcanc-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500">
                             <span class="text-[11px] text-red-950 leading-snug">
-                                <strong>Confirm Irreversible Cancellation:</strong> I understand this loan will be permanently marked as <code>CANCELLED</code> in PostgreSQL and cannot be approved or disbursed afterward.
+                                <strong>Confirm Irreversible Cancellation:</strong> I understand this loan will be permanently marked as <code>CANCELLED</code> and cannot be approved or disbursed afterward.
                             </span>
                         </label>
                     </div>
@@ -3530,7 +3583,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer select-none">
                             <input type="checkbox" id="lpay-confirm-check" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                             <span class="text-[11px] text-emerald-950 leading-snug">
-                                <strong>Confirm Verified Payment:</strong> I confirm these funds were received and verified. This payment will be posted to the immutable PostgreSQL ledger.
+                                <strong>Confirm Verified Payment:</strong> I confirm these funds were received and verified. This payment will be posted to the immutable payment ledger.
                             </span>
                         </label>
                     </div>
@@ -4366,15 +4419,15 @@
 
     <script src="/static/js/00-ui-kit.js?v=20261128-uxa"></script>
     <script src="/static/js/01-financial-engine.js?v=20261126-e4b3"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261128-ux2"></script>
-    <script src="/static/js/03-core-auth.js?v=20261128-ux5b"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261128-uxb"></script>
+    <script src="/static/js/03-core-auth.js?v=20261128-uxb"></script>
     <script src="/static/js/04-platform.js?v=20261128-ux5b"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261128-uxa"></script>
-    <script src="/static/js/06-leads.js?v=20261128-uxa"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261128-ux4"></script>
+    <script src="/static/js/06-leads.js?v=20261128-uxb"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261128-uxb"></script>
     <script src="/static/js/08-team-assistant.js?v=20261128-uxa"></script>
-    <script src="/static/js/09-extensions.js?v=20261128-ux5"></script>
-    <script src="/static/js/09b-lending-extensions.js?v=20261128-uxa"></script>
+    <script src="/static/js/09-extensions.js?v=20261128-uxb"></script>
+    <script src="/static/js/09b-lending-extensions.js?v=20261128-uxb"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxa"></script>
     <script src="/static/js/11-calendar.js?v=20261128-uxa"></script>
 </body>

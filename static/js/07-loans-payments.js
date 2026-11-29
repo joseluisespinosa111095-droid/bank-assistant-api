@@ -116,7 +116,7 @@
                 if (res.status === 403) {
                     throw new Error("Insufficient permissions to view loans.");
                 }
-                if (!res.ok) throw new Error("Could not load loans from PostgreSQL.");
+                if (!res.ok) throw new Error("Could not load loans.");
 
                 const data = await res.json();
                 if (thisRequestId !== loansRequestSeq) return;
@@ -849,7 +849,7 @@
             const resultsBox = document.getElementById('lo-customer-results');
             if (!resultsBox) return;
 
-            resultsBox.innerHTML = '<p class="py-4 px-3 text-center text-slate-400 text-xs">Searching active customers in PostgreSQL...</p>';
+            resultsBox.innerHTML = '<p class="py-4 px-3 text-center text-slate-400 text-xs">Searching active customers...</p>';
 
             const params = new URLSearchParams({
                 page: '1',

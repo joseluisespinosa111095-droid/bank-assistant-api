@@ -420,7 +420,12 @@
                 document.getElementById('btn-platform-account')?.classList.add('active');
                 document.getElementById('side-btn-platform-account')?.classList.add('active');
             } else {
-                document.getElementById('btn-' + tabId)?.classList.add('active');
+                const mobBtn = document.getElementById('btn-' + tabId);
+                if (mobBtn) {
+                    mobBtn.classList.add('active');
+                } else if (!platformMode && ['loans', 'simulator', 'broker', 'perfil'].includes(tabId)) {
+                    document.getElementById('btn-mobile-menu')?.classList.add('active');
+                }
                 document.getElementById('side-btn-' + tabId)?.classList.add('active');
             }
 
