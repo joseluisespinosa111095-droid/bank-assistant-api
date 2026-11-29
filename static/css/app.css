@@ -45,3 +45,44 @@
             .print-only { display: block !important; } 
             .no-print { display: none !important; }
         }
+
+/* NURA UI KIT FEEDBACK (UX-1A) */
+        .nura-toast {
+            opacity: 0;
+            transform: translateY(-6px);
+            transition: opacity 0.18s ease, transform 0.18s ease;
+        }
+        .nura-toast.nura-toast-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .nura-toast.nura-toast-leaving {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+        #nura-dialog-backdrop {
+            opacity: 0;
+            transition: opacity 0.16s ease;
+        }
+        #nura-dialog-backdrop.nura-dialog-open {
+            opacity: 1;
+        }
+        #nura-dialog-backdrop .nura-dialog-panel {
+            opacity: 0;
+            transform: scale(0.96);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+        }
+        #nura-dialog-backdrop.nura-dialog-open .nura-dialog-panel {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .nura-dialog-btn-primary {
+            background-color: #0066CC;
+        }
+        .nura-dialog-btn-primary:hover {
+            background-color: #0052A3;
+        }
+        .nura-ui-focus:focus-visible {
+            outline: 2px solid #0066CC;
+            outline-offset: 2px;
+        }

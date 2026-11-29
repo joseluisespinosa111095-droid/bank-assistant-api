@@ -276,7 +276,7 @@
                 document.getElementById('leads-master-view').classList.add('hidden');
                 document.getElementById('lead-detail-view').classList.remove('hidden');
             } catch (err) {
-                alert(err.message);
+                NuraUI.toast(err.message, { type: 'error' });
             }
         }
 

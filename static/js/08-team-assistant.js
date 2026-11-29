@@ -100,7 +100,7 @@
                                 const confirmMsg = isEs
                                     ? `¿Cambiar el rol de ${u.full_name || u.email} a ${newRole}?`
                                     : `Change role for ${u.full_name || u.email} to ${newRole}?`;
-                                if (!confirm(confirmMsg)) {
+                                if (!(await NuraUI.confirm({ message: confirmMsg, variant: 'warning', closeOnBackdrop: false }))) {
                                     selectEl.value = u.role;
                                     return;
                                 }
@@ -114,7 +114,7 @@
                                 const confirmMsg = nextActive
                                     ? (isEs ? `¿Reactivar el acceso de ${u.full_name || u.email}?` : `Reactivate access for ${u.full_name || u.email}?`)
                                     : (isEs ? `¿Desactivar a ${u.full_name || u.email}? Su sesión se cerrará de inmediato.` : `Deactivate ${u.full_name || u.email}? Their active sessions will be closed immediately.`);
-                                if (!confirm(confirmMsg)) return;
+                                if (!(await NuraUI.confirm({ message: confirmMsg, variant: nextActive ? 'primary' : 'danger', closeOnBackdrop: false }))) return;
                                 await updateTeamMemberAccess(u.id, { is_active: nextActive });
                             };
                         }
@@ -280,7 +280,7 @@
         }
 
         async function eliminarConversacionActual() {
-            if (!currentConversationId || !confirm("Are you sure you want to delete this conversation history?")) return;
+            if (!currentConversationId || !(await NuraUI.confirm({ message: "Are you sure you want to delete this conversation history?", variant: 'danger', closeOnBackdrop: false }))) return;
             try {
                 const res = await fetch(`/api/conversations/${currentConversationId}`, {
                     method: 'DELETE',
@@ -377,7 +377,7 @@
                 await cargarConversaciones();
             } catch (err) {
                 document.getElementById(typingId)?.remove();
-                alert("Connection error: " + err.message);
+                NuraUI.toast("Connection error: " + err.message, { type: 'error' });
             } finally {
                 sendBtn.disabled = false;
             }

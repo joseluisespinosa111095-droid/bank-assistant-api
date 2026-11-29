@@ -116,7 +116,7 @@ function downloadDocument(customerId, docId) {
 }
 
 async function deleteDocument(customerId, docId) {
-    if (!confirm('Permanently delete this document from the customer dossier?')) return;
+    if (!(await NuraUI.confirm({ message: 'Permanently delete this document from the customer dossier?', variant: 'danger', closeOnBackdrop: false }))) return;
     try {
         const res = await fetch(`/api/customers/${customerId}/documents/${docId}`, {
             method: 'DELETE',
@@ -125,7 +125,7 @@ async function deleteDocument(customerId, docId) {
         if (!res.ok) throw new Error('Delete failed');
         await loadCustomerDocuments(customerId);
     } catch (err) {
-        alert(err.message);
+        NuraUI.toast(err.message, { type: 'error' });
     }
 }
 
@@ -239,7 +239,7 @@ async function exportCustomersCSV() {
         const filePrefix = isEs ? 'NURA_Clientes' : 'NURA_Customers';
         triggerCsvDownload(`${filePrefix}_${dateStr}.csv`, headers, rows);
     } catch (err) {
-        alert((isEs ? 'Error al exportar CSV: ' : 'CSV Export Error: ') + err.message);
+        NuraUI.toast((isEs ? 'Error al exportar CSV: ' : 'CSV Export Error: ') + err.message, { type: 'error' });
     } finally {
         if (btn) {
             btn.disabled = false;

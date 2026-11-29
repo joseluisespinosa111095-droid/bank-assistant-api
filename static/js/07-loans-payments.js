@@ -727,7 +727,7 @@
                     errBox.classList.remove('hidden');
                     openLoanDetailBlueprint();
                 } else {
-                    alert(err.message);
+                    NuraUI.toast(err.message, { type: 'error' });
                 }
             }
         }

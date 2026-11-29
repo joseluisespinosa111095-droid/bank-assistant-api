@@ -182,7 +182,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || "Failed to update password");
                 
-                alert(data.message || "Password updated successfully. Please sign in.");
+                NuraUI.toast(data.message || "Password updated successfully. Please sign in.", { type: 'success' });
                 showAuthSubView('login');
             } catch (err) {
                 errBox.innerText = err.message;

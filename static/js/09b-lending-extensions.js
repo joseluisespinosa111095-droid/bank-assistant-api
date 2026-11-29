@@ -253,7 +253,7 @@ async function exportLoansCSV() {
         const filePrefix = isEs ? 'NURA_Prestamos' : 'NURA_Loans';
         triggerCsvDownload(`${filePrefix}_${dateStr}.csv`, headers, rows);
     } catch (err) {
-        alert((isEs ? 'Error al exportar CSV: ' : 'CSV Export Error: ') + err.message);
+        NuraUI.toast((isEs ? 'Error al exportar CSV: ' : 'CSV Export Error: ') + err.message, { type: 'error' });
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -382,7 +382,7 @@ async function printLoanContractAndPagare() {
             errBox.innerText = missingMsg;
             errBox.classList.remove('hidden');
         }
-        alert(missingMsg);
+        NuraUI.toast(missingMsg, { type: 'warning', persistent: true });
         return;
     }
 
@@ -399,9 +399,9 @@ async function printLoanContractAndPagare() {
     const scheduleTbody = document.getElementById('ld-schedule-tbody');
     const scheduleTable = scheduleTbody ? scheduleTbody.parentElement : null;
     if (!scheduleTable || scheduleTbody.querySelector('td[colspan]') || !scheduleTbody.querySelector('tr')) {
-        alert(isEs
+        NuraUI.toast(isEs
             ? 'El calendario de pagos aún no está disponible. Espera a que cargue la tabla de amortización e inténtalo de nuevo.'
-            : 'The payment schedule is not available yet. Wait for the amortization table to load and try again.');
+            : 'The payment schedule is not available yet. Wait for the amortization table to load and try again.', { type: 'warning' });
         return;
     }
 
@@ -437,9 +437,9 @@ async function printLoanContractAndPagare() {
 
     if (principalWords === null || totalRepayWords === null || regInstallmentWords === null
         || (hasDistinctFinal && finalInstallmentWords === null)) {
-        alert(isEs
+        NuraUI.toast(isEs
             ? 'No se pudo generar el contrato: alguna cantidad del préstamo no es válida o excede el límite soportado.'
-            : 'Contract could not be generated: a loan amount is invalid or exceeds the supported limit.');
+            : 'Contract could not be generated: a loan amount is invalid or exceeds the supported limit.', { type: 'error' });
         return;
     }
 

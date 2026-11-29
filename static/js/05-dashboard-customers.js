@@ -498,7 +498,7 @@ async function loadDashboardSummary() {
                 switchCustomerProfileTab('personal');
                 await loadCustomerInteractions(customerId);
             } catch (err) {
-                alert(err.message);
+                NuraUI.toast(err.message, { type: 'error' });
             }
         }
 

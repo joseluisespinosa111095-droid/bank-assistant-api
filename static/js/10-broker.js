@@ -434,7 +434,7 @@
             document.getElementById('broker-cases-master')?.classList.add('hidden');
             document.getElementById('broker-case-detail')?.classList.remove('hidden');
         } catch (err) {
-            alert(err.message);
+            NuraUI.toast(err.message, { type: 'error' });
         }
     }
 
@@ -769,7 +769,7 @@
 
     async function closeSelectedBrokerCaseAsLost() {
         if (!_brokerEnabled() || !brokerState.selectedCase) return;
-        const reason = prompt('Reason for closing case as CLOSED_LOST:');
+        const reason = await NuraUI.prompt({ message: 'Reason for closing case as CLOSED_LOST:', variant: 'danger', closeOnBackdrop: false });
         if (reason === null) return;
         try {
             const updated = await brokerFetch(`/api/broker/cases/${brokerState.selectedCase.id}`, {
@@ -781,7 +781,7 @@
             await loadBrokerCases(brokerState.casesPage);
             await loadBrokerDashboardSummary();
         } catch (err) {
-            alert(err.message);
+            NuraUI.toast(err.message, { type: 'error' });
         }
     }
 
@@ -885,7 +885,7 @@
             await loadBrokerCases(brokerState.casesPage);
             await loadBrokerDashboardSummary();
         } catch (err) {
-            alert(err.message);
+            NuraUI.toast(err.message, { type: 'error' });
         }
     }
 
