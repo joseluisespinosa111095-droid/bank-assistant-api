@@ -898,8 +898,8 @@ async function handleLoanCollectionSubmit(e) {
     if (!currentSelectedLoan) return;
     const errBox = document.getElementById('loan-collection-error');
     const submitBtn = document.getElementById('lcol-submit-btn');
+    const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
     errBox?.classList.add('hidden');
-    submitBtn.disabled = true;
 
     const promisedRaw = parseFloat(document.getElementById('lcol-promised').value || '0');
     const payload = {
@@ -910,33 +910,34 @@ async function handleLoanCollectionSubmit(e) {
         notes: document.getElementById('lcol-notes').value.trim()
     };
 
-    try {
-        const res = await fetch(`/api/loans/${currentSelectedLoan.id}/collections-log`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': getCookie('csrf_token')
-            },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Could not record collection log.');
+    await NuraUI.withButtonLoading(submitBtn, isEs ? 'Guardando...' : 'Saving...', async () => {
+        try {
+            const res = await fetch(`/api/loans/${currentSelectedLoan.id}/collections-log`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': getCookie('csrf_token')
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Could not record collection log.');
 
-        closeLoanCollectionModal();
-        const succBox = document.getElementById('loan-detail-success');
-        const succText = document.getElementById('loan-detail-success-text');
-        if (succBox && succText) {
-            succText.innerText = `Collection log recorded in customer dossier (${data.interaction_type} • ${data.outcome}).`;
-            succBox.classList.remove('hidden');
+            closeLoanCollectionModal();
+            const succBox = document.getElementById('loan-detail-success');
+            const succText = document.getElementById('loan-detail-success-text');
+            if (succBox && succText) {
+                succText.innerText = `Collection log recorded in customer dossier (${data.interaction_type} • ${data.outcome}).`;
+                succBox.classList.remove('hidden');
+            }
+            NuraUI.toast(isEs ? 'Registro de cobranza guardado' : 'Collection log recorded', { type: 'success' });
+        } catch (err) {
+            if (errBox) {
+                errBox.innerText = err.message;
+                errBox.classList.remove('hidden');
+            }
         }
-    } catch (err) {
-        if (errBox) {
-            errBox.innerText = err.message;
-            errBox.classList.remove('hidden');
-        }
-    } finally {
-        submitBtn.disabled = false;
-    }
+    });
 }
 
 function openLoanDefaultModal() {
@@ -964,47 +965,48 @@ async function handleLoanDefaultSubmit(e) {
     if (!currentSelectedLoan) return;
     const errBox = document.getElementById('loan-default-error');
     const submitBtn = document.getElementById('ldef-submit-btn');
+    const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
     errBox?.classList.add('hidden');
-    submitBtn.disabled = true;
 
     const payload = {
         confirm_default: document.getElementById('ldef-confirm-check').checked,
         default_reason: document.getElementById('ldef-reason').value.trim()
     };
 
-    try {
-        const res = await fetch(`/api/loans/${currentSelectedLoan.id}/default`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': getCookie('csrf_token')
-            },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Could not transition loan to DEFAULTED.');
+    await NuraUI.withButtonLoading(submitBtn, isEs ? 'Procesando...' : 'Processing...', async () => {
+        try {
+            const res = await fetch(`/api/loans/${currentSelectedLoan.id}/default`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': getCookie('csrf_token')
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Could not transition loan to DEFAULTED.');
 
-        closeLoanDefaultModal();
-        await Promise.all([
-            openLoanDetailFull(currentSelectedLoan.id),
-            loadLoans(currentLoansPage || 1),
-            loadDashboardSummary()
-        ]);
+            closeLoanDefaultModal();
+            await Promise.all([
+                openLoanDetailFull(currentSelectedLoan.id),
+                loadLoans(currentLoansPage || 1),
+                loadDashboardSummary()
+            ]);
 
-        const succBox = document.getElementById('loan-detail-success');
-        const succText = document.getElementById('loan-detail-success-text');
-        if (succBox && succText) {
-            succText.innerText = `Loan ${data.loan_number} has been transitioned to DEFAULTED and logged in the audit trail.`;
-            succBox.classList.remove('hidden');
+            const succBox = document.getElementById('loan-detail-success');
+            const succText = document.getElementById('loan-detail-success-text');
+            if (succBox && succText) {
+                succText.innerText = `Loan ${data.loan_number} has been transitioned to DEFAULTED and logged in the audit trail.`;
+                succBox.classList.remove('hidden');
+            }
+            NuraUI.toast(isEs ? `Préstamo ${data.loan_number} marcado en incumplimiento` : `Loan ${data.loan_number} transitioned to DEFAULTED`, { type: 'success' });
+        } catch (err) {
+            if (errBox) {
+                errBox.innerText = err.message;
+                errBox.classList.remove('hidden');
+            }
         }
-    } catch (err) {
-        if (errBox) {
-            errBox.innerText = err.message;
-            errBox.classList.remove('hidden');
-        }
-    } finally {
-        submitBtn.disabled = false;
-    }
+    });
 }
 
 if (typeof window.updateLoanLifecycleActionsUI === 'function') {

@@ -279,6 +279,8 @@
             data = await brokerFetch(`/api/broker/customers/${customerId}/summary`);
         } catch (err) {
             console.error('Failed to load customer broker summary:', err);
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+            NuraUI.toast(isEs ? 'No se pudo cargar el resumen de broker del cliente' : 'Could not load customer broker summary', { type: 'error' });
             return;
         }
         const bs = (data && data.broker_summary) ? data.broker_summary : {};
@@ -683,9 +685,10 @@
         if (!_brokerEnabled()) return;
         const errBox = document.getElementById('broker-lender-form-error');
         const btn = document.getElementById('blf-submit-btn');
+        const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
         errBox?.classList.add('hidden');
-        if (btn) btn.disabled = true;
 
+        const isEdit = Boolean(brokerState.editingLenderId);
         const payload = {
             name: document.getElementById('blf-name').value.trim(),
             lender_type: document.getElementById('blf-type').value,
@@ -695,22 +698,28 @@
             contact_phone: document.getElementById('blf-contact-phone').value.trim() || null,
             notes: document.getElementById('blf-notes').value.trim() || null,
         };
-        try {
-            if (brokerState.editingLenderId) {
-                payload.is_active = Boolean(document.getElementById('blf-is-active').checked);
-                await brokerFetch(`/api/broker/lenders/${brokerState.editingLenderId}`, { method: 'PATCH', body: payload });
-            } else {
-                payload.code = document.getElementById('blf-code').value.trim();
-                await brokerFetch('/api/broker/lenders', { method: 'POST', body: payload });
+        await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
+            try {
+                if (isEdit) {
+                    payload.is_active = Boolean(document.getElementById('blf-is-active').checked);
+                    await brokerFetch(`/api/broker/lenders/${brokerState.editingLenderId}`, { method: 'PATCH', body: payload });
+                } else {
+                    payload.code = document.getElementById('blf-code').value.trim();
+                    await brokerFetch('/api/broker/lenders', { method: 'POST', body: payload });
+                }
+                closeBrokerLenderModal();
+                await loadBrokerLenders();
+                await loadBrokerDashboardSummary();
+                NuraUI.toast(
+                    isEdit
+                        ? (isEs ? 'Financiera actualizada' : 'Lender updated')
+                        : (isEs ? 'Financiera registrada' : 'Lender created'),
+                    { type: 'success' }
+                );
+            } catch (err) {
+                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
             }
-            closeBrokerLenderModal();
-            await loadBrokerLenders();
-            await loadBrokerDashboardSummary();
-        } catch (err) {
-            if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        });
     }
 
     async function openBrokerCaseModal(preselectedCustomerId = null) {
@@ -746,8 +755,8 @@
         if (!_brokerEnabled()) return;
         const errBox = document.getElementById('broker-case-form-error');
         const btn = document.getElementById('bcf-submit-btn');
+        const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
         errBox?.classList.add('hidden');
-        if (btn) btn.disabled = true;
 
         const customerId = Number(document.getElementById('bcf-customer-id').value);
         const leadRaw = document.getElementById('bcf-source-lead-id').value.trim();
@@ -762,24 +771,26 @@
             purpose: document.getElementById('bcf-purpose').value.trim() || null,
             notes: document.getElementById('bcf-notes').value.trim() || null,
         };
-        try {
-            const res = await brokerFetch('/api/broker/cases', { method: 'POST', body: payload });
-            closeBrokerCaseModal();
-            await loadBrokerCases(1);
-            await loadBrokerDashboardSummary();
-            if (currentSelectedCustomer && currentSelectedCustomer.id === customerId) {
-                await loadCustomerBrokerSummary(customerId);
+        await NuraUI.withButtonLoading(btn, isEs ? 'Creando caso...' : 'Creating case...', async () => {
+            try {
+                const res = await brokerFetch('/api/broker/cases', { method: 'POST', body: payload });
+                closeBrokerCaseModal();
+                await loadBrokerCases(1);
+                await loadBrokerDashboardSummary();
+                if (currentSelectedCustomer && currentSelectedCustomer.id === customerId) {
+                    await loadCustomerBrokerSummary(customerId);
+                }
+                if (res && res.case && res.case.id) {
+                    if (typeof switchTab === 'function') switchTab('broker');
+                    switchBrokerSubView('cases');
+                    await openBrokerCaseDetail(res.case.id);
+                } else {
+                    NuraUI.toast(isEs ? 'Caso de broker creado' : 'Broker case created', { type: 'success' });
+                }
+            } catch (err) {
+                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
             }
-            if (res && res.case && res.case.id) {
-                if (typeof switchTab === 'function') switchTab('broker');
-                switchBrokerSubView('cases');
-                await openBrokerCaseDetail(res.case.id);
-            }
-        } catch (err) {
-            if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        });
     }
 
     async function closeSelectedBrokerCaseAsLost() {
@@ -849,9 +860,10 @@
         if (!_brokerEnabled() || !brokerState.selectedCase) return;
         const errBox = document.getElementById('broker-sub-form-error');
         const btn = document.getElementById('bsf-submit-btn');
+        const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
         errBox?.classList.add('hidden');
-        if (btn) btn.disabled = true;
 
+        const isEdit = Boolean(brokerState.editingSubmissionId);
         const amtRaw = document.getElementById('bsf-amount').value.trim();
         const rateRaw = document.getElementById('bsf-rate-bps').value.trim();
         const termRaw = document.getElementById('bsf-term').value.trim();
@@ -865,26 +877,32 @@
             offered_commission_bps: commRaw ? Number(commRaw) : null,
             decision_notes: document.getElementById('bsf-notes').value.trim() || null,
         };
-        try {
-            const caseId = brokerState.selectedCase.id;
-            if (brokerState.editingSubmissionId) {
-                await brokerFetch(`/api/broker/cases/${caseId}/submissions/${brokerState.editingSubmissionId}`, {
-                    method: 'PATCH',
-                    body: payload,
-                });
-            } else {
-                payload.lender_id = Number(document.getElementById('bsf-lender-id').value);
-                await brokerFetch(`/api/broker/cases/${caseId}/submissions`, { method: 'POST', body: payload });
+        await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
+            try {
+                const caseId = brokerState.selectedCase.id;
+                if (isEdit) {
+                    await brokerFetch(`/api/broker/cases/${caseId}/submissions/${brokerState.editingSubmissionId}`, {
+                        method: 'PATCH',
+                        body: payload,
+                    });
+                } else {
+                    payload.lender_id = Number(document.getElementById('bsf-lender-id').value);
+                    await brokerFetch(`/api/broker/cases/${caseId}/submissions`, { method: 'POST', body: payload });
+                }
+                closeBrokerSubmissionModal();
+                await openBrokerCaseDetail(caseId);
+                await loadBrokerCases(brokerState.casesPage);
+                await loadBrokerDashboardSummary();
+                NuraUI.toast(
+                    isEdit
+                        ? (isEs ? 'Oferta actualizada' : 'Offer updated')
+                        : (isEs ? 'Caso enviado a financiera' : 'Submitted to lender'),
+                    { type: 'success' }
+                );
+            } catch (err) {
+                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
             }
-            closeBrokerSubmissionModal();
-            await openBrokerCaseDetail(caseId);
-            await loadBrokerCases(brokerState.casesPage);
-            await loadBrokerDashboardSummary();
-        } catch (err) {
-            if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        });
     }
 
     async function selectBrokerSubmissionOffer(submissionId) {
@@ -925,8 +943,8 @@
         if (!_brokerEnabled() || !brokerState.selectedCase) return;
         const errBox = document.getElementById('broker-fund-form-error');
         const btn = document.getElementById('bff-submit-btn');
+        const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
         errBox?.classList.add('hidden');
-        if (btn) btn.disabled = true;
 
         const amtRaw = document.getElementById('bff-amount-pesos').value.trim();
         const bpsRaw = document.getElementById('bff-comm-bps').value.trim();
@@ -938,22 +956,23 @@
             expected_pay_date: payDateRaw || null,
             notes: document.getElementById('bff-notes').value.trim() || null,
         };
-        try {
-            const caseId = brokerState.selectedCase.id;
-            const updated = await brokerFetch(`/api/broker/cases/${caseId}/fund`, { method: 'POST', body: payload });
-            brokerState.selectedCase = updated;
-            closeBrokerFundModal();
-            renderBrokerCaseDetail(updated);
-            await Promise.all([
-                loadBrokerCases(brokerState.casesPage),
-                loadBrokerCommissions(1),
-                loadBrokerDashboardSummary(),
-            ]);
-        } catch (err) {
-            if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        await NuraUI.withButtonLoading(btn, isEs ? 'Fondeando...' : 'Funding...', async () => {
+            try {
+                const caseId = brokerState.selectedCase.id;
+                const updated = await brokerFetch(`/api/broker/cases/${caseId}/fund`, { method: 'POST', body: payload });
+                brokerState.selectedCase = updated;
+                closeBrokerFundModal();
+                renderBrokerCaseDetail(updated);
+                await Promise.all([
+                    loadBrokerCases(brokerState.casesPage),
+                    loadBrokerCommissions(1),
+                    loadBrokerDashboardSummary(),
+                ]);
+                NuraUI.toast(isEs ? 'Caso fondeado correctamente' : 'Broker case funded', { type: 'success' });
+            } catch (err) {
+                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
+            }
+        });
     }
 
     function openBrokerCommissionModal(commissionId) {
@@ -984,8 +1003,8 @@
         if (!_brokerEnabled() || !brokerState.editingCommissionId) return;
         const errBox = document.getElementById('broker-comm-form-error');
         const btn = document.getElementById('bcmf-submit-btn');
+        const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
         errBox?.classList.add('hidden');
-        if (btn) btn.disabled = true;
 
         const status = document.getElementById('bcmf-status').value;
         const paidRaw = document.getElementById('bcmf-paid-pesos').value.trim();
@@ -997,21 +1016,22 @@
         if (status === 'PAID' && paidRaw) {
             payload.paid_commission_pesos = Number(paidRaw);
         }
-        try {
-            await brokerFetch(`/api/broker/commissions/${brokerState.editingCommissionId}`, { method: 'PATCH', body: payload });
-            closeBrokerCommissionModal();
-            await Promise.all([
-                loadBrokerCommissions(brokerState.commissionsPage),
-                loadBrokerDashboardSummary(),
-            ]);
-            if (brokerState.selectedCase && brokerState.selectedCase.id) {
-                await openBrokerCaseDetail(brokerState.selectedCase.id);
+        await NuraUI.withButtonLoading(btn, isEs ? 'Actualizando...' : 'Updating...', async () => {
+            try {
+                await brokerFetch(`/api/broker/commissions/${brokerState.editingCommissionId}`, { method: 'PATCH', body: payload });
+                closeBrokerCommissionModal();
+                await Promise.all([
+                    loadBrokerCommissions(brokerState.commissionsPage),
+                    loadBrokerDashboardSummary(),
+                ]);
+                if (brokerState.selectedCase && brokerState.selectedCase.id) {
+                    await openBrokerCaseDetail(brokerState.selectedCase.id);
+                }
+                NuraUI.toast(isEs ? 'Comisión actualizada' : 'Commission updated', { type: 'success' });
+            } catch (err) {
+                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
             }
-        } catch (err) {
-            if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        });
     }
 
     function rerenderBrokerViewsOnLangChange() {

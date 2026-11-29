@@ -70,6 +70,9 @@
             console.error('Calendar load error:', err);
             calState.events = [];
             calState.counts = { total: 0, calls: 0, meetings: 0 };
+            if (typeof NuraUI !== 'undefined') {
+                NuraUI.toast(_isEs() ? 'No se pudo cargar el calendario' : 'Could not load calendar', { type: 'error' });
+            }
         } finally {
             calState.loading = false;
             renderAllMountedCalendars();
@@ -285,7 +288,6 @@
         const errBox = document.getElementById('cal-sched-error');
         const btn = document.getElementById('csf-submit-btn');
         errBox?.classList.add('hidden');
-        if (btn) btn.disabled = true;
 
         const leadId = Number(document.getElementById('csf-lead-id').value);
         const activityType = document.getElementById('csf-activity-type').value; // CALL | MEETING
@@ -304,31 +306,32 @@
             next_follow_up_type: activityType,
         };
 
-        try {
-            const res = await fetch(`/api/leads/${leadId}/interactions`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': typeof getCookie === 'function' ? getCookie('csrf_token') : '',
-                },
-                body: JSON.stringify(payload),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                throw new Error(typeof data.detail === 'string' ? data.detail : (isEs ? 'No se pudo programar la actividad' : 'Could not schedule activity'));
+        await NuraUI.withButtonLoading(btn, isEs ? 'Programando...' : 'Scheduling...', async () => {
+            try {
+                const res = await fetch(`/api/leads/${leadId}/interactions`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': typeof getCookie === 'function' ? getCookie('csrf_token') : '',
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(typeof data.detail === 'string' ? data.detail : (isEs ? 'No se pudo programar la actividad' : 'Could not schedule activity'));
+                }
+                closeCalendarScheduleModal();
+                if (dtVal && dtVal.length >= 7) {
+                    calState.year = Number(dtVal.slice(0, 4));
+                    calState.month = Number(dtVal.slice(5, 7));
+                }
+                await loadCrmCalendar();
+                if (typeof loadLeads === 'function') loadLeads(currentLeadsPage || 1);
+                NuraUI.toast(isEs ? 'Actividad programada en el calendario' : 'Activity scheduled on calendar', { type: 'success' });
+            } catch (err) {
+                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
             }
-            closeCalendarScheduleModal();
-            if (dtVal && dtVal.length >= 7) {
-                calState.year = Number(dtVal.slice(0, 4));
-                calState.month = Number(dtVal.slice(5, 7));
-            }
-            await loadCrmCalendar();
-            if (typeof loadLeads === 'function') loadLeads(currentLeadsPage || 1);
-        } catch (err) {
-            if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-        } finally {
-            if (btn) btn.disabled = false;
-        }
+        });
     }
 
     function rerenderCalendarOnLangChange() {

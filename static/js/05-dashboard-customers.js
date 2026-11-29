@@ -536,8 +536,8 @@ async function loadDashboardSummary() {
             if (!currentSelectedCustomer) return;
             const errBox = document.getElementById('cust-interaction-error');
             const btn = document.getElementById('ci-submit-btn');
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
             errBox.classList.add('hidden');
-            btn.disabled = true;
 
             const payload = {
                 interaction_type: document.getElementById('ci-type').value,
@@ -547,23 +547,24 @@ async function loadDashboardSummary() {
                 content: document.getElementById('ci-content').value.trim()
             };
 
-            try {
-                const res = await fetch(`/api/customers/${currentSelectedCustomer.id}/interactions`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || "Could not save interaction");
-                document.getElementById('ci-content').value = '';
-                document.getElementById('ci-outcome').value = '';
-                await loadCustomerInteractions(currentSelectedCustomer.id);
-            } catch (err) {
-                errBox.innerText = err.message;
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-            }
+            await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
+                try {
+                    const res = await fetch(`/api/customers/${currentSelectedCustomer.id}/interactions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || "Could not save interaction");
+                    document.getElementById('ci-content').value = '';
+                    document.getElementById('ci-outcome').value = '';
+                    await loadCustomerInteractions(currentSelectedCustomer.id);
+                    NuraUI.toast(isEs ? 'Interacción registrada' : 'Interaction saved', { type: 'success' });
+                } catch (err) {
+                    errBox.innerText = err.message;
+                    errBox.classList.remove('hidden');
+                }
+            });
         }
 
         function closeCustomerProfileView() {
@@ -658,8 +659,6 @@ async function loadDashboardSummary() {
                 }
             }
 
-            submitBtn.disabled = true;
-
             const isEdit = (customerFormMode === 'edit' && currentSelectedCustomer);
             const curpPayload = isBizEntity
                 ? null
@@ -691,27 +690,30 @@ async function loadDashboardSummary() {
             const url = isEdit ? `/api/customers/${currentSelectedCustomer.id}` : '/api/customers';
             const method = isEdit ? 'PATCH' : 'POST';
 
-            try {
-                const res = await fetch(url, {
-                    method,
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    const msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
-                    throw new Error(msg || 'Failed to save customer');
+            await NuraUI.withButtonLoading(submitBtn, isEs ? 'Guardando...' : 'Saving...', async () => {
+                try {
+                    const res = await fetch(url, {
+                        method,
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        const msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+                        throw new Error(msg || 'Failed to save customer');
+                    }
+                    closeCustomerFormModal();
+                    await loadCustomers(currentCustomersPage);
+                    switchTab('customers');
+                    await openCustomerDetail(data.id);
+                    if (isEdit) {
+                        NuraUI.toast(isEs ? 'Cliente actualizado' : 'Customer updated', { type: 'success' });
+                    }
+                } catch (err) {
+                    errBox.innerText = err.message;
+                    errBox.classList.remove('hidden');
                 }
-                closeCustomerFormModal();
-                await loadCustomers(currentCustomersPage);
-                switchTab('customers');
-                await openCustomerDetail(data.id);
-            } catch (err) {
-                errBox.innerText = err.message;
-                errBox.classList.remove('hidden');
-            } finally {
-                submitBtn.disabled = false;
-            }
+            });
         }
 
         function switchCustomerProfileTab(tabKey) {

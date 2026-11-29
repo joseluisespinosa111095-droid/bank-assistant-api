@@ -377,8 +377,6 @@
                 }
             }
 
-            btn.disabled = true;
-
             const isEdit = (leadFormMode === 'edit' && currentSelectedLead);
             const curpPayload = isBiz
                 ? null
@@ -413,24 +411,27 @@
             const url = isEdit ? `/api/leads/${currentSelectedLead.id}` : '/api/leads';
             const method = isEdit ? 'PATCH' : 'POST';
 
-            try {
-                const res = await fetch(url, {
-                    method,
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
-                closeLeadFormModal();
-                await loadLeads(currentLeadsPage);
-                switchTab('leads');
-                await openLeadDetail(data.id);
-            } catch (err) {
-                errBox.innerText = err.message;
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-            }
+            await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
+                try {
+                    const res = await fetch(url, {
+                        method,
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+                    closeLeadFormModal();
+                    await loadLeads(currentLeadsPage);
+                    switchTab('leads');
+                    await openLeadDetail(data.id);
+                    if (isEdit) {
+                        NuraUI.toast(isEs ? 'Prospecto actualizado' : 'Lead updated', { type: 'success' });
+                    }
+                } catch (err) {
+                    errBox.innerText = err.message;
+                    errBox.classList.remove('hidden');
+                }
+            });
         }
 
         function openLeadStageModal() {
@@ -458,8 +459,8 @@
             if (!currentSelectedLead) return;
             const errBox = document.getElementById('lead-stage-error');
             const btn = document.getElementById('ls-submit-btn');
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
             errBox.classList.add('hidden');
-            btn.disabled = true;
 
             const newStage = document.getElementById('ls-new-stage').value;
             const payload = {
@@ -470,23 +471,24 @@
             const followVal = document.getElementById('ls-followup').value;
             if (followVal) payload.next_follow_up_at = followVal;
 
-            try {
-                const res = await fetch(`/api/leads/${currentSelectedLead.id}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || "Failed to update stage");
-                closeLeadStageModal();
-                await loadLeads(currentLeadsPage);
-                await openLeadDetail(currentSelectedLead.id);
-            } catch (err) {
-                errBox.innerText = err.message;
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-            }
+            await NuraUI.withButtonLoading(btn, isEs ? 'Actualizando...' : 'Updating...', async () => {
+                try {
+                    const res = await fetch(`/api/leads/${currentSelectedLead.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || "Failed to update stage");
+                    closeLeadStageModal();
+                    await loadLeads(currentLeadsPage);
+                    await openLeadDetail(currentSelectedLead.id);
+                    NuraUI.toast(isEs ? 'Etapa actualizada' : 'Lead stage updated', { type: 'success' });
+                } catch (err) {
+                    errBox.innerText = err.message;
+                    errBox.classList.remove('hidden');
+                }
+            });
         }
 
         function openLeadInteractionModal() {
@@ -508,8 +510,8 @@
             if (!currentSelectedLead) return;
             const errBox = document.getElementById('lead-int-error');
             const btn = document.getElementById('li-submit-btn');
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
             errBox.classList.add('hidden');
-            btn.disabled = true;
 
             const followUpDt = document.getElementById('li-followup').value || null;
             const payload = {
@@ -522,23 +524,24 @@
                 next_follow_up_type: followUpDt ? (document.getElementById('li-followup-type')?.value || 'CALL') : null
             };
 
-            try {
-                const res = await fetch(`/api/leads/${currentSelectedLead.id}/interactions`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || "Could not log interaction");
-                closeLeadInteractionModal();
-                await loadLeads(currentLeadsPage);
-                await openLeadDetail(currentSelectedLead.id);
-            } catch (err) {
-                errBox.innerText = err.message;
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-            }
+            await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
+                try {
+                    const res = await fetch(`/api/leads/${currentSelectedLead.id}/interactions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || "Could not log interaction");
+                    closeLeadInteractionModal();
+                    await loadLeads(currentLeadsPage);
+                    await openLeadDetail(currentSelectedLead.id);
+                    NuraUI.toast(isEs ? 'Interacción registrada' : 'Interaction logged', { type: 'success' });
+                } catch (err) {
+                    errBox.innerText = err.message;
+                    errBox.classList.remove('hidden');
+                }
+            });
         }
 
         function toggleConvertModalFields() {
@@ -569,8 +572,8 @@
             if (!currentSelectedLead) return;
             const errBox = document.getElementById('lead-convert-error');
             const btn = document.getElementById('lc-submit-btn');
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
             errBox.classList.add('hidden');
-            btn.disabled = true;
 
             const payload = {
                 entity_type: document.getElementById('lc-entity-type').value,
@@ -581,24 +584,24 @@
                 notes: document.getElementById('lc-notes').value.trim() || null
             };
 
-            try {
-                const res = await fetch(`/api/leads/${currentSelectedLead.id}/convert`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || "Conversion failed");
-                closeLeadConvertModal();
-                await Promise.all([loadLeads(currentLeadsPage), loadCustomers(1)]);
-                switchTab('customers');
-                await openCustomerDetail(data.customer.id);
-            } catch (err) {
-                errBox.innerText = err.message;
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-            }
+            await NuraUI.withButtonLoading(btn, isEs ? 'Convirtiendo...' : 'Converting...', async () => {
+                try {
+                    const res = await fetch(`/api/leads/${currentSelectedLead.id}/convert`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || "Conversion failed");
+                    closeLeadConvertModal();
+                    await Promise.all([loadLeads(currentLeadsPage), loadCustomers(1)]);
+                    switchTab('customers');
+                    await openCustomerDetail(data.customer.id);
+                } catch (err) {
+                    errBox.innerText = err.message;
+                    errBox.classList.remove('hidden');
+                }
+            });
         }
 
         function switchLeadsSubView(subView) {

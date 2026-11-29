@@ -148,3 +148,42 @@
             margin: 0 auto;
             max-width: 28rem;
         }
+
+/* MOBILE INTERACTION & TOUCH TARGETS (UX-08) */
+        @media (max-width: 1023px) {
+            #floating-executive-btn {
+                display: none !important;
+            }
+        }
+        @media (max-width: 639px) {
+            #lead-search-input,
+            #lead-stage-filter,
+            #lead-product-filter,
+            #customer-search-input,
+            #customer-status-filter,
+            #customer-sort-select,
+            #loan-search-input,
+            #loan-status-filter,
+            #broker-case-search-input,
+            #broker-case-status-filter,
+            #sim-product,
+            #sim-interest-method,
+            #sim-principal,
+            #sim-monthly-rate,
+            #sim-interest-months,
+            #sim-term-weeks,
+            #seg-loans-book-btn,
+            #seg-loans-col-btn,
+            #seg-broker-cases-btn,
+            #seg-broker-lenders-btn,
+            #seg-broker-commissions-btn,
+            #seg-broker-calendar-btn,
+            #dash-btn-simulator,
+            #btn-new-lead,
+            #btn-new-customer,
+            #btn-new-loan,
+            #btn-new-broker-lender,
+            #btn-new-broker-case {
+                min-height: 42px;
+            }
+        }

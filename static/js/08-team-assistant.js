@@ -173,31 +173,32 @@
             const role = document.getElementById('new-member-role').value;
             const msgBox = document.getElementById('team-form-msg');
             const btn = document.getElementById('create-member-btn');
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
 
             msgBox.classList.add('hidden');
-            btn.disabled = true;
 
-            try {
-                const res = await fetch('/api/auth/register', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                    body: JSON.stringify({ email, password, full_name, role })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || "Could not create member");
+            await NuraUI.withButtonLoading(btn, isEs ? 'Creando...' : 'Creating...', async () => {
+                try {
+                    const res = await fetch('/api/auth/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                        body: JSON.stringify({ email, password, full_name, role })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || "Could not create member");
 
-                document.getElementById('create-member-form').reset();
-                msgBox.className = 'text-xs p-2 rounded-lg bg-emerald-50 text-emerald-700 font-medium';
-                msgBox.innerText = `Created ${data.email} (${data.role})`;
-                msgBox.classList.remove('hidden');
-                await loadTeamMembers();
-            } catch (err) {
-                msgBox.className = 'text-xs p-2 rounded-lg bg-red-50 text-red-700 font-medium';
-                msgBox.innerText = err.message;
-                msgBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-            }
+                    document.getElementById('create-member-form').reset();
+                    msgBox.className = 'text-xs p-2 rounded-lg bg-emerald-50 text-emerald-700 font-medium';
+                    msgBox.innerText = `Created ${data.email} (${data.role})`;
+                    msgBox.classList.remove('hidden');
+                    await loadTeamMembers();
+                    NuraUI.toast(isEs ? `Usuario ${data.email} creado` : `Created ${data.email} (${data.role})`, { type: 'success' });
+                } catch (err) {
+                    msgBox.className = 'text-xs p-2 rounded-lg bg-red-50 text-red-700 font-medium';
+                    msgBox.innerText = err.message;
+                    msgBox.classList.remove('hidden');
+                }
+            });
         }
 
         async function openAuditLogsModal() {
@@ -256,7 +257,11 @@
                         await nuevaConversacion();
                     }
                 }
-            } catch (e) { console.error("Error loading conversations", e); }
+            } catch (e) {
+                console.error("Error loading conversations", e);
+                const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+                NuraUI.toast(isEs ? 'No se pudieron cargar las conversaciones' : 'Could not load conversations', { type: 'error' });
+            }
         }
 
         async function seleccionarConversacion(id) {
@@ -276,7 +281,11 @@
                     currentConversationId = conv.id;
                     await cargarConversaciones();
                 }
-            } catch (e) { console.error("Error creating conversation", e); }
+            } catch (e) {
+                console.error("Error creating conversation", e);
+                const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+                NuraUI.toast(isEs ? 'No se pudo crear la conversación' : 'Could not create conversation', { type: 'error' });
+            }
         }
 
         async function eliminarConversacionActual() {
@@ -287,7 +296,11 @@
                     headers: { 'X-CSRF-Token': getCookie('csrf_token') }
                 });
                 if (res.ok) { currentConversationId = null; await cargarConversaciones(); }
-            } catch (e) { console.error("Error deleting", e); }
+            } catch (e) {
+                console.error("Error deleting", e);
+                const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+                NuraUI.toast(isEs ? 'No se pudo eliminar la conversación' : 'Could not delete conversation', { type: 'error' });
+            }
         }
 
         function getAssistantWelcomeMessage() {
@@ -413,7 +426,11 @@
                     }
                     container.scrollTop = container.scrollHeight;
                 }
-            } catch (e) { console.error("Error loading messages", e); }
+            } catch (e) {
+                console.error("Error loading messages", e);
+                const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+                NuraUI.toast(isEs ? 'No se pudieron cargar los mensajes' : 'Could not load messages', { type: 'error' });
+            }
         }
 
         function autoResizeChatInput(el) {

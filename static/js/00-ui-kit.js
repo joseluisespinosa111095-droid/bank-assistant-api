@@ -710,11 +710,39 @@
         );
     }
 
+    const BUTTON_SPINNER_SVG = '<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+        + '<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>'
+        + '<path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>'
+        + '</svg>';
+
+    async function withButtonLoading(btn, loadingText, asyncFn) {
+        if (typeof asyncFn !== 'function') return undefined;
+        if (!btn) {
+            return await asyncFn();
+        }
+        if (btn.disabled) {
+            return undefined;
+        }
+        const originalHtml = btn.innerHTML;
+        const safeLabel = escapeHtmlText(loadingText || (isSpanish() ? 'Guardando...' : 'Saving...'));
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.innerHTML = `<span class="inline-flex items-center justify-center gap-1.5">${BUTTON_SPINNER_SVG}<span>${safeLabel}</span></span>`;
+        try {
+            return await asyncFn();
+        } finally {
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+        }
+    }
+
     global.NuraUI = Object.freeze({
         toast,
         confirm: confirmDialog,
         prompt: promptDialog,
         tableSkeleton,
-        tableEmptyState
+        tableEmptyState,
+        withButtonLoading
     });
 })(window);
