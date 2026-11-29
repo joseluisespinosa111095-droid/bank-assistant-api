@@ -104,3 +104,16 @@
             outline: 2px solid var(--nura-brand);
             outline-offset: 2px;
         }
+
+/* MOBILE SLIDE-OVER DRAWER (UX-2) */
+        #app-sidebar {
+            transform: translateX(-100%);
+        }
+        #app-sidebar.mobile-drawer-open {
+            transform: translateX(0);
+        }
+        @media (min-width: 1024px) {
+            #app-sidebar {
+                transform: translateX(0);
+            }
+        }

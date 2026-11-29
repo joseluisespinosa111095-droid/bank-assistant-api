@@ -314,9 +314,63 @@
         }
 
         /* =========================================================================
-           5. NAVIGATION & SUB-VIEWS
+           5. NAVIGATION, MOBILE DRAWER & SUB-VIEWS
            ========================================================================= */
+        let mobileDrawerOpen = false;
+
+        function openMobileDrawer() {
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-drawer-backdrop');
+            const openBtn = document.getElementById('mobile-drawer-open-btn');
+            const menuBtn = document.getElementById('btn-mobile-menu');
+            const closeBtn = document.getElementById('mobile-drawer-close-btn');
+            if (!sidebar) return;
+
+            mobileDrawerOpen = true;
+            sidebar.classList.remove('-translate-x-full');
+            sidebar.classList.add('mobile-drawer-open');
+            backdrop?.classList.remove('hidden');
+            openBtn?.setAttribute('aria-expanded', 'true');
+            menuBtn?.setAttribute('aria-expanded', 'true');
+            document.body.classList.add('overflow-hidden');
+
+            if (closeBtn && typeof closeBtn.focus === 'function') {
+                closeBtn.focus();
+            }
+        }
+
+        function closeMobileDrawer(options) {
+            const opts = options && typeof options === 'object' ? options : {};
+            const wasOpen = mobileDrawerOpen;
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-drawer-backdrop');
+            const openBtn = document.getElementById('mobile-drawer-open-btn');
+            const menuBtn = document.getElementById('btn-mobile-menu');
+
+            mobileDrawerOpen = false;
+            sidebar?.classList.add('-translate-x-full');
+            sidebar?.classList.remove('mobile-drawer-open');
+            backdrop?.classList.add('hidden');
+            openBtn?.setAttribute('aria-expanded', 'false');
+            menuBtn?.setAttribute('aria-expanded', 'false');
+            document.body.classList.remove('overflow-hidden');
+
+            if (wasOpen && opts.restoreFocus !== false && openBtn && openBtn.isConnected && typeof openBtn.focus === 'function') {
+                openBtn.focus();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && mobileDrawerOpen) {
+                const dialogBackdrop = document.getElementById('nura-dialog-backdrop');
+                if (dialogBackdrop && !dialogBackdrop.classList.contains('hidden')) return;
+                e.preventDefault();
+                closeMobileDrawer({ restoreFocus: true });
+            }
+        });
+
         function switchTab(tabId) {
+            closeMobileDrawer({ restoreFocus: false });
             const platformMode = isPlatformSuperadmin(currentUser);
             if (platformMode && !PLATFORM_TABS.has(tabId)) {
                 return;

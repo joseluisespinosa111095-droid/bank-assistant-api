@@ -215,11 +215,6 @@
                         el.classList.toggle('hidden', !hasBroker);
                     }
                 });
-                if (mobileCommercial) {
-                    mobileCommercial.classList.remove('grid-cols-4', 'grid-cols-5', 'grid-cols-6', 'grid-cols-7');
-                    const visibleMobileCols = 4 + (hasLending ? 2 : 0) + (hasBroker ? 1 : 0);
-                    mobileCommercial.classList.add(`grid-cols-${visibleMobileCols}`);
-                }
                 const coreFunnelCard = document.getElementById('dash-core-funnel-card');
                 if (coreFunnelCard) {
                     coreFunnelCard.classList.toggle('lg:col-span-5', hasLending);

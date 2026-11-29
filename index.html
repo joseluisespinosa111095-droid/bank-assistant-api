@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>NURA CRM | Credit Origination, Servicing & Portfolio Management</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -24,7 +24,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261128-ux1b">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261128-ux2">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -135,8 +135,11 @@
     <div id="app-view" class="min-h-screen w-full hidden">
         <div class="min-h-screen w-full flex flex-col lg:flex-row">
 
-            <!-- PERSISTENT LEFT SIDEBAR (DESKTOP: lg:flex) -->
-            <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-slate-900 text-white border-r border-slate-800 z-40 select-none">
+            <!-- MOBILE DRAWER BACKDROP (< lg) -->
+            <div id="mobile-drawer-backdrop" onclick="closeMobileDrawer()" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[115] lg:hidden no-print"></div>
+
+            <!-- PERSISTENT LEFT SIDEBAR (DESKTOP: lg:translate-x-0) & MOBILE SLIDE-OVER DRAWER (< lg) -->
+            <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-[120] w-64 flex flex-col bg-slate-900 text-white border-r border-slate-800 select-none transform -translate-x-full transition-transform duration-200 ease-out lg:translate-x-0 lg:flex lg:z-40">
                 <div class="px-6 py-5 flex items-center gap-3 border-b border-slate-800/80">
                     <div class="h-10 w-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shadow-sm shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -149,56 +152,70 @@
                             </defs>
                         </svg>
                     </div>
-                    <div>
+                    <div class="min-w-0 flex-1">
                         <span class="text-base font-extrabold tracking-tight text-white block leading-none">NURA CRM</span>
                         <span id="sidebar-brand-subtitle" class="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mt-1 block truncate max-w-[160px]">Credit Operations</span>
                     </div>
+                    <button type="button" id="mobile-drawer-close-btn" onclick="closeMobileDrawer()" aria-label="Close navigation menu" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
                 </div>
 
                 <div class="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
                     <div id="sidebar-commercial-nav" class="space-y-1">
-                        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Core CRM Modules</p>
+                        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Core CRM</p>
 
                         <button type="button" onclick="switchTab('home')" id="side-btn-home" class="side-nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                            <span>1. Dashboard</span>
+                            <span>Dashboard</span>
                         </button>
 
                         <button type="button" onclick="switchTab('leads')" id="side-btn-leads" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                            <span>2. Leads & Pipeline</span>
+                            <span>Leads & Pipeline</span>
                         </button>
 
                         <button type="button" onclick="switchTab('customers')" id="side-btn-customers" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>3. Customers</span>
+                            <span>Customers</span>
                         </button>
 
-                        <button type="button" onclick="switchTab('loans')" id="side-btn-loans" class="lending-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                            <span>4. Loans</span>
-                        </button>
+                        <div class="lending-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
+                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Lending</p>
 
-                        <button type="button" onclick="switchTab('simulator')" id="side-btn-simulator" class="lending-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
-                            <span>5. Loan Simulator</span>
-                        </button>
+                            <button type="button" onclick="switchTab('loans')" id="side-btn-loans" class="lending-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                                <span>Loans</span>
+                            </button>
 
-                        <button type="button" onclick="switchTab('broker')" id="side-btn-broker" class="broker-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
-                            <span>Credit Broker</span>
-                        </button>
+                            <button type="button" onclick="switchTab('simulator')" id="side-btn-simulator" class="lending-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+                                <span>Loan Simulator</span>
+                            </button>
+                        </div>
 
-                        <button type="button" onclick="switchTab('perfil')" id="side-btn-perfil" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <span>6. Profile & Team</span>
-                        </button>
+                        <div class="broker-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
+                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Broker</p>
 
-                        <div class="pt-4 mt-4 border-t border-slate-800/80">
-                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">AI Advisory Copilot</p>
+                            <button type="button" onclick="switchTab('broker')" id="side-btn-broker" class="broker-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
+                                <span>Credit Broker</span>
+                            </button>
+                        </div>
+
+                        <div class="pt-4 mt-4 border-t border-slate-800/80 space-y-1">
+                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">AI Advisory</p>
                             <button type="button" onclick="switchTab('ia')" id="side-btn-ia" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
                                 <span>NURA Assistant</span>
+                            </button>
+                        </div>
+
+                        <div class="pt-4 mt-4 border-t border-slate-800/80 space-y-1">
+                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Account</p>
+                            <button type="button" onclick="switchTab('perfil')" id="side-btn-perfil" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                <span>Profile & Team</span>
                             </button>
                         </div>
                     </div>
@@ -245,6 +262,9 @@
                 <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-3.5 no-print">
                     <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-4">
                         <div class="flex items-center gap-3 min-w-0">
+                            <button type="button" id="mobile-drawer-open-btn" onclick="openMobileDrawer()" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false" class="lg:hidden p-2 -ml-1 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-sm shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                            </button>
                             <div class="relative shrink-0 lg:hidden">
                                 <div class="h-10 w-10 rounded-full bg-slate-900 flex items-center justify-center text-white font-bold text-sm shadow-sm border border-slate-700" id="user-initials">US</div>
                                 <div class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 bg-emerald-500 rounded-full border-2 border-white" title="Secure Session"></div>
@@ -273,12 +293,12 @@
                                 <button type="button" id="top-btn-new-broker-case" data-responsive-display="true" onclick="openBrokerCaseModal()" class="broker-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">
                                     <span>+ Broker Case</span>
                                 </button>
-                                <button type="button" onclick="switchTab('ia')" class="py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs flex items-center gap-1.5 transition">
+                                <button type="button" onclick="switchTab('ia')" class="lg:hidden py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs flex items-center gap-1.5 transition">
                                     <span class="hidden sm:inline">Nura Assistant</span>
                                     <span class="sm:hidden">Nura</span>
                                 </button>
                             </div>
-                            <button type="button" onclick="cerrarSesion()" class="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm text-xs font-semibold px-3 flex items-center gap-1.5">
+                            <button type="button" onclick="cerrarSesion()" class="lg:hidden p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition shadow-sm text-xs font-semibold px-3 flex items-center gap-1.5">
                                 <span class="hidden sm:inline">Sign Out</span>
                                 <span class="sm:hidden">Exit</span>
                             </button>
@@ -4273,41 +4293,43 @@
             </div>
         </div>
 
-        <!-- MOBILE & TABLET 6-MODULE BOTTOM NAVIGATION BAR (lg:hidden) -->
-        <nav id="mobile-commercial-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 px-1.5 grid grid-cols-6 gap-0.5 items-center z-50 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] pb-[calc(8px+env(safe-area-inset-bottom))] no-print">
+        <!-- MOBILE & TABLET 5-SLOT BOTTOM NAVIGATION BAR (lg:hidden) -->
+        <nav id="mobile-commercial-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 px-1.5 grid grid-cols-5 gap-0.5 items-center z-50 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] pb-[calc(8px+env(safe-area-inset-bottom))] no-print">
             <button type="button" onclick="switchTab('home')" id="btn-home" class="nav-item active flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Dashboard</span>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span class="text-[10px] font-medium truncate">Dashboard</span>
             </button>
             <button type="button" onclick="switchTab('leads')" id="btn-leads" class="nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Leads</span>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span class="text-[10px] font-medium truncate">Leads</span>
             </button>
             <button type="button" onclick="switchTab('customers')" id="btn-customers" class="nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Customers</span>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span class="text-[10px] font-medium truncate">Customers</span>
             </button>
-            <button type="button" onclick="switchTab('loans')" id="btn-loans" class="lending-only-ui nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Loans</span>
+            <button type="button" onclick="switchTab('ia')" id="btn-ia" class="nav-item flex flex-col items-center gap-1 py-1">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                <span class="text-[10px] font-medium truncate">Nura</span>
             </button>
-            <button type="button" onclick="switchTab('simulator')" id="btn-simulator" class="lending-only-ui nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Simulator</span>
-            </button>
-            <button type="button" onclick="switchTab('broker')" id="btn-broker" class="broker-only-ui nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Broker</span>
-            </button>
-            <button type="button" onclick="switchTab('perfil')" id="btn-perfil" class="nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[9px] font-semibold truncate">Profile</span>
+            <button type="button" onclick="openMobileDrawer()" id="btn-mobile-menu" aria-controls="app-sidebar" aria-expanded="false" class="nav-item flex flex-col items-center gap-1 py-1">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                <span class="text-[10px] font-medium truncate">Menu</span>
             </button>
         </nav>
 
         <!-- MOBILE & TABLET PLATFORM 3-MODULE BOTTOM NAVIGATION BAR (lg:hidden) -->
         <nav id="mobile-platform-nav" class="hidden lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 px-2 grid grid-cols-3 gap-1 items-center z-50 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] pb-[calc(8px+env(safe-area-inset-bottom))] no-print">
             <button type="button" onclick="switchTab('platform-orgs')" id="btn-platform-orgs" class="nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[10px] font-semibold truncate">Organizations</span>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
+                <span class="text-[10px] font-medium truncate">Organizations</span>
             </button>
             <button type="button" onclick="switchTab('platform-audit')" id="btn-platform-audit" class="nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[10px] font-semibold truncate">Audit</span>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span class="text-[10px] font-medium truncate">Audit</span>
             </button>
             <button type="button" onclick="switchTab('perfil')" id="btn-platform-account" class="nav-item flex flex-col items-center gap-1 py-1">
-                <span class="text-[10px] font-semibold truncate">Account</span>
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span class="text-[10px] font-medium truncate">Account</span>
             </button>
         </nav>
     </div>
@@ -4318,9 +4340,9 @@
 
     <script src="/static/js/00-ui-kit.js?v=20261128-ux1a"></script>
     <script src="/static/js/01-financial-engine.js?v=20261126-e4b3"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261128-r1b"></script>
-    <script src="/static/js/03-core-auth.js?v=20261127-e5c"></script>
-    <script src="/static/js/04-platform.js?v=20261127-e5c"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261128-ux2"></script>
+    <script src="/static/js/03-core-auth.js?v=20261128-ux2"></script>
+    <script src="/static/js/04-platform.js?v=20261128-ux2"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261128-r1a"></script>
     <script src="/static/js/06-leads.js?v=20261128-r1a"></script>
     <script src="/static/js/07-loans-payments.js?v=20261126-e4b4"></script>
