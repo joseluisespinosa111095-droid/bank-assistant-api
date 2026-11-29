@@ -2156,6 +2156,24 @@
                 "SELECTED": "SELECCIONADO",
                 "INVOICED": "FACTURADA",
 
+                // --- UX-06 Readable Broker Statuses ---
+                "Draft": "Borrador",
+                "Open": "Abierto",
+                "Submitted": "Enviado",
+                "Under Review": "En Revisión",
+                "In Underwriting": "En Análisis",
+                "Offers Received": "Ofertas Recibidas",
+                "Approved": "Aprobado",
+                "Selected": "Seleccionado",
+                "Funded": "Fondeado",
+                "Closed Lost": "Cerrado Perdido",
+                "Cancelled": "Cancelado",
+                "Declined": "Rechazado",
+                "Withdrawn": "Retirado",
+                "Pending": "Pendiente",
+                "Invoiced": "Facturada",
+                "Paid": "Pagada",
+
                 // --- UX-04 / UX-05 Completeness: Auth, KYC Documents, Form Sections & Dashboard ---
                 "Modular Commercial & Financial CRM": "CRM Comercial y Financiero Modular",
                 "Document uploaded successfully.": "Documento subido correctamente.",

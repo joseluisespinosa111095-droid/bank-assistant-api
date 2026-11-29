@@ -1361,6 +1361,12 @@
             if (anyVisible) {
                 container.classList.remove('hidden');
             }
+            const destructiveWrap = document.getElementById('ld-destructive-actions');
+            if (destructiveWrap) {
+                const btnDefault = document.getElementById('ld-btn-default');
+                const hasDestructive = !btnCancel.classList.contains('hidden') || Boolean(btnDefault && !btnDefault.classList.contains('hidden'));
+                destructiveWrap.classList.toggle('hidden', !hasDestructive);
+            }
 
             const paymentsBox = document.getElementById('loan-payments-container');
             if (paymentsBox) {

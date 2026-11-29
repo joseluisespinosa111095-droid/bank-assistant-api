@@ -1032,6 +1032,12 @@ if (typeof window.updateLoanLifecycleActionsUI === 'function') {
 
         if (colBtn) colBtn.classList.toggle('hidden', !canLogCollection);
         if (defBtn) defBtn.classList.toggle('hidden', !canMarkDefault);
+        const destructiveWrap = document.getElementById('ld-destructive-actions');
+        if (destructiveWrap) {
+            const cancelBtn = document.getElementById('ld-btn-cancel');
+            const hasDestructive = Boolean((cancelBtn && !cancelBtn.classList.contains('hidden')) || canMarkDefault);
+            destructiveWrap.classList.toggle('hidden', !hasDestructive);
+        }
         if ((canLogCollection || canMarkDefault) && actionsWrap) {
             actionsWrap.classList.remove('hidden');
         }

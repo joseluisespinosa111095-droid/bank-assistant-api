@@ -28,27 +28,65 @@
         return typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es';
     }
 
+    const BROKER_STATUS_LABELS = Object.freeze({
+        en: Object.freeze({
+            DRAFT: 'Draft',
+            OPEN: 'Open',
+            SUBMITTED: 'Submitted',
+            UNDER_REVIEW: 'Under Review',
+            IN_UNDERWRITING: 'In Underwriting',
+            OFFERS_RECEIVED: 'Offers Received',
+            APPROVED: 'Approved',
+            SELECTED: 'Selected',
+            FUNDED: 'Funded',
+            CLOSED_LOST: 'Closed Lost',
+            CANCELLED: 'Cancelled',
+            DECLINED: 'Declined',
+            WITHDRAWN: 'Withdrawn',
+            PENDING: 'Pending',
+            INVOICED: 'Invoiced',
+            PAID: 'Paid',
+            ACTIVE: 'Active',
+            INACTIVE: 'Inactive',
+        }),
+        es: Object.freeze({
+            DRAFT: 'Borrador',
+            OPEN: 'Abierto',
+            SUBMITTED: 'Enviado',
+            UNDER_REVIEW: 'En Revisión',
+            IN_UNDERWRITING: 'En Análisis',
+            OFFERS_RECEIVED: 'Ofertas Recibidas',
+            APPROVED: 'Aprobado',
+            SELECTED: 'Seleccionado',
+            FUNDED: 'Fondeado',
+            CLOSED_LOST: 'Cerrado Perdido',
+            CANCELLED: 'Cancelado',
+            DECLINED: 'Rechazado',
+            WITHDRAWN: 'Retirado',
+            PENDING: 'Pendiente',
+            INVOICED: 'Facturada',
+            PAID: 'Pagada',
+            ACTIVE: 'Activa',
+            INACTIVE: 'Inactiva',
+        }),
+    });
+
+    function formatBrokerStatusLabel(st) {
+        const key = String(st || '').trim().toUpperCase();
+        if (!key) return '';
+        const dict = _isEs() ? BROKER_STATUS_LABELS.es : BROKER_STATUS_LABELS.en;
+        if (Object.prototype.hasOwnProperty.call(dict, key)) {
+            return dict[key];
+        }
+        return key
+            .toLowerCase()
+            .split('_')
+            .map(part => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
+            .join(' ');
+    }
+
     function _statusLabel(st) {
-        if (!_isEs()) return String(st || '');
-        const map = {
-            DRAFT: 'BORRADOR',
-            SUBMITTED: 'ENVIADO',
-            OFFERS_RECEIVED: 'OFERTAS RECIBIDAS',
-            FUNDED: 'FONDEADO',
-            CLOSED_LOST: 'CERRADO PERDIDO',
-            CANCELLED: 'CANCELADO',
-            IN_UNDERWRITING: 'EN ANÁLISIS',
-            APPROVED: 'APROBADO',
-            SELECTED: 'SELECCIONADO',
-            DECLINED: 'RECHAZADO',
-            WITHDRAWN: 'RETIRADO',
-            PENDING: 'PENDIENTE',
-            INVOICED: 'FACTURADA',
-            PAID: 'PAGADA',
-            ACTIVE: 'ACTIVA',
-            INACTIVE: 'INACTIVA',
-        };
-        return map[st] || String(st || '');
+        return formatBrokerStatusLabel(st);
     }
 
     function _brokerEnabled() {
@@ -243,11 +281,11 @@
                 recentEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center col-span-2">${isEs ? 'Aún no hay expedientes de broker. Haz clic en "+ Caso Broker" para comenzar.' : 'No broker cases yet. Click "+ Broker Case" to start.'}</p>`;
             } else {
                 recentEl.innerHTML = items.map(c => `
-                    <button type="button" onclick="openBrokerCaseFromAnywhere(${Number(c.id)})" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/70 flex items-center justify-between gap-2 text-left transition text-xs">
+                    <button type="button" onclick="openBrokerCaseFromAnywhere(${Number(c.id)})" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-brand-50/50 border border-slate-200/70 flex items-center justify-between gap-2 text-left transition text-xs">
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="font-mono font-bold text-indigo-700">${_esc(c.case_number)}</span>
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}">${_esc(_statusLabel(c.status))}</span>
+                                <span class="font-mono font-bold text-brand-700">${_esc(c.case_number)}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}">${_esc(formatBrokerStatusLabel(c.status))}</span>
                             </div>
                             <p class="font-semibold text-slate-800 truncate mt-0.5">${_esc(c.customer_name || (isEs ? 'Cliente' : 'Customer'))} • ${_esc(c.product_type)}</p>
                         </div>
@@ -309,9 +347,9 @@
             } else {
                 tbody.innerHTML = cases.map(c => `
                     <tr class="hover:bg-slate-50/90 transition cursor-pointer" onclick="openBrokerCaseFromAnywhere(${Number(c.id)})">
-                        <td class="py-3 px-4 font-mono font-bold text-indigo-700">${_esc(c.case_number)}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-brand-700">${_esc(c.case_number)}</td>
                         <td class="py-3 px-4 font-semibold text-slate-800">${_esc(c.product_type)}</td>
-                        <td class="py-3 px-4"><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}">${_esc(c.status)}</span></td>
+                        <td class="py-3 px-4"><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}">${_esc(formatBrokerStatusLabel(c.status))}</span></td>
                         <td class="py-3 px-4 text-right font-mono text-slate-800">${_esc(_fmtCents(c.requested_amount_cents))}</td>
                         <td class="py-3 px-4 text-right font-mono font-bold text-emerald-700">${c.funded_amount_cents != null ? _esc(_fmtCents(c.funded_amount_cents)) : '—'}</td>
                         <td class="py-3 px-4 text-center font-semibold text-slate-700">${Number(c.submissions_count || 0)} (${Number(c.approved_offers_count || 0)} appr.)</td>
@@ -395,13 +433,13 @@
                 } else {
                     tbody.innerHTML = items.map(c => `
                         <tr class="hover:bg-slate-50/90 transition cursor-pointer" onclick="openBrokerCaseDetail(${Number(c.id)})">
-                            <td class="py-3.5 px-4 font-mono font-bold text-indigo-700">${_esc(c.case_number)}</td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-brand-700">${_esc(c.case_number)}</td>
                             <td class="py-3.5 px-4">
                                 <p class="font-bold text-slate-900">${_esc(c.customer_name || 'Customer')}</p>
                                 <p class="text-[10px] font-mono text-slate-500">${_esc(c.customer_number || '')}</p>
                             </td>
                             <td class="py-3.5 px-4 font-semibold text-slate-800">${_esc(c.product_type)}</td>
-                            <td class="py-3.5 px-4"><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}">${_esc(c.status)}</span></td>
+                            <td class="py-3.5 px-4"><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}">${_esc(formatBrokerStatusLabel(c.status))}</span></td>
                             <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-900">${_esc(_fmtCents(c.requested_amount_cents))}</td>
                             <td class="py-3.5 px-4 text-center text-slate-700 font-semibold">
                                 ${Number(c.submissions_count || 0)} sent • ${Number(c.approved_offers_count || 0)} appr.
@@ -457,6 +495,65 @@
         document.getElementById('broker-cases-master')?.classList.remove('hidden');
     }
 
+    const BROKER_CASE_STEPS = Object.freeze(['DRAFT', 'SUBMITTED', 'OFFERS_RECEIVED', 'FUNDED']);
+
+    function renderBrokerCaseStepper(status) {
+        const el = document.getElementById('bcd-status-stepper');
+        if (!el) return;
+        const isEs = _isEs();
+        const st = String(status || 'DRAFT').toUpperCase();
+
+        if (st === 'CLOSED_LOST' || st === 'CANCELLED') {
+            const isLost = (st === 'CLOSED_LOST');
+            const wrapCls = isLost
+                ? 'bg-amber-50/70 border-amber-200 text-amber-900'
+                : 'bg-red-50/70 border-red-200 text-red-900';
+            const dotCls = isLost ? 'bg-amber-500' : 'bg-red-600';
+            const note = isLost
+                ? (isEs ? 'Expediente cerrado sin fondeo (estado terminal).' : 'Case closed without funding (terminal state).')
+                : (isEs ? 'Expediente cancelado (estado terminal).' : 'Case cancelled (terminal state).');
+            el.innerHTML = `
+                <div class="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${wrapCls}">
+                    <div class="flex items-center gap-2 font-bold">
+                        <span class="h-2.5 w-2.5 rounded-full ${dotCls} shrink-0"></span>
+                        <span>${_esc(formatBrokerStatusLabel(st))}</span>
+                    </div>
+                    <span class="text-[11px] font-medium opacity-90">${_esc(note)}</span>
+                </div>
+            `;
+            return;
+        }
+
+        const currentIdx = Math.max(0, BROKER_CASE_STEPS.indexOf(st));
+        const stepsHtml = BROKER_CASE_STEPS.map((stepKey, idx) => {
+            const isCompleted = idx < currentIdx || (st === 'FUNDED' && idx === currentIdx);
+            const isCurrent = idx === currentIdx && st !== 'FUNDED';
+            const boxCls = isCompleted
+                ? (st === 'FUNDED' && idx === BROKER_CASE_STEPS.length - 1
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                    : 'bg-brand-50/70 border-brand-200 text-brand-800')
+                : (isCurrent
+                    ? 'bg-white border-brand-600 text-brand-700 ring-1 ring-brand-600/20'
+                    : 'bg-slate-50 border-slate-200/80 text-slate-400');
+            const circleCls = isCompleted
+                ? (st === 'FUNDED' && idx === BROKER_CASE_STEPS.length - 1
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-brand-600 text-white')
+                : (isCurrent
+                    ? 'bg-brand-600 text-white'
+                    : 'bg-slate-200 text-slate-500');
+            const marker = isCompleted ? '✓' : String(idx + 1);
+            return `
+                <div data-stepper-stage="${_esc(stepKey)}" aria-current="${idx === currentIdx ? 'step' : 'false'}" class="rounded-xl border px-3 py-2 flex items-center gap-2 transition ${boxCls}">
+                    <span class="h-5 w-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${circleCls}">${marker}</span>
+                    <span class="text-[11px] font-bold truncate">${_esc(formatBrokerStatusLabel(stepKey))}</span>
+                </div>
+            `;
+        }).join('');
+
+        el.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${stepsHtml}</div>`;
+    }
+
     function renderBrokerCaseDetail(c) {
         const setTxt = (id, txt) => {
             const el = document.getElementById(id);
@@ -466,9 +563,10 @@
         setTxt('bcd-title', `${c.case_number} — ${c.customer_name || 'Customer'}`);
         const badge = document.getElementById('bcd-status-badge');
         if (badge) {
-            badge.innerText = c.status;
-            badge.className = `text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase border ${_caseStatusBadge(c.status)}`;
+            badge.innerText = formatBrokerStatusLabel(c.status);
+            badge.className = `text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${_caseStatusBadge(c.status)}`;
         }
+        renderBrokerCaseStepper(c.status);
         setTxt('bcd-product', c.product_type || '—');
         setTxt('bcd-requested', _fmtCents(c.requested_amount_cents));
         setTxt('bcd-term', c.requested_term_months ? `${c.requested_term_months} months` : '—');
@@ -505,11 +603,11 @@
                                 <p class="font-bold text-slate-900">${_esc(s.lender_name || 'Lender')}</p>
                                 <p class="text-[10px] font-mono text-slate-500">${_esc(s.lender_code || '')} ${s.external_reference ? `• Ref: ${_esc(s.external_reference)}` : ''}</p>
                             </td>
-                            <td class="py-3 px-4"><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_subStatusBadge(s.status)}">${_esc(s.status)}</span></td>
+                            <td class="py-3 px-4"><span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_subStatusBadge(s.status)}">${_esc(formatBrokerStatusLabel(s.status))}</span></td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">${_esc(offerAmt)}</td>
                             <td class="py-3 px-4 text-right font-mono text-slate-700">${_esc(offerRate)}</td>
                             <td class="py-3 px-4 text-center text-slate-700">${s.offered_term_months ? `${Number(s.offered_term_months)}m` : '—'}</td>
-                            <td class="py-3 px-4 text-right font-mono text-indigo-700 font-semibold">${_esc(offerComm)}</td>
+                            <td class="py-3 px-4 text-right font-mono text-brand-700 font-semibold">${_esc(offerComm)}</td>
                             <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                                 ${isEditable ? `<button type="button" onclick="openBrokerSubmissionModal('edit', ${Number(s.id)})" class="py-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Update Offer</button>` : ''}
                                 ${isSelectable ? `<button type="button" onclick="selectBrokerSubmissionOffer(${Number(s.id)})" class="py-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Select Winner</button>` : ''}
@@ -534,7 +632,7 @@
                 setTxt('bcd-comm-paid', _fmtCents(cm.paid_commission_cents || 0));
                 const cmBadge = document.getElementById('bcd-comm-status-badge');
                 if (cmBadge) {
-                    cmBadge.innerText = cm.status;
+                    cmBadge.innerText = formatBrokerStatusLabel(cm.status);
                     cmBadge.className = `text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_commStatusBadge(cm.status)}`;
                 }
                 const canUpdateComm = ['OWNER_ADMIN', 'OPERATIONS_OFFICER'].includes(role) && !['PAID', 'CANCELLED'].includes(cm.status);
@@ -570,7 +668,7 @@
                 } else {
                     tbody.innerHTML = brokerState.lendersCache.map(l => `
                         <tr class="hover:bg-slate-50/80">
-                            <td class="py-3.5 px-4 font-mono font-bold text-indigo-700">${_esc(l.code)}</td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-brand-700">${_esc(l.code)}</td>
                             <td class="py-3.5 px-4">
                                 <p class="font-bold text-slate-900">${_esc(l.name)}</p>
                                 ${l.contact_name ? `<p class="text-[10px] text-slate-500">${_esc(l.contact_name)} ${l.contact_email ? `• ${_esc(l.contact_email)}` : ''}</p>` : ''}
@@ -578,7 +676,7 @@
                             <td class="py-3.5 px-4 text-xs font-semibold text-slate-700">${_esc(l.lender_type)}</td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900">${_esc(_fmtBps(l.default_commission_bps))} <span class="text-xs text-slate-400">(${Number(l.default_commission_bps || 0)} bps)</span></td>
                             <td class="py-3.5 px-4">
-                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${l.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">${l.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${l.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">${_esc(formatBrokerStatusLabel(l.is_active ? 'ACTIVE' : 'INACTIVE'))}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                 ${canManage ? `<button type="button" onclick="openBrokerLenderModal('edit', ${Number(l.id)})" class="py-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Edit</button>` : '<span class="text-[10px] text-slate-400">Read-only</span>'}
@@ -618,18 +716,18 @@
                         const isEditable = canManage && !['PAID', 'CANCELLED'].includes(cm.status);
                         return `
                             <tr class="hover:bg-slate-50/80">
-                                <td class="py-3.5 px-4 font-mono font-bold text-indigo-700">${_esc(cm.commission_number)}</td>
+                                <td class="py-3.5 px-4 font-mono font-bold text-brand-700">${_esc(cm.commission_number)}</td>
                                 <td class="py-3.5 px-4 font-mono font-semibold text-slate-800">${_esc(cm.case_number || `#${cm.broker_case_id}`)}</td>
                                 <td class="py-3.5 px-4 font-semibold text-slate-800">${_esc(cm.lender_name || '—')}</td>
                                 <td class="py-3.5 px-4 text-right font-mono text-slate-800">${_esc(_fmtCents(cm.funded_amount_cents))}</td>
                                 <td class="py-3.5 px-4 text-right font-mono text-slate-600">${_esc(_fmtBps(cm.commission_rate_bps))}</td>
                                 <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900">${_esc(_fmtCents(cm.expected_commission_cents))}</td>
                                 <td class="py-3.5 px-4">
-                                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_commStatusBadge(cm.status)}">${_esc(cm.status)}</span>
+                                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${_commStatusBadge(cm.status)}">${_esc(formatBrokerStatusLabel(cm.status))}</span>
                                     ${cm.payment_reference ? `<div class="text-[10px] font-mono text-slate-400 mt-0.5">${_esc(cm.payment_reference)}</div>` : ''}
                                 </td>
                                 <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                    ${isEditable ? `<button type="button" onclick="openBrokerCommissionModal(${Number(cm.id)})" class="py-1 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold">Update</button>` : '<span class="text-[10px] text-slate-400">—</span>'}
+                                    ${isEditable ? `<button type="button" onclick="openBrokerCommissionModal(${Number(cm.id)})" class="py-1 px-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold">Update</button>` : '<span class="text-[10px] text-slate-400">—</span>'}
                                 </td>
                             </tr>
                         `;
@@ -1045,6 +1143,7 @@
     }
 
     // Export public Broker UI handlers on window
+    window.formatBrokerStatusLabel = formatBrokerStatusLabel;
     window.rerenderBrokerViewsOnLangChange = rerenderBrokerViewsOnLangChange;
     window.resetBrokerWorkspaceState = resetBrokerWorkspaceState;
     window.loadBrokerDashboardSummary = loadBrokerDashboardSummary;
