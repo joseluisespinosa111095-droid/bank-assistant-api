@@ -71,8 +71,55 @@ def get_runtime_database_url() -> str:
     return normalize_database_url(raw_url, allow_sqlite=not is_production())
 
 
+DEFAULT_DB_POOL_SIZE = 5
+DEFAULT_DB_MAX_OVERFLOW = 3
+DEFAULT_DB_POOL_RECYCLE = 300
+DEFAULT_DB_POOL_TIMEOUT = 15
+DEFAULT_DB_CONNECT_TIMEOUT = 10
+
+
+def _parse_int_env(name: str, default: int, *, minimum: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer >= {minimum}.") from exc
+    if value < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}.")
+    return value
+
+
 def get_engine_connect_args(url: str) -> dict:
-    return {"check_same_thread": False} if is_sqlite_url(url) else {}
+    if is_sqlite_url(url):
+        return {"check_same_thread": False}
+    return {
+        "connect_timeout": _parse_int_env("DB_CONNECT_TIMEOUT", DEFAULT_DB_CONNECT_TIMEOUT, minimum=1),
+        "keepalives": 1,
+        "keepalives_idle": 30,
+        "keepalives_interval": 10,
+        "keepalives_count": 5,
+    }
+
+
+def get_engine_pool_kwargs(url: str) -> dict:
+    if is_sqlite_url(url):
+        return {}
+    return {
+        "pool_size": _parse_int_env("DB_POOL_SIZE", DEFAULT_DB_POOL_SIZE, minimum=1),
+        "max_overflow": _parse_int_env("DB_MAX_OVERFLOW", DEFAULT_DB_MAX_OVERFLOW, minimum=0),
+        "pool_pre_ping": True,
+        "pool_recycle": _parse_int_env("DB_POOL_RECYCLE", DEFAULT_DB_POOL_RECYCLE, minimum=1),
+        "pool_timeout": _parse_int_env("DB_POOL_TIMEOUT", DEFAULT_DB_POOL_TIMEOUT, minimum=1),
+        "pool_use_lifo": True,
+    }
+
+
+def create_runtime_engine(database_url: str):
+    connect_args = get_engine_connect_args(database_url)
+    pool_kwargs = get_engine_pool_kwargs(database_url)
+    return create_engine(database_url, connect_args=connect_args, **pool_kwargs)
 
 
 _RUNTIME_DB_ATTRS = frozenset({"DATABASE_URL", "connect_args", "engine", "SessionLocal"})
@@ -89,7 +136,8 @@ def _init_runtime_db() -> None:
         return
     database_url = get_runtime_database_url()
     connect_args = get_engine_connect_args(database_url)
-    engine = create_engine(database_url, connect_args=connect_args)
+    pool_kwargs = get_engine_pool_kwargs(database_url)
+    engine = create_engine(database_url, connect_args=connect_args, **pool_kwargs)
     session_local = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     globals()["DATABASE_URL"] = database_url
     globals()["connect_args"] = connect_args

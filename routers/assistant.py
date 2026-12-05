@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -97,14 +98,19 @@ def chat_ejecutivo(
 ):
     ip = get_client_ip(request)
     try:
+        user_tenant_id = current_user.tenant_id
+        user_id = current_user.id
+        user_role = current_user.role
+        user_is_superadmin = bool(current_user.is_superadmin)
+
         conv_id = req.conversation_id
         if conv_id:
             conv = (
                 db.query(ConversationModel)
                 .filter(
                     ConversationModel.id == conv_id,
-                    ConversationModel.tenant_id == current_user.tenant_id,
-                    ConversationModel.user_id == current_user.id
+                    ConversationModel.tenant_id == user_tenant_id,
+                    ConversationModel.user_id == user_id
                 )
                 .first()
             )
@@ -112,49 +118,61 @@ def chat_ejecutivo(
                 raise HTTPException(status_code=403, detail="Unauthorized conversation")
         else:
             conv = ConversationModel(
-                tenant_id=current_user.tenant_id,
-                user_id=current_user.id,
+                tenant_id=user_tenant_id,
+                user_id=user_id,
                 title=req.mensaje[:30] + "..."
             )
             db.add(conv)
-            db.commit()
-            db.refresh(conv)
+            db.flush()
             conv_id = conv.id
 
-        prior_messages = (
+        prior_messages_rows = (
             db.query(ChatMessageModel)
             .filter(
-                ChatMessageModel.tenant_id == current_user.tenant_id,
+                ChatMessageModel.tenant_id == user_tenant_id,
                 ChatMessageModel.conversation_id == conv_id
             )
             .order_by(ChatMessageModel.created_at.asc())
             .all()
         )
-
-        db.add(ChatMessageModel(tenant_id=current_user.tenant_id, conversation_id=conv_id, role="user", content=req.mensaje))
-        db.commit()
+        prior_messages_snapshot = [
+            SimpleNamespace(role=m.role, content=m.content)
+            for m in prior_messages_rows
+        ]
 
         enabled_modules = get_enabled_module_codes(
             db,
-            current_user.tenant_id,
-            is_superadmin=bool(current_user.is_superadmin),
+            user_tenant_id,
+            is_superadmin=user_is_superadmin,
         )
 
+        db.add(ChatMessageModel(tenant_id=user_tenant_id, conversation_id=conv_id, role="user", content=req.mensaje))
+        db.commit()
+
+        # Connection is now returned to the pool (not idle in transaction) during external Gemini I/O.
         respuesta_texto = AIService.generate_reply(
             user_message=req.mensaje,
-            prior_messages=prior_messages,
-            user_role=current_user.role,
+            prior_messages=prior_messages_snapshot,
+            user_role=user_role,
             enabled_modules=enabled_modules,
         )
 
-        db.add(ChatMessageModel(tenant_id=current_user.tenant_id, conversation_id=conv_id, role="executive", content=respuesta_texto))
-        conv.updated_at = datetime.now(timezone.utc)
+        db.add(ChatMessageModel(tenant_id=user_tenant_id, conversation_id=conv_id, role="executive", content=respuesta_texto))
+        (
+            db.query(ConversationModel)
+            .filter(
+                ConversationModel.id == conv_id,
+                ConversationModel.tenant_id == user_tenant_id,
+                ConversationModel.user_id == user_id,
+            )
+            .update({"updated_at": datetime.now(timezone.utc)})
+        )
         db.commit()
 
         record_audit_event(
             db, "AI_CHAT_REQUEST", "chat", "SUCCESS",
             actor=current_user, resource_id=str(conv_id), ip_address=ip,
-            details={"msg_len": len(req.mensaje), "role": current_user.role}, commit=True
+            details={"msg_len": len(req.mensaje), "role": user_role}, commit=True
         )
         return {"conversation_id": conv_id, "respuesta": respuesta_texto}
     except HTTPException:

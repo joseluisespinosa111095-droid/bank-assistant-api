@@ -189,7 +189,10 @@ from routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     verify_database_schema_compatibility(engine)
-    yield
+    try:
+        yield
+    finally:
+        engine.dispose()
 
 
 app = FastAPI(title="NURA CRM | Credit & Pipeline System", version="7.4.0", lifespan=lifespan)
