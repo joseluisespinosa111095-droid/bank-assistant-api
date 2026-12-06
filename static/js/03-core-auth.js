@@ -24,7 +24,7 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'leads', 'customers', 'loans', 'simulator', 'broker', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'broker', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
 
@@ -46,6 +46,7 @@
         const SECTION_TITLES = {
             get home() { return t('section.home'); },
             get 'daily-queue'() { return t('section.daily-queue'); },
+            get calendar() { return t('section.calendar'); },
             get leads() { return t('section.leads'); },
             get customers() { return t('section.customers'); },
             get loans() { return t('section.loans'); },
@@ -424,7 +425,7 @@
                 const mobBtn = document.getElementById('btn-' + tabId);
                 if (mobBtn) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'loans', 'simulator', 'broker', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'loans', 'simulator', 'broker', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + tabId)?.classList.add('active');
@@ -445,6 +446,8 @@
                 loadPlatformAuditLogs();
             } else if (!platformMode && tabId === 'daily-queue' && typeof loadDailyQueue === 'function') {
                 loadDailyQueue();
+            } else if (!platformMode && tabId === 'calendar' && typeof loadCrmCalendar === 'function') {
+                loadCrmCalendar('main-calendar-root');
             } else if (!platformMode && tabId === 'broker' && hasModule('BROKER') && typeof loadBrokerWorkspace === 'function') {
                 loadBrokerWorkspace();
             }

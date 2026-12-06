@@ -43,6 +43,7 @@ from models import (
     BrokerCaseModel,
     CustomerModel,
     FollowUpLogModel,
+    InteractionModel,
     LeadModel,
     LoanInstallmentModel,
     LoanModel,
@@ -902,5 +903,249 @@ def test_05_nudge_lead_cadence_and_loan_collections_and_missing_phone(dq_env):
         )
         assert len(loan_logs) == 1
         assert "LN-95001" in loan_logs[0].message_summary
+    finally:
+        db.close()
+
+
+def test_06_customer_and_lead_calendar_activities_integrate_with_agenda_and_daily_queue(dq_env):
+    """Scheduling calls/appointments for Customers (and Leads) via Agenda integrates with Calendar and Tu Dia en NURA."""
+    SessionLocal = dq_env["SessionLocal"]
+    _, _, _, today_local = get_local_day_bounds_utc()
+
+    # Seed Customer in Tenant C (CORE-only!) + Customer in Tenant B (for cross-tenant isolation) + Lead in Tenant C
+    db = SessionLocal()
+    try:
+        cust_c = CustomerModel(
+            tenant_id=dq_env["t_c"],
+            customer_number="CUST-77001",
+            entity_type="INDIVIDUAL",
+            full_legal_name="Lucia Morales Mendez",
+            first_name="Lucia",
+            last_name="Morales Mendez",
+            phone_primary="9846112233",
+            phone_primary_normalized=normalize_phone_number("9846112233"),
+            status="ACTIVE",
+            verification_status="VERIFIED",
+            owner_user_id=dq_env["u_c"],
+            created_by_user_id=dq_env["u_c"],
+        )
+        cust_b = CustomerModel(
+            tenant_id=dq_env["t_b"],
+            customer_number="CUST-88001",
+            entity_type="INDIVIDUAL",
+            full_legal_name="Cliente Tenant B",
+            first_name="Cliente",
+            last_name="Tenant B",
+            phone_primary="9846998877",
+            phone_primary_normalized=normalize_phone_number("9846998877"),
+            status="ACTIVE",
+            verification_status="VERIFIED",
+            owner_user_id=dq_env["u_b"],
+            created_by_user_id=dq_env["u_b"],
+        )
+        lead_c = LeadModel(
+            tenant_id=dq_env["t_c"],
+            lead_number="LD-77001",
+            full_name="Andres Navarro",
+            first_name="Andres",
+            last_name="Navarro",
+            phone_primary="9846223344",
+            phone_primary_normalized=normalize_phone_number("9846223344"),
+            product_interest="Personal Loan",
+            requested_amount_cents=2500000,
+            stage="CONTACTED",
+            next_action_at=datetime.now(timezone.utc) + timedelta(days=5),
+            next_follow_up_at=datetime.now(timezone.utc) + timedelta(days=5),
+            owner_user_id=dq_env["u_c"],
+            created_by_user_id=dq_env["u_c"],
+        )
+        db.add_all([cust_c, cust_b, lead_c])
+        db.commit()
+        cust_c_id = cust_c.id
+        cust_b_id = cust_b.id
+        lead_c_id = lead_c.id
+    finally:
+        db.close()
+
+    c_c, h_c = _login("owner@tenantc.com")  # CORE-only tenant!
+    sched_today = f"{today_local.isoformat()}T11:30"
+
+    # 1. Validation: neither lead_id nor customer_id -> 422; both -> 422; cross-tenant customer -> 404
+    r_empty = c_c.post(
+        "/api/leads/calendar",
+        json={"activity_type": "MEETING", "scheduled_at": sched_today},
+        headers=h_c,
+    )
+    assert r_empty.status_code == 422
+
+    r_both = c_c.post(
+        "/api/leads/calendar",
+        json={"lead_id": lead_c_id, "customer_id": cust_c_id, "activity_type": "CALL", "scheduled_at": sched_today},
+        headers=h_c,
+    )
+    assert r_both.status_code == 422
+
+    r_cross = c_c.post(
+        "/api/leads/calendar",
+        json={"customer_id": cust_b_id, "activity_type": "CALL", "scheduled_at": sched_today},
+        headers=h_c,
+    )
+    assert r_cross.status_code == 404
+
+    # 2. Schedule an in-person appointment for Customer on CORE-only tenant
+    r_cust_appt = c_c.post(
+        "/api/leads/calendar",
+        json={
+            "customer_id": cust_c_id,
+            "activity_type": "MEETING",
+            "scheduled_at": sched_today,
+            "notes": "Firma de documentos en sucursal",
+        },
+        headers=h_c,
+    )
+    assert r_cust_appt.status_code == 201, r_cust_appt.text
+    appt = r_cust_appt.json()
+    assert appt["contact_type"] == "customer"
+    assert appt["entity_kind"] == "CUSTOMER"
+    assert appt["customer_id"] == cust_c_id
+    assert appt["lead_id"] is None
+    assert appt["record_number"] == "CUST-77001"
+    assert appt["person_name"] == "Lucia Morales Mendez"
+    assert appt["phone_primary"] == "9846112233"
+    assert appt["activity_type"] == "MEETING"
+    assert appt["interaction_id"] is not None
+
+    # Also schedule a call today for Lead in same tenant
+    r_lead_appt = c_c.post(
+        "/api/leads/calendar",
+        json={
+            "lead_id": lead_c_id,
+            "activity_type": "CALL",
+            "scheduled_at": f"{today_local.isoformat()}T10:15",
+            "notes": "Confirmar requisitos del credito",
+        },
+        headers=h_c,
+    )
+    assert r_lead_appt.status_code == 201, r_lead_appt.text
+    assert r_lead_appt.json()["contact_type"] == "lead"
+
+    # 3. Verify GET /api/leads/calendar returns BOTH Customer and Lead with full contact metadata
+    r_cal = c_c.get(f"/api/leads/calendar?year={today_local.year}&month={today_local.month}")
+    assert r_cal.status_code == 200, r_cal.text
+    cal_events = r_cal.json()["events"]
+    cust_events = [e for e in cal_events if e["contact_type"] == "customer" and e["customer_id"] == cust_c_id]
+    lead_events = [e for e in cal_events if e["contact_type"] == "lead" and e["lead_id"] == lead_c_id]
+    assert len(cust_events) == 1
+    assert cust_events[0]["record_number"] == "CUST-77001"
+    assert cust_events[0]["person_name"] == "Lucia Morales Mendez"
+    assert cust_events[0]["phone_primary"] == "9846112233"
+    assert cust_events[0]["activity_type"] == "MEETING"
+    assert len(lead_events) >= 1
+    assert lead_events[0]["record_number"] == "LD-77001"
+    assert lead_events[0]["phone_primary"] == "9846223344"
+
+    # 4. Verify BOTH appear inside "Tu Dia en NURA" -> due_today (even on CORE-only tenant)
+    r_dq = c_c.get("/api/daily-queue")
+    assert r_dq.status_code == 200, r_dq.text
+    dq_data = r_dq.json()
+    assert dq_data["collections_due"] == []  # CORE-only stays clean
+    due_today = dq_data["due_today"]
+    cust_dq = [i for i in due_today if i["entity_type"] == "customer" and i["entity_id"] == cust_c_id]
+    lead_dq = [i for i in due_today if i["entity_type"] == "lead" and i["entity_id"] == lead_c_id]
+    assert len(cust_dq) == 1
+    assert cust_dq[0]["contact_type"] == "customer"
+    assert cust_dq[0]["activity_type"] == "MEETING"
+    assert cust_dq[0]["reference_code"] == "CUST-77001"
+    assert cust_dq[0]["phone"] == "9846112233"
+    assert cust_dq[0]["last_note"] == "Firma de documentos en sucursal"
+    assert len(lead_dq) == 1
+    assert lead_dq[0]["contact_type"] == "lead"
+    assert lead_dq[0]["activity_type"] == "CALL"
+
+    # 5. WhatsApp nudge on Customer appointment generates wa.me URL and logs WHATSAPP interaction
+    r_nudge = c_c.post(f"/api/daily-queue/customer/{cust_c_id}/nudge", headers=h_c)
+    assert r_nudge.status_code == 200, r_nudge.text
+    nudge_data = r_nudge.json()
+    assert nudge_data["entity_type"] == "customer"
+    assert nudge_data["whatsapp_url"].startswith("https://wa.me/529846112233?text=")
+    assert "Lucia" in nudge_data["message"]
+    assert "cita" in nudge_data["message"].lower()
+
+    # 6. Mark Customer appointment completed via POST /api/daily-queue/customer/{id}/result -> clears from due_today
+    r_done = c_c.post(
+        f"/api/daily-queue/customer/{cust_c_id}/result",
+        json={
+            "note": "Cita completada, documentos firmados",
+            "channel": "meeting",
+            "interaction_id": cust_dq[0]["interaction_id"],
+        },
+        headers=h_c,
+    )
+    assert r_done.status_code == 200, r_done.text
+    assert r_done.json()["next_action_at"] is None
+
+    r_dq_after = c_c.get("/api/daily-queue")
+    assert r_dq_after.status_code == 200
+    assert [i for i in r_dq_after.json()["due_today"] if i["entity_type"] == "customer" and i["entity_id"] == cust_c_id] == []
+
+    # 7. Reschedule workflow: schedule overdue customer call, then reschedule +3 days -> leaves due_today & moves in calendar
+    yesterday_iso = (today_local - timedelta(days=1)).isoformat()
+    r_overdue = c_c.post(
+        "/api/leads/calendar",
+        json={
+            "customer_id": cust_c_id,
+            "activity_type": "CALL",
+            "scheduled_at": f"{yesterday_iso}T09:00",
+            "notes": "Llamada vencida de seguimiento",
+        },
+        headers=h_c,
+    )
+    assert r_overdue.status_code == 201, r_overdue.text
+
+    r_dq_ov = c_c.get("/api/daily-queue")
+    ov_items = [i for i in r_dq_ov.json()["due_today"] if i["entity_type"] == "customer" and i["entity_id"] == cust_c_id]
+    assert len(ov_items) == 1
+    assert ov_items[0]["urgency_label"] == "Atrasado"
+
+    future_day = today_local + timedelta(days=3)
+    r_resched = c_c.post(
+        f"/api/daily-queue/customer/{cust_c_id}/result",
+        json={
+            "note": "Cliente pidio llamar en 3 dias",
+            "channel": "call",
+            "next_action_at": f"{future_day.isoformat()}T15:00",
+        },
+        headers=h_c,
+    )
+    assert r_resched.status_code == 200, r_resched.text
+    assert r_resched.json()["next_action_at"] is not None
+
+    r_dq_final = c_c.get("/api/daily-queue")
+    assert [i for i in r_dq_final.json()["due_today"] if i["entity_type"] == "customer" and i["entity_id"] == cust_c_id] == []
+
+    r_cal_future = c_c.get(f"/api/leads/calendar?year={future_day.year}&month={future_day.month}")
+    assert r_cal_future.status_code == 200
+    future_cust_events = [
+        e for e in r_cal_future.json()["events"]
+        if e["contact_type"] == "customer" and e["customer_id"] == cust_c_id and e["date"] == future_day.isoformat()
+    ]
+    assert len(future_cust_events) == 1
+
+    # Verify Tenant B cannot see Tenant C's customer appointment in calendar or daily queue
+    c_b, h_b = _login("owner@tenantb.com")
+    r_b_cal = c_b.get(f"/api/leads/calendar?year={future_day.year}&month={future_day.month}")
+    assert all(e["customer_id"] != cust_c_id for e in r_b_cal.json()["events"])
+    assert c_b.post(f"/api/daily-queue/customer/{cust_c_id}/nudge", headers=h_b).status_code == 404
+
+    # Verify interaction history on Customer recorded the WhatsApp nudge and result notes
+    db = SessionLocal()
+    try:
+        inters = (
+            db.query(InteractionModel)
+            .filter(InteractionModel.tenant_id == dq_env["t_c"], InteractionModel.customer_id == cust_c_id)
+            .all()
+        )
+        assert any(i.interaction_type == "WHATSAPP" for i in inters)
+        assert any("Cita completada" in i.content for i in inters)
     finally:
         db.close()

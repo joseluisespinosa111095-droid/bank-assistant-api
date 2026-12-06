@@ -96,6 +96,18 @@
             ? `<span class="text-[10px] text-amber-700 font-semibold">${isEs ? 'Sin teléfono registrado' : 'No phone on file'}</span>`
             : '';
 
+        const contactBadge = item.contact_type === 'customer'
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-violet-50 text-violet-700 border-violet-200">${isEs ? 'Cliente' : 'Client'}</span>`
+            : (item.contact_type === 'lead'
+                ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-slate-50 text-slate-600 border-slate-200">${isEs ? 'Prospecto' : 'Lead'}</span>`
+                : '');
+
+        const activityBadge = item.activity_type === 'MEETING'
+            ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">🤝 ${isEs ? 'Cita' : 'Meeting'}</span>`
+            : (item.activity_type === 'CALL'
+                ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-700 border-sky-200">📞 ${isEs ? 'Llamada' : 'Call'}</span>`
+                : '');
+
         return `
             <article class="fintech-card p-4 bg-white flex flex-col justify-between gap-3 border border-slate-200/90 hover:border-brand-600/40 transition">
                 <div class="space-y-2">
@@ -103,6 +115,8 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${modBadge}">${_esc(item.source_module)}</span>
+                                ${contactBadge}
+                                ${activityBadge}
                                 ${item.reference_code ? `<span class="font-mono text-[10px] font-bold text-slate-500">${_esc(item.reference_code)}</span>` : ''}
                                 ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(item.urgency_label)}</span>` : ''}
                             </div>
@@ -195,7 +209,7 @@
             dueToday,
             'due',
             isEs ? 'Sin pendientes vencidos para hoy' : 'Nothing due today',
-            isEs ? 'Todos tus prospectos abiertos tienen fecha posterior.' : 'All open prospects are scheduled for later dates.'
+            isEs ? 'Todos tus prospectos y citas programadas tienen fecha posterior.' : 'All open prospects and scheduled appointments are for later dates.'
         );
         _renderList(
             'dq-cooling-down-list',
@@ -302,13 +316,16 @@
     function syncDailyQueueResultStageUI() {
         const entityType = document.getElementById('dq-res-entity-type')?.value || '';
         const leadFields = document.getElementById('dq-res-lead-fields');
+        const customerFields = document.getElementById('dq-res-customer-fields');
         const stageSelect = document.getElementById('dq-res-stage');
         const nextWrap = document.getElementById('dq-res-next-action-wrap');
         const nextInput = document.getElementById('dq-res-next-action-at');
         const lostWrap = document.getElementById('dq-res-lost-reason-wrap');
 
         const isLead = entityType === 'lead';
+        const isCustomer = entityType === 'customer';
         if (leadFields) leadFields.classList.toggle('hidden', !isLead);
+        if (customerFields) customerFields.classList.toggle('hidden', !isCustomer);
         if (!isLead) {
             if (nextInput) nextInput.required = false;
             return;
@@ -322,10 +339,17 @@
     }
 
     function setDailyQueueNextActionPreset(days) {
-        const nextInput = document.getElementById('dq-res-next-action-at');
+        const entityType = document.getElementById('dq-res-entity-type')?.value || '';
+        const targetId = entityType === 'customer' ? 'dq-res-cust-next-at' : 'dq-res-next-action-at';
+        const nextInput = document.getElementById(targetId);
         if (nextInput) {
             nextInput.value = _localDateTimeValueFromOffsetDays(days);
         }
+    }
+
+    function clearDailyQueueCustomerReschedule() {
+        const nextInput = document.getElementById('dq-res-cust-next-at');
+        if (nextInput) nextInput.value = '';
     }
 
     function openDailyQueueResultModal(entityType, entityId) {
@@ -339,6 +363,13 @@
         document.getElementById('dq-res-entity-type').value = entityType;
         document.getElementById('dq-res-entity-id').value = String(entityId);
         document.getElementById('dq-res-current-stage').value = item?.stage_or_status || '';
+        const interInput = document.getElementById('dq-res-interaction-id');
+        if (interInput) interInput.value = item?.interaction_id ? String(item.interaction_id) : '';
+
+        const channelEl = document.getElementById('dq-res-channel');
+        if (channelEl && item?.activity_type) {
+            channelEl.value = item.activity_type === 'MEETING' ? 'meeting' : 'call';
+        }
 
         const targetLabel = document.getElementById('dq-res-target-label');
         if (targetLabel) {
@@ -349,6 +380,8 @@
 
         if (entityType === 'lead') {
             setDailyQueueNextActionPreset(1);
+        } else if (entityType === 'customer') {
+            clearDailyQueueCustomerReschedule();
         }
         syncDailyQueueResultStageUI();
         modal.classList.remove('hidden');
@@ -383,6 +416,15 @@
             } else {
                 const lostReasonVal = (document.getElementById('dq-res-lost-reason')?.value || '').trim();
                 if (lostReasonVal) body.lost_reason = lostReasonVal;
+            }
+        } else if (entityType === 'customer') {
+            const interIdVal = Number(document.getElementById('dq-res-interaction-id')?.value);
+            if (Number.isSafeInteger(interIdVal) && interIdVal > 0) {
+                body.interaction_id = interIdVal;
+            }
+            const custNextAt = (document.getElementById('dq-res-cust-next-at')?.value || '').trim();
+            if (custNextAt) {
+                body.next_action_at = custNextAt;
             }
         }
 
@@ -421,6 +463,7 @@
                 );
             }
             await loadDailyQueue();
+            if (typeof loadCrmCalendar === 'function') loadCrmCalendar();
             if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
         } catch (err) {
             if (errBox) {
@@ -448,5 +491,6 @@
     window.handleDailyQueueResultSubmit = handleDailyQueueResultSubmit;
     window.syncDailyQueueResultStageUI = syncDailyQueueResultStageUI;
     window.setDailyQueueNextActionPreset = setDailyQueueNextActionPreset;
+    window.clearDailyQueueCustomerReschedule = clearDailyQueueCustomerReschedule;
     window.rerenderDailyQueueOnLangChange = rerenderDailyQueueOnLangChange;
 })();

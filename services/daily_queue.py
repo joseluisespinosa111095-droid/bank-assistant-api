@@ -27,6 +27,7 @@ from models import (
     BrokerCaseModel,
     CustomerModel,
     FollowUpLogModel,
+    InteractionModel,
     LeadModel,
     LeadStageHistoryModel,
     LoanInstallmentModel,
@@ -44,8 +45,15 @@ from services.modules import (
 MAX_CADENCE_STEP = 3
 COOLING_DOWN_HOURS = 72
 COLLECTIONS_LOOKAHEAD_DAYS = 2
-SUPPORTED_QUEUE_ENTITY_TYPES = ("lead", "loan", "broker_case")
+SUPPORTED_QUEUE_ENTITY_TYPES = ("lead", "customer", "loan", "broker_case")
 OPEN_BROKER_CASE_STATUSES = ("DRAFT", "SUBMITTED", "OFFERS_RECEIVED")
+CHANNEL_TO_INTERACTION_TYPE = {
+    "whatsapp": "WHATSAPP",
+    "call": "CALL",
+    "meeting": "MEETING",
+    "email": "EMAIL",
+    "note": "NOTE",
+}
 
 
 class DailyQueueError(Exception):
@@ -211,6 +219,28 @@ def build_broker_case_nudge_message(
     )
 
 
+def build_customer_appointment_nudge_message(
+    *,
+    client_name: str,
+    activity_type: str,
+    scheduled_local_dt: Optional[datetime],
+    org_name: str,
+) -> str:
+    sender = f" de {org_name}" if org_name else ""
+    when_clause = ""
+    if scheduled_local_dt is not None:
+        when_clause = f" para el {scheduled_local_dt.strftime('%Y-%m-%d')} a las {scheduled_local_dt.strftime('%H:%M')}"
+    if (activity_type or "").upper() == "MEETING":
+        return (
+            f"Hola {client_name}, te saludamos{sender}. Te recordamos nuestra cita en persona "
+            f"programada{when_clause}. Avísanos si necesitas confirmar o ajustar el horario."
+        )
+    return (
+        f"Hola {client_name}, te saludamos{sender}. Te recordamos nuestra llamada "
+        f"programada{when_clause}. ¿Te sigue quedando bien ese horario?"
+    )
+
+
 def _fetch_latest_logs_map(db: Session, tenant_id: int) -> dict[tuple[str, int], FollowUpLogModel]:
     logs = (
         db.query(FollowUpLogModel)
@@ -267,10 +297,17 @@ def get_daily_queue(db: Session, *, tenant_id: int) -> dict:
         amount_cents = int(lead.requested_amount_cents or 0)
         amount_value = round(amount_cents / 100.0, 2) if amount_cents > 0 else None
 
+        lead_activity_type = (lead.next_follow_up_type or "").upper()
+        if lead_activity_type not in ("CALL", "MEETING"):
+            lead_activity_type = None
+
         base_item = {
             "source_module": CORE_MODULE_CODE,
             "entity_type": "lead",
             "entity_id": lead.id,
+            "interaction_id": None,
+            "contact_type": "lead",
+            "activity_type": lead_activity_type,
             "reference_code": lead.lead_number,
             "client_name": lead.full_name,
             "phone": lead.phone_primary,
@@ -296,6 +333,82 @@ def get_daily_queue(db: Session, *, tenant_id: int) -> dict:
             hours_since = int((now_utc - effective_last_contact).total_seconds() // 3600)
             item_cool["urgency_label"] = f"+{hours_since}h sin contacto"
             cooling_entries.append((effective_last_contact, item_cool))
+
+    # 1B. CORE scheduled calls & in-person appointments for Customers due today or overdue
+    cust_inter_rows = (
+        db.query(InteractionModel, CustomerModel)
+        .join(
+            CustomerModel,
+            (InteractionModel.tenant_id == CustomerModel.tenant_id)
+            & (InteractionModel.customer_id == CustomerModel.id),
+        )
+        .filter(
+            InteractionModel.tenant_id == tenant_id,
+            InteractionModel.lead_id.is_(None),
+            InteractionModel.customer_id.isnot(None),
+            InteractionModel.next_follow_up_at.isnot(None),
+            InteractionModel.next_follow_up_at <= today_end_utc,
+        )
+        .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+        .all()
+    )
+    grouped_cust_appts: dict[int, dict] = {}
+    for inter, customer in cust_inter_rows:
+        inter_utc = _as_utc(inter.next_follow_up_at)
+        if inter_utc is None:
+            continue
+        bucket = grouped_cust_appts.get(customer.id)
+        if bucket is None:
+            grouped_cust_appts[customer.id] = {
+                "customer": customer,
+                "earliest": inter,
+                "earliest_utc": inter_utc,
+                "count": 1,
+            }
+        else:
+            bucket["count"] += 1
+
+    for _, entry in grouped_cust_appts.items():
+        customer: CustomerModel = entry["customer"]
+        inter: InteractionModel = entry["earliest"]
+        inter_utc: datetime = entry["earliest_utc"]
+        pending_count: int = entry["count"]
+
+        raw_ft = (inter.next_follow_up_type or "").upper()
+        if raw_ft in ("CALL", "MEETING"):
+            act_type = raw_ft
+        elif (inter.interaction_type or "").upper() == "MEETING":
+            act_type = "MEETING"
+        else:
+            act_type = "CALL"
+
+        act_title = "Cita en persona" if act_type == "MEETING" else "Llamada programada"
+        if pending_count > 1:
+            act_title = f"{act_title} (+{pending_count - 1} más)"
+
+        cust_item = {
+            "source_module": CORE_MODULE_CODE,
+            "entity_type": "customer",
+            "entity_id": customer.id,
+            "interaction_id": inter.id,
+            "contact_type": "customer",
+            "activity_type": act_type,
+            "reference_code": customer.customer_number,
+            "client_name": customer.full_legal_name,
+            "phone": customer.phone_primary,
+            "title": act_title,
+            "stage_or_status": customer.status,
+            "amount": None,
+            "amount_cents": None,
+            "currency": "MXN",
+            "last_note": inter.content,
+            "next_action_at": inter_utc.isoformat(),
+            "last_contact_at": _as_utc(inter.created_at).isoformat() if inter.created_at else None,
+            "cadence_step": 0,
+            "due_date": None,
+            "urgency_label": "Atrasado" if inter_utc < today_start_utc else "Vence hoy",
+        }
+        due_today_entries.append((inter_utc, cust_item))
 
     # 2. BROKER actionable open cases (ONLY when BROKER module is enabled)
     if has_broker:
@@ -518,6 +631,49 @@ def execute_nudge(
         lead.updated_at = now_utc
         cadence_step = next_step
 
+    elif clean_type == "customer":
+        customer = (
+            db.query(CustomerModel)
+            .filter(CustomerModel.id == entity_id, CustomerModel.tenant_id == tenant_id)
+            .first()
+        )
+        if not customer:
+            raise DailyQueueNotFoundError("Customer not found.")
+
+        crm_tz = get_crm_timezone()
+        pending_inter = (
+            db.query(InteractionModel)
+            .filter(
+                InteractionModel.tenant_id == tenant_id,
+                InteractionModel.lead_id.is_(None),
+                InteractionModel.customer_id == customer.id,
+                InteractionModel.next_follow_up_at.isnot(None),
+            )
+            .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+            .first()
+        )
+        act_type = "CALL"
+        sched_local = None
+        if pending_inter is not None:
+            raw_ft = (pending_inter.next_follow_up_type or "").upper()
+            if raw_ft in ("CALL", "MEETING"):
+                act_type = raw_ft
+            elif (pending_inter.interaction_type or "").upper() == "MEETING":
+                act_type = "MEETING"
+            utc_dt = _as_utc(pending_inter.next_follow_up_at)
+            if utc_dt is not None:
+                sched_local = utc_dt.astimezone(crm_tz)
+
+        client_short = _short_client_name(customer.full_legal_name, customer.first_name)
+        message = build_customer_appointment_nudge_message(
+            client_name=client_short,
+            activity_type=act_type,
+            scheduled_local_dt=sched_local,
+            org_name=org_name,
+        )
+        raw_phone = customer.phone_primary
+        cadence_step = 0
+
     elif clean_type == "loan":
         row = (
             db.query(LoanModel, CustomerModel)
@@ -590,17 +746,36 @@ def execute_nudge(
 
     whatsapp_url = build_whatsapp_url(raw_phone, message)
 
-    log_entry = FollowUpLogModel(
-        tenant_id=tenant_id,
-        entity_type=clean_type,
-        entity_id=entity_id,
-        user_id=user.id,
-        channel="whatsapp",
-        message_summary=message,
-        created_at=now_utc,
-    )
-    db.add(log_entry)
-    db.flush()
+    if clean_type == "customer":
+        db.add(
+            InteractionModel(
+                tenant_id=tenant_id,
+                lead_id=None,
+                customer_id=entity_id,
+                interaction_type="WHATSAPP",
+                direction="OUTBOUND",
+                visibility="INTERNAL",
+                outcome="FOLLOW_UP_REQUIRED",
+                content=message,
+                next_follow_up_at=None,
+                next_follow_up_type=None,
+                created_by_user_id=user.id,
+                created_at=now_utc,
+            )
+        )
+        db.flush()
+    else:
+        log_entry = FollowUpLogModel(
+            tenant_id=tenant_id,
+            entity_type=clean_type,
+            entity_id=entity_id,
+            user_id=user.id,
+            channel="whatsapp",
+            message_summary=message,
+            created_at=now_utc,
+        )
+        db.add(log_entry)
+        db.flush()
 
     return {
         "entity_type": clean_type,
@@ -625,6 +800,7 @@ def record_follow_up_result(
     next_action_note: Optional[str] = None,
     stage: Optional[str] = None,
     lost_reason: Optional[str] = None,
+    interaction_id: Optional[int] = None,
 ) -> dict:
     clean_type = _validate_entity_type_and_module(db, tenant_id, entity_type)
     note_clean = (note or "").strip()
@@ -706,6 +882,73 @@ def record_follow_up_result(
                 )
             )
         resulting_stage = lead.stage
+
+    elif clean_type == "customer":
+        customer = (
+            db.query(CustomerModel)
+            .filter(CustomerModel.id == entity_id, CustomerModel.tenant_id == tenant_id)
+            .first()
+        )
+        if not customer:
+            raise DailyQueueNotFoundError("Customer not found.")
+
+        _, today_end_utc, _, _ = get_local_day_bounds_utc()
+        parsed_next_action = _parse_iso_datetime_utc(next_action_at)
+
+        prev_type = None
+        pending_q = db.query(InteractionModel).filter(
+            InteractionModel.tenant_id == tenant_id,
+            InteractionModel.lead_id.is_(None),
+            InteractionModel.customer_id == customer.id,
+            InteractionModel.next_follow_up_at.isnot(None),
+        )
+        if interaction_id is not None:
+            pending_rows = pending_q.filter(InteractionModel.id == interaction_id).all()
+        else:
+            pending_rows = pending_q.filter(InteractionModel.next_follow_up_at <= today_end_utc).all()
+
+        for row in pending_rows:
+            if prev_type is None and (row.next_follow_up_type or "").upper() in ("CALL", "MEETING"):
+                prev_type = row.next_follow_up_type.upper()
+            row.next_follow_up_at = None
+            if (row.outcome or "").upper() == "FOLLOW_UP_REQUIRED":
+                row.outcome = "ANSWERED"
+
+        mapped_itype = CHANNEL_TO_INTERACTION_TYPE.get(channel_clean, "NOTE")
+        next_ft = None
+        if parsed_next_action is not None:
+            final_next_action_utc = parsed_next_action
+            next_ft = "MEETING" if (channel_clean == "meeting" or prev_type == "MEETING") else "CALL"
+            final_next_action_note = (next_action_note or "").strip() or note_clean
+
+        result_inter = InteractionModel(
+            tenant_id=tenant_id,
+            lead_id=None,
+            customer_id=customer.id,
+            interaction_type=mapped_itype,
+            direction="OUTBOUND",
+            visibility="INTERNAL",
+            outcome="FOLLOW_UP_REQUIRED" if parsed_next_action is not None else "ANSWERED",
+            content=final_next_action_note if final_next_action_note else note_clean,
+            next_follow_up_at=parsed_next_action,
+            next_follow_up_type=next_ft,
+            created_by_user_id=user.id,
+            created_at=now_utc,
+        )
+        db.add(result_inter)
+        db.flush()
+        resulting_stage = customer.status
+        return {
+            "log_id": result_inter.id,
+            "entity_type": clean_type,
+            "entity_id": entity_id,
+            "channel": channel_clean,
+            "stage": resulting_stage,
+            "next_action_at": final_next_action_utc.isoformat() if final_next_action_utc else None,
+            "next_action_note": final_next_action_note,
+            "last_contact_at": now_utc.isoformat(),
+            "logged_at": now_utc.isoformat(),
+        }
 
     elif clean_type == "loan":
         loan = (

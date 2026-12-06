@@ -17,6 +17,7 @@ from core.config import (
     VALID_CUSTOMER_STATUSES,
     VALID_DOCUMENT_TYPES,
     VALID_ENTITY_TYPES,
+    VALID_FOLLOW_UP_TYPES,
     VALID_INTERACTION_DIRECTIONS,
     VALID_INTERACTION_TYPES,
     VALID_INTERACTION_VISIBILITIES,
@@ -586,6 +587,14 @@ def create_customer_interaction(
         raise HTTPException(status_code=422, detail="Invalid call outcome.")
 
     follow_up_utc = parse_optional_datetime_utc(payload.next_follow_up_at)
+    follow_up_type = None
+    if payload.next_follow_up_type and payload.next_follow_up_type.strip():
+        ft = payload.next_follow_up_type.strip().upper()
+        if ft not in VALID_FOLLOW_UP_TYPES:
+            raise HTTPException(status_code=422, detail="Invalid next_follow_up_type. Allowed: CALL, MEETING.")
+        follow_up_type = ft
+    elif follow_up_utc is not None:
+        follow_up_type = "MEETING" if itype == "MEETING" else "CALL"
 
     try:
         interaction = InteractionModel(
@@ -598,6 +607,7 @@ def create_customer_interaction(
             outcome=outcome,
             content=payload.content.strip(),
             next_follow_up_at=follow_up_utc,
+            next_follow_up_type=follow_up_type,
             created_by_user_id=current_user.id
         )
         db.add(interaction)

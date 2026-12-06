@@ -141,6 +141,7 @@ def post_daily_queue_result(
             next_action_note=payload.next_action_note,
             stage=payload.stage,
             lost_reason=payload.lost_reason,
+            interaction_id=payload.interaction_id,
         )
         record_audit_event(
             db,

@@ -24,6 +24,7 @@
                     // --- Sections & Navigation ---
                     "section.home": "Dashboard",
                     "section.daily-queue": "My Day in NURA",
+                    "section.calendar": "Agenda",
                     "section.leads": "Leads & Pipeline",
                     "section.customers": "Customers Directory",
                     "section.loans": "Loans & Servicing",
@@ -658,6 +659,7 @@
                     // --- Sections & Navigation ---
                     "section.home": "Panel Principal",
                     "section.daily-queue": "Tu Día en NURA",
+                    "section.calendar": "Agenda",
                     "section.leads": "Prospectos y Pipeline",
                     "section.customers": "Directorio de Clientes",
                     "section.loans": "Préstamos y Cartera",

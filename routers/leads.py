@@ -36,6 +36,7 @@ from dependencies.auth import require_module, require_roles, resolve_tenant_owne
 from dependencies.db import get_db
 from models import CustomerModel, InteractionModel, LeadModel, LeadStageHistoryModel, UserModel
 from schemas.core_crm import (
+    CalendarActivityCreateRequest,
     InteractionCreateRequest,
     LeadConvertRequest,
     LeadCreateRequest,
@@ -411,10 +412,12 @@ def get_leads_calendar(
         seen_keys.add(key)
         events.append({
             "id": f"lead-{l.id}",
+            "interaction_id": None,
             "date": day_iso,
             "time": time_hm,
             "scheduled_at": local_dt.isoformat(),
             "activity_type": act_type,
+            "contact_type": "lead",
             "person_name": l.full_name,
             "entity_kind": "LEAD",
             "lead_id": l.id,
@@ -481,10 +484,12 @@ def get_leads_calendar(
                 seen_keys.add(("LEAD", l.id, day_iso, time_hm))
                 events.append({
                     "id": f"int-{inter.id}",
+                    "interaction_id": inter.id,
                     "date": day_iso,
                     "time": time_hm,
                     "scheduled_at": local_dt.isoformat(),
                     "activity_type": act_type,
+                    "contact_type": "lead",
                     "person_name": l.full_name,
                     "entity_kind": "LEAD",
                     "lead_id": l.id,
@@ -502,10 +507,12 @@ def get_leads_calendar(
                 seen_keys.add(("CUSTOMER", c.id, day_iso, time_hm))
                 events.append({
                     "id": f"int-{inter.id}",
+                    "interaction_id": inter.id,
                     "date": day_iso,
                     "time": time_hm,
                     "scheduled_at": local_dt.isoformat(),
                     "activity_type": act_type,
+                    "contact_type": "customer",
                     "person_name": c.full_legal_name,
                     "entity_kind": "CUSTOMER",
                     "lead_id": None,
@@ -531,6 +538,195 @@ def get_leads_calendar(
         },
         "events": events,
     }
+
+
+@router.post("/api/leads/calendar", status_code=201, dependencies=[Depends(verify_csrf), Depends(require_core_module)])
+def create_calendar_activity(
+    payload: CalendarActivityCreateRequest,
+    request: Request,
+    current_user: UserModel = Depends(
+        require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")
+    ),
+    db: Session = Depends(get_db),
+):
+    """Schedule a phone call or in-person appointment for either a Lead (prospect) or Customer (client)."""
+    ip = get_client_ip(request)
+
+    has_lead = payload.lead_id is not None
+    has_customer = payload.customer_id is not None
+    if not has_lead and not has_customer:
+        raise HTTPException(
+            status_code=422,
+            detail="Either lead_id or customer_id is required to schedule an activity.",
+        )
+    if has_lead and has_customer:
+        raise HTTPException(
+            status_code=422,
+            detail="Provide either lead_id or customer_id, not both.",
+        )
+
+    act_type = (payload.activity_type or "CALL").strip().upper()
+    if act_type not in VALID_FOLLOW_UP_TYPES:
+        raise HTTPException(status_code=422, detail="Invalid activity_type. Allowed: CALL, MEETING.")
+
+    sched_utc = parse_optional_datetime_utc(payload.scheduled_at)
+    if sched_utc is None:
+        raise HTTPException(status_code=422, detail="Valid scheduled_at datetime is required.")
+
+    default_note = (
+        "Cita en persona programada desde agenda"
+        if act_type == "MEETING"
+        else "Llamada programada desde agenda"
+    )
+    clean_notes = (payload.notes or "").strip() or default_note
+    now_utc = datetime.now(timezone.utc)
+    crm_tz = get_crm_timezone()
+    local_dt = sched_utc.astimezone(crm_tz)
+    day_iso = local_dt.date().isoformat()
+    time_hm = local_dt.strftime("%H:%M")
+
+    try:
+        if has_lead:
+            lead = (
+                db.query(LeadModel)
+                .filter(LeadModel.id == payload.lead_id, LeadModel.tenant_id == current_user.tenant_id)
+                .with_for_update()
+                .first()
+            )
+            if not lead:
+                raise HTTPException(status_code=404, detail="Lead not found.")
+            if lead.stage in ("CONVERTED", "LOST"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot schedule a new lead activity on a CONVERTED or LOST lead.",
+                )
+
+            interaction = InteractionModel(
+                tenant_id=current_user.tenant_id,
+                lead_id=lead.id,
+                customer_id=lead.converted_customer_id,
+                interaction_type=act_type,
+                direction="OUTBOUND",
+                visibility="INTERNAL",
+                outcome="FOLLOW_UP_REQUIRED",
+                content=clean_notes,
+                next_follow_up_at=sched_utc,
+                next_follow_up_type=act_type,
+                created_by_user_id=current_user.id,
+            )
+            db.add(interaction)
+
+            lead.next_follow_up_at = sched_utc
+            lead.next_action_at = sched_utc
+            lead.next_follow_up_type = act_type
+            lead.next_action_note = clean_notes
+            lead.updated_at = now_utc
+            db.flush()
+
+            record_audit_event(
+                db,
+                "CALENDAR_ACTIVITY_SCHEDULED",
+                "lead",
+                "SUCCESS",
+                actor=current_user,
+                resource_id=lead.lead_number,
+                ip_address=ip,
+                details={
+                    "contact_type": "lead",
+                    "activity_type": act_type,
+                    "scheduled_at": local_dt.isoformat(),
+                },
+                commit=False,
+            )
+            db.commit()
+            db.refresh(interaction)
+
+            return {
+                "id": f"int-{interaction.id}",
+                "interaction_id": interaction.id,
+                "date": day_iso,
+                "time": time_hm,
+                "scheduled_at": local_dt.isoformat(),
+                "activity_type": act_type,
+                "contact_type": "lead",
+                "person_name": lead.full_name,
+                "entity_kind": "LEAD",
+                "lead_id": lead.id,
+                "customer_id": lead.converted_customer_id,
+                "record_number": lead.lead_number,
+                "phone_primary": lead.phone_primary,
+                "stage": lead.stage,
+                "product_interest": lead.product_interest,
+                "notes": interaction.content,
+            }
+
+        customer = (
+            db.query(CustomerModel)
+            .filter(CustomerModel.id == payload.customer_id, CustomerModel.tenant_id == current_user.tenant_id)
+            .first()
+        )
+        if not customer:
+            raise HTTPException(status_code=404, detail="Customer not found.")
+
+        interaction = InteractionModel(
+            tenant_id=current_user.tenant_id,
+            lead_id=None,
+            customer_id=customer.id,
+            interaction_type=act_type,
+            direction="OUTBOUND",
+            visibility="INTERNAL",
+            outcome="FOLLOW_UP_REQUIRED",
+            content=clean_notes,
+            next_follow_up_at=sched_utc,
+            next_follow_up_type=act_type,
+            created_by_user_id=current_user.id,
+        )
+        db.add(interaction)
+        db.flush()
+
+        record_audit_event(
+            db,
+            "CALENDAR_ACTIVITY_SCHEDULED",
+            "customer",
+            "SUCCESS",
+            actor=current_user,
+            resource_id=customer.customer_number,
+            ip_address=ip,
+            details={
+                "contact_type": "customer",
+                "activity_type": act_type,
+                "scheduled_at": local_dt.isoformat(),
+            },
+            commit=False,
+        )
+        db.commit()
+        db.refresh(interaction)
+
+        return {
+            "id": f"int-{interaction.id}",
+            "interaction_id": interaction.id,
+            "date": day_iso,
+            "time": time_hm,
+            "scheduled_at": local_dt.isoformat(),
+            "activity_type": act_type,
+            "contact_type": "customer",
+            "person_name": customer.full_legal_name,
+            "entity_kind": "CUSTOMER",
+            "lead_id": None,
+            "customer_id": customer.id,
+            "record_number": customer.customer_number,
+            "phone_primary": customer.phone_primary,
+            "stage": customer.status,
+            "product_interest": None,
+            "notes": interaction.content,
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to schedule calendar activity")
+        raise HTTPException(status_code=500, detail="Could not schedule activity.")
 
 
 @router.get("/api/leads/{lead_id}", dependencies=[Depends(require_core_module)])
@@ -949,6 +1145,7 @@ def create_lead_interaction(
             lead.next_follow_up_at = follow_up_utc
             lead.next_action_at = follow_up_utc
             lead.next_follow_up_type = follow_up_type
+            lead.next_action_note = (payload.next_action_note or "").strip() or payload.content.strip()
 
         if lead.stage == "NEW" and outcome:
             old_st = lead.stage

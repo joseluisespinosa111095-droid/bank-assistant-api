@@ -9,3 +9,4 @@ class DailyQueueResultRequest(BaseModel):
     next_action_note: Optional[str] = Field(default=None, max_length=2000)
     stage: Optional[str] = None
     lost_reason: Optional[str] = Field(default=None, max_length=160)
+    interaction_id: Optional[int] = None

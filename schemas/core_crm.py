@@ -125,6 +125,14 @@ class InteractionCreateRequest(BaseModel):
     clear_next_follow_up: Optional[bool] = False
 
 
+class CalendarActivityCreateRequest(BaseModel):
+    lead_id: Optional[int] = None
+    customer_id: Optional[int] = None
+    activity_type: str = Field(default="CALL", max_length=20)
+    scheduled_at: str = Field(..., min_length=4, max_length=64)
+    notes: Optional[str] = Field(default=None, max_length=2500)
+
+
 class LeadConvertRequest(BaseModel):
     entity_type: Optional[str] = None
     legal_representative_name: Optional[str] = Field(default=None, max_length=160)
