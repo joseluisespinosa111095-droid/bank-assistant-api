@@ -1,4 +1,6 @@
+import base64
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -24,7 +26,7 @@ from core.security import (
     mask_email_for_audit,
     reset_rate_limit_bucket,
 )
-from dependencies.auth import get_current_user, verify_csrf
+from dependencies.auth import get_current_user, require_module, require_roles, verify_csrf
 from dependencies.db import get_db
 from models import PasswordResetTokenModel, SessionModel, TenantModel, UserModel
 from schemas.auth import (
@@ -32,6 +34,7 @@ from schemas.auth import (
     AuthMeResponse,
     PasswordResetConfirmRequest,
     PasswordResetRequest,
+    TenantBrandingUpdateRequest,
     UserChangePasswordRequest,
     UserLanguageUpdateRequest,
     UserLogin,
@@ -154,6 +157,9 @@ def login(user_data: UserLogin, request: Request, response: Response, db: Sessio
         "tenant_id": user.tenant_id,
         "tenant_slug": tenant.slug,
         "tenant_name": tenant.name,
+        "logo_data_url": tenant.logo_data_url,
+        "business_phone": tenant.business_phone,
+        "business_address": tenant.business_address,
         "is_superadmin": bool(user.is_superadmin),
         "preferred_language": user.preferred_language if user.preferred_language in VALID_LANGUAGES else "en",
         "enabled_modules": enabled_modules,
@@ -445,6 +451,9 @@ def get_me(
         "tenant_id": current_user.tenant_id,
         "tenant_slug": tenant_slug,
         "tenant_name": tenant.name if tenant else None,
+        "logo_data_url": tenant.logo_data_url if tenant else None,
+        "business_phone": tenant.business_phone if tenant else None,
+        "business_address": tenant.business_address if tenant else None,
         "email": current_user.email,
         "full_name": current_user.full_name,
         "role": current_user.role,
@@ -595,3 +604,144 @@ def change_my_password(
         db.rollback()
         logger.error(f"Self password change failed: {type(e).__name__}")
         raise HTTPException(status_code=500, detail="Could not update password.")
+
+
+ALLOWED_LOGO_DATA_URL_PREFIXES = (
+    "data:image/png;base64,",
+    "data:image/jpeg;base64,",
+    "data:image/webp;base64,",
+    "data:image/svg+xml;base64,",
+)
+MAX_TENANT_LOGO_BYTES = 300 * 1024  # 300 KB
+_SVG_UNSAFE_RE = re.compile(r"<\s*script\b|javascript:|on[a-z]+\s*=", re.IGNORECASE)
+
+
+def _validate_logo_data_url(raw_logo: str) -> str:
+    clean = raw_logo.strip()
+    matched_prefix = None
+    for prefix in ALLOWED_LOGO_DATA_URL_PREFIXES:
+        if clean.startswith(prefix):
+            matched_prefix = prefix
+            break
+    if not matched_prefix:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid logo format. Allowed: PNG, JPEG, WebP, or SVG Base64 Data URL.",
+        )
+
+    encoded_bytes = clean.encode("utf-8")
+    if len(encoded_bytes) > MAX_TENANT_LOGO_BYTES:
+        raise HTTPException(
+            status_code=422,
+            detail="Logo exceeds the maximum allowed size of 300 KB.",
+        )
+
+    b64_payload = clean[len(matched_prefix):]
+    if not b64_payload:
+        raise HTTPException(status_code=422, detail="Logo Base64 payload cannot be empty.")
+
+    try:
+        decoded = base64.b64decode(b64_payload, validate=True)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Invalid Base64 image data.")
+
+    if not decoded or len(decoded) > MAX_TENANT_LOGO_BYTES:
+        raise HTTPException(status_code=422, detail="Logo image data is empty or exceeds 300 KB.")
+
+    if matched_prefix == "data:image/svg+xml;base64,":
+        try:
+            svg_text = decoded.decode("utf-8", errors="strict")
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=422, detail="Invalid UTF-8 SVG content.")
+        if "<svg" not in svg_text.lower() or _SVG_UNSAFE_RE.search(svg_text):
+            raise HTTPException(status_code=422, detail="SVG logo contains invalid or unsafe markup.")
+
+    return clean
+
+
+@router.patch(
+    "/api/tenant/branding",
+    dependencies=[Depends(verify_csrf), Depends(require_module("CORE"))],
+)
+def update_tenant_branding(
+    payload: TenantBrandingUpdateRequest,
+    request: Request,
+    current_user: UserModel = Depends(require_roles("OWNER_ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Update authenticated tenant's white-label identity (logo Data URL, phone, address). OWNER_ADMIN only."""
+    ip = get_client_ip(request)
+    fields = payload.model_fields_set
+
+    validated_logo: Optional[str] = None
+    update_logo = "logo_data_url" in fields
+    if update_logo:
+        if payload.logo_data_url is not None and payload.logo_data_url.strip() != "":
+            validated_logo = _validate_logo_data_url(payload.logo_data_url)
+        else:
+            validated_logo = None
+
+    update_phone = "business_phone" in fields
+    clean_phone: Optional[str] = None
+    if update_phone and payload.business_phone is not None:
+        clean_phone = payload.business_phone.strip() or None
+        if clean_phone and len(clean_phone) > 50:
+            raise HTTPException(status_code=422, detail="business_phone cannot exceed 50 characters.")
+
+    update_address = "business_address" in fields
+    clean_address: Optional[str] = None
+    if update_address and payload.business_address is not None:
+        clean_address = payload.business_address.strip() or None
+        if clean_address and len(clean_address) > 255:
+            raise HTTPException(status_code=422, detail="business_address cannot exceed 255 characters.")
+
+    try:
+        tenant = (
+            db.query(TenantModel)
+            .filter(TenantModel.id == current_user.tenant_id)
+            .with_for_update()
+            .first()
+        )
+        if not tenant or not tenant.is_active:
+            raise HTTPException(status_code=404, detail="Tenant not found.")
+
+        if update_logo:
+            tenant.logo_data_url = validated_logo
+        if update_phone:
+            tenant.business_phone = clean_phone
+        if update_address:
+            tenant.business_address = clean_address
+
+        record_audit_event(
+            db,
+            "TENANT_BRANDING_UPDATED",
+            "tenant",
+            "SUCCESS",
+            actor=current_user,
+            resource_id=str(tenant.id),
+            ip_address=ip,
+            details={
+                "has_logo": bool(tenant.logo_data_url),
+                "logo_bytes": len(tenant.logo_data_url.encode("utf-8")) if tenant.logo_data_url else 0,
+                "has_business_phone": bool(tenant.business_phone),
+                "has_business_address": bool(tenant.business_address),
+            },
+            commit=False,
+        )
+        db.commit()
+        db.refresh(tenant)
+        return {
+            "status": "ok",
+            "tenant_id": tenant.id,
+            "tenant_name": tenant.name,
+            "logo_data_url": tenant.logo_data_url,
+            "business_phone": tenant.business_phone,
+            "business_address": tenant.business_address,
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Tenant branding update failed: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not update tenant branding.")

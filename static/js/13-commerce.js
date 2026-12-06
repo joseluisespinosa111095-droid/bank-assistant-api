@@ -278,6 +278,9 @@
                             <button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
                                 Enviar WhatsApp
                             </button>
+                            <button type="button" data-comm-print-btn="true" onclick="printCommerceQuote(${Number(q.id)})" class="py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition" title="Imprimir o guardar PDF">
+                                Imprimir / PDF
+                            </button>
                             ${canWrite ? `
                             <button type="button" onclick="openCommerceStatusModal(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition">
                                 Cambiar estatus
@@ -288,6 +291,84 @@
                 </tr>
             `;
         }).join('');
+    }
+
+    function buildCommerceQuotePrintHtml(quoteId) {
+        const quote = commState.quotesById.get(Number(quoteId));
+        if (!quote) return '';
+        const meta = STATUS_META[quote.status] || { label: quote.status };
+        const contactTypeLabel = quote.contact_type === 'customer' ? 'Cliente' : 'Prospecto';
+        const lines = Array.isArray(quote.items) ? quote.items : [];
+
+        const rowsHtml = lines.map((ln, idx) => `
+            <tr class="border-b border-slate-200">
+                <td class="py-2.5 px-3 text-slate-500 font-mono text-xs">${idx + 1}</td>
+                <td class="py-2.5 px-3 font-medium text-slate-900 text-xs">${_esc(ln.description || '')}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-xs text-slate-700">${_esc(_fmtQty(ln.quantity))}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-xs text-slate-700">${_esc(_fmtMXN(ln.unit_price))}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-xs font-bold text-slate-900">${_esc(_fmtMXN(ln.subtotal))}</td>
+            </tr>
+        `).join('');
+
+        return `
+            <div class="space-y-6">
+                <div class="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
+                    <div class="space-y-1">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Datos del ${contactTypeLabel}</p>
+                        <p class="text-sm font-bold text-slate-900">${_esc(quote.contact_name || '')}</p>
+                        ${quote.contact_code ? `<p class="text-slate-600 font-mono">${_esc(quote.contact_code)}</p>` : ''}
+                        ${quote.contact_phone ? `<p class="text-slate-600">Tel: ${_esc(quote.contact_phone)}</p>` : ''}
+                    </div>
+                    <div class="space-y-1 text-right">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Detalle de Cotización</p>
+                        <p class="text-sm font-bold font-mono text-slate-900">${_esc(quote.quote_number || '')}</p>
+                        <p class="text-slate-600">Estatus: <strong>${_esc(meta.label)}</strong></p>
+                        ${quote.created_at ? `<p class="text-slate-500">Emitida: ${_esc(_fmtDateShort(quote.created_at))}</p>` : ''}
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                                <th class="py-2.5 px-3 w-10">#</th>
+                                <th class="py-2.5 px-3">Concepto / Descripción</th>
+                                <th class="py-2.5 px-3 text-right">Cant.</th>
+                                <th class="py-2.5 px-3 text-right">Precio Unitario</th>
+                                <th class="py-2.5 px-3 text-right">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-900 text-white">
+                                <td colspan="4" class="py-3 px-3 text-right text-xs font-bold uppercase tracking-wider">Total</td>
+                                <td class="py-3 px-3 text-right font-mono text-sm font-extrabold">${_esc(_fmtMXN(quote.total_amount))}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                ${quote.notes ? `
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs space-y-1">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Notas y Condiciones</p>
+                    <p class="text-slate-700 whitespace-pre-line leading-relaxed">${_esc(quote.notes)}</p>
+                </div>
+                ` : ''}
+            </div>
+        `;
+    }
+
+    function printCommerceQuote(quoteId) {
+        const quote = commState.quotesById.get(Number(quoteId));
+        if (!quote) return;
+        const html = buildCommerceQuotePrintHtml(quoteId);
+        if (typeof executePrint === 'function') {
+            executePrint('COTIZACIÓN COMERCIAL', quote.quote_number || `COT-${quote.id}`, html);
+        } else {
+            window.print();
+        }
     }
 
     function openCommerceQuoteWhatsApp(quoteId) {
@@ -904,6 +985,8 @@
     window.setCommerceStatusFilter = setCommerceStatusFilter;
     window.debounceCommerceQuoteSearch = debounceCommerceQuoteSearch;
     window.openCommerceQuoteWhatsApp = openCommerceQuoteWhatsApp;
+    window.buildCommerceQuotePrintHtml = buildCommerceQuotePrintHtml;
+    window.printCommerceQuote = printCommerceQuote;
     window.setCommerceQuoteContactKind = setCommerceQuoteContactKind;
     window.addCommerceQuoteLineFromCatalog = addCommerceQuoteLineFromCatalog;
     window.addCommerceQuoteLine = addCommerceQuoteLine;

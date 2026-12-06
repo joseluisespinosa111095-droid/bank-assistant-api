@@ -24,23 +24,31 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261128-uxd">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261206-wl1">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
-    <!-- PRINT VIEWS (BLOQUE I) -->
+    <!-- PRINT VIEWS (WHITE-LABEL: QUOTES, STATEMENTS, RECEIPTS) -->
     <div id="print-view-container" class="print-only w-full bg-white text-slate-900 p-8">
-        <div class="flex items-center justify-between border-b-2 border-slate-900 pb-4 mb-6">
-            <div>
-                <h1 class="text-2xl font-extrabold tracking-tight">NURA CRM</h1>
-                <p class="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Institutional Credit Document</p>
+        <div class="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-4 mb-6">
+            <div class="flex items-center gap-4 min-w-0">
+                <img id="print-global-logo" src="" alt="" class="hidden max-h-14 max-w-[170px] object-contain shrink-0">
+                <div class="min-w-0">
+                    <h1 id="print-global-tenant-name" class="text-2xl font-extrabold tracking-tight text-slate-900">NURA CRM</h1>
+                    <p id="print-global-doc-subtitle" class="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Documento Comercial</p>
+                    <p id="print-global-contact" class="hidden text-[11px] text-slate-500 mt-1"></p>
+                </div>
             </div>
-            <div class="text-right text-xs">
-                <p class="font-bold">Printed: <span id="print-meta-date"></span></p>
-                <p class="text-slate-600">ID: <span id="print-meta-id"></span></p>
+            <div class="text-right text-xs shrink-0">
+                <p class="font-bold text-slate-900">Fecha: <span id="print-meta-date"></span></p>
+                <p class="text-slate-600 font-mono mt-0.5">Folio: <span id="print-meta-id"></span></p>
             </div>
         </div>
         <div id="print-view-content" class="space-y-6"></div>
+        <div class="mt-8 pt-3 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400">
+            <span>Documento generado con NURA</span>
+            <span>Precios y montos en MXN</span>
+        </div>
     </div>
 
     <!-- ================================================================= -->
@@ -160,8 +168,8 @@
             <!-- PERSISTENT LEFT SIDEBAR (DESKTOP: lg:translate-x-0) & MOBILE SLIDE-OVER DRAWER (< lg) -->
             <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-[120] w-64 flex flex-col bg-slate-900 text-white border-r border-slate-800 select-none transform -translate-x-full transition-transform duration-200 ease-out lg:translate-x-0 lg:flex lg:z-40">
                 <div class="px-6 py-5 flex items-center gap-3 border-b border-slate-800/80">
-                    <div class="h-10 w-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shadow-sm shrink-0">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <div id="sidebar-brand-logo-wrap" class="h-10 w-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+                        <svg id="sidebar-brand-default-svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M6 19V5L18 19V5" stroke="url(#nura_side_grad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
                             <defs>
                                 <linearGradient id="nura_side_grad" x1="6" y1="5" x2="18" y2="19" gradientUnits="userSpaceOnUse">
@@ -170,6 +178,7 @@
                                 </linearGradient>
                             </defs>
                         </svg>
+                        <img id="sidebar-brand-logo-img" src="" alt="Logo" class="hidden w-full h-full object-contain bg-white/95 p-1">
                     </div>
                     <div class="min-w-0 flex-1">
                         <span class="text-base font-extrabold tracking-tight text-white block leading-none">NURA CRM</span>
@@ -2024,27 +2033,19 @@
                     <!-- ========================================================= -->
                     <section id="tab-simulator" class="tab-content space-y-6">
                         <div id="print-document-header" class="hidden pb-4 mb-4 border-b-2 border-slate-900">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <div class="h-12 w-12 rounded-xl bg-slate-900 flex items-center justify-center">
-                                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                            <path d="M6 19V5L18 19V5" stroke="url(#nura_print_grad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                            <defs>
-                                                <linearGradient id="nura_print_grad" x1="6" y1="5" x2="18" y2="19" gradientUnits="userSpaceOnUse">
-                                                    <stop stop-color="#3B82F6"/>
-                                                    <stop offset="1" stop-color="#10B981"/>
-                                                </linearGradient>
-                                            </defs>
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">NURA CRM — Loan Amortization Schedule</h1>
-                                        <p class="text-xs text-slate-600">Non-Binding Credit Simulation & Repayment Projection (Currency: MXN)</p>
+                            <div class="flex items-start justify-between gap-4">
+                                <div class="flex items-center gap-4 min-w-0">
+                                    <img id="print-sim-logo" src="" alt="" class="hidden max-h-14 max-w-[170px] object-contain shrink-0">
+                                    <div class="min-w-0">
+                                        <h1 id="print-sim-tenant-name" class="text-xl font-extrabold text-slate-900 tracking-tight">NURA CRM</h1>
+                                        <p id="print-sim-doc-title" class="text-xs font-bold text-slate-700 uppercase tracking-wider mt-0.5">Loan Amortization Schedule</p>
+                                        <p id="print-sim-doc-subtitle" class="text-[11px] text-slate-500">Non-Binding Credit Simulation &amp; Repayment Projection (Currency: MXN)</p>
+                                        <p id="print-sim-contact" class="hidden text-[11px] text-slate-500 mt-1"></p>
                                     </div>
                                 </div>
-                                <div class="text-right text-xs">
-                                    <p class="font-bold text-slate-900">Simulation ID: <span id="print-sim-id">SIM-2026-0001</span></p>
-                                    <p class="text-slate-600">Generated: <span id="print-sim-date"></span></p>
+                                <div class="text-right text-xs shrink-0">
+                                    <p class="font-bold text-slate-900">Folio: <span id="print-sim-id">SIM-2026-0001</span></p>
+                                    <p class="text-slate-600 mt-0.5">Fecha: <span id="print-sim-date"></span></p>
                                 </div>
                             </div>
                         </div>
@@ -2131,7 +2132,7 @@
                                 <div class="fintech-card p-5 bg-white space-y-4">
                                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                         <div>
-                                            <h3 class="text-sm font-bold text-slate-900">Simulation Financial Summary</h3>
+                                            <h3 id="sim-summary-heading" class="text-sm font-bold text-slate-900">Simulation Financial Summary</h3>
                                             <p class="text-[11px] text-slate-500" id="sim-summary-subtitle">Personal Loan • Flat Interest on Original Principal</p>
                                         </div>
                                         <span class="text-xs font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-xl" id="sim-regular-payment-pill">$4,375.00 MXN / week</span>
@@ -2176,10 +2177,10 @@
                                         </div>
                                     </div>
 
-                                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 space-y-1 leading-relaxed">
+                                    <div id="sim-disclosure-box" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 space-y-1 leading-relaxed">
                                         <p class="font-bold">Calculation Method & Calendar Assumption Disclosure:</p>
                                         <p>
-                                            • <strong>Flat Interest on Original Principal:</strong> Monthly interest is calculated strictly on the original principal (Original Principal × Monthly Rate) and does not decrease as principal is amortized.<br>
+                                            <span id="sim-disclosure-interest-line">• <strong>Flat Interest on Original Principal:</strong> Monthly interest is calculated strictly on the original principal (Original Principal × Monthly Rate) and does not decrease as principal is amortized.<br></span>
                                             <span id="sim-disclosure-calendar-line">• <strong>Weeks vs. Calendar Months Notice:</strong> This scenario models <span id="disc-months">4</span> full contractual monthly interest periods distributed across <span id="disc-weeks">16</span> weekly installments.</span>
                                         </p>
                                     </div>
@@ -2212,7 +2213,7 @@
 
                         <div class="fintech-card bg-white overflow-hidden">
                             <div class="p-4 sm:px-5 border-b border-slate-100 flex items-center justify-between">
-                                <h3 class="text-sm font-bold text-slate-900">Amortization Schedule Table</h3>
+                                <h3 id="sim-table-heading" class="text-sm font-bold text-slate-900">Amortization Schedule Table</h3>
                                 <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-1 rounded-full">✓ Cent-Exact Invariant Verified</span>
                             </div>
                             <div class="overflow-x-auto">
@@ -2234,9 +2235,9 @@
                             </div>
                         </div>
 
-                        <div id="print-document-footer" class="hidden pt-4 border-t border-slate-300 text-[10px] text-slate-500 flex justify-between">
-                            <span>NURA CRM • Non-Binding Financial Simulation Document • All figures in MXN</span>
-                            <span>Multi-page headers enabled</span>
+                        <div id="print-document-footer" class="hidden pt-4 border-t border-slate-200 text-[10px] text-slate-400 flex justify-between">
+                            <span>Documento generado con NURA</span>
+                            <span>Cifras expresadas en MXN · Simulación informativa</span>
                         </div>
                     </section>
 
@@ -2577,6 +2578,51 @@
                             </div>
 
                             <div class="lg:col-span-8 space-y-5">
+                                <!-- COMPANY IDENTITY / WHITE-LABEL BRANDING CARD (OWNER_ADMIN ONLY) -->
+                                <div id="tenant-branding-card" class="hidden fintech-card bg-white overflow-hidden">
+                                    <div class="bg-slate-50/80 px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Identidad de la Empresa</span>
+                                        <span class="text-[10px] font-semibold text-brand-700 bg-brand-50 border border-brand-200/70 px-2 py-0.5 rounded-full">Marca Blanca · PDFs</span>
+                                    </div>
+                                    <form id="tenant-branding-form" onsubmit="handleTenantBrandingSubmit(event)" class="p-5 space-y-4 text-xs">
+                                        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                                            <div id="tb-logo-preview-box" class="h-16 w-40 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden p-2 shrink-0">
+                                                <img id="tb-logo-preview-img" src="" alt="Vista previa del logotipo" class="hidden max-h-full max-w-full object-contain">
+                                                <span id="tb-logo-preview-empty" class="text-[11px] text-slate-400">Sin logotipo</span>
+                                            </div>
+                                            <div class="space-y-1.5 min-w-0 flex-1">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <input type="file" id="tb-logo-file-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" onchange="handleTenantLogoFileSelect(event)">
+                                                    <button type="button" id="tb-upload-logo-btn" onclick="document.getElementById('tb-logo-file-input').click()" class="py-1.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                                                        Subir logotipo
+                                                    </button>
+                                                    <button type="button" id="tb-remove-logo-btn" onclick="removeTenantLogoDraft()" class="hidden py-1.5 px-3 rounded-xl bg-white border border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-600 text-xs font-medium transition">
+                                                        Quitar logo
+                                                    </button>
+                                                </div>
+                                                <p class="text-[11px] text-slate-400">PNG, JPG, WebP o SVG · Redimensionado automático (máx. 400px, &lt; 200 KB).</p>
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                            <div>
+                                                <label for="tb-business-phone" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Teléfono del negocio</label>
+                                                <input type="text" id="tb-business-phone" maxlength="50" placeholder="Ej. 984 123 4567" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs">
+                                            </div>
+                                            <div>
+                                                <label for="tb-business-address" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Dirección</label>
+                                                <input type="text" id="tb-business-address" maxlength="255" placeholder="Ej. Av. Constituyentes 120, Centro" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs">
+                                            </div>
+                                        </div>
+
+                                        <div id="tb-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
+
+                                        <div class="flex justify-end pt-2 border-t border-slate-100">
+                                            <button type="submit" id="tb-submit-btn" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">Guardar identidad</button>
+                                        </div>
+                                    </form>
+                                </div>
+
                                 <div class="fintech-card bg-white overflow-hidden">
                                     <div class="bg-slate-50/80 px-5 py-3 border-b border-slate-100">
                                         <span id="profile-admin-card-header" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Account, Team & Security Administration</span>
@@ -5042,16 +5088,16 @@
     <script src="/static/js/01-financial-engine.js?v=20261206-sim1"></script>
     <script src="/static/js/02-http-i18n.js?v=20261206-sim1"></script>
     <script src="/static/js/03-core-auth.js?v=20261206-sim1"></script>
-    <script src="/static/js/04-platform.js?v=20261206-sim1"></script>
+    <script src="/static/js/04-platform.js?v=20261206-wl1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261206-hyb1"></script>
     <script src="/static/js/06-leads.js?v=20261128-uxd"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261206-sim1"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261206-wl1"></script>
     <script src="/static/js/08-team-assistant.js?v=20261128-uxa"></script>
-    <script src="/static/js/09-extensions.js?v=20261128-uxd"></script>
+    <script src="/static/js/09-extensions.js?v=20261206-wl1"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261206-disp1"></script>
     <script src="/static/js/12-daily-queue.js?v=20261206-com2"></script>
-    <script src="/static/js/13-commerce.js?v=20261206-disp1"></script>
+    <script src="/static/js/13-commerce.js?v=20261206-wl1"></script>
 </body>
 </html>

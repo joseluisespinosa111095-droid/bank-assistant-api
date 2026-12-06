@@ -38,6 +38,12 @@ class UserChangePasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
+class TenantBrandingUpdateRequest(BaseModel):
+    logo_data_url: Optional[str] = None
+    business_phone: Optional[str] = Field(default=None, max_length=50)
+    business_address: Optional[str] = Field(default=None, max_length=255)
+
+
 class AuthLoginResponse(BaseModel):
     message: str
     email: str
@@ -46,6 +52,9 @@ class AuthLoginResponse(BaseModel):
     tenant_id: int
     tenant_slug: str
     tenant_name: str
+    logo_data_url: Optional[str] = None
+    business_phone: Optional[str] = None
+    business_address: Optional[str] = None
     is_superadmin: bool
     preferred_language: str
     enabled_modules: list[str]
@@ -57,6 +66,9 @@ class AuthMeResponse(BaseModel):
     tenant_id: int
     tenant_slug: Optional[str] = None
     tenant_name: Optional[str] = None
+    logo_data_url: Optional[str] = None
+    business_phone: Optional[str] = None
+    business_address: Optional[str] = None
     email: str
     full_name: Optional[str] = None
     role: str

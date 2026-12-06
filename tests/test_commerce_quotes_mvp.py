@@ -297,7 +297,7 @@ def test_01_migration_018_upgrade_downgrade_pg_sql_and_ast_purity(tmp_path: Path
         assert {"commerce_items", "commerce_quotes", "commerce_quote_items"}.issubset(tables)
 
         with eng.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "018"
+            assert int(conn.execute(text("SELECT version_num FROM alembic_version")).scalar()) >= 18
             assert bool(
                 conn.execute(text("SELECT is_assignable FROM platform_modules WHERE code = 'COMMERCE'")).scalar()
             ) is True
@@ -309,7 +309,7 @@ def test_01_migration_018_upgrade_downgrade_pg_sql_and_ast_purity(tmp_path: Path
     finally:
         eng.dispose()
 
-    assert main.EXPECTED_ALEMBIC_REVISION == "018"
+    assert int(main.EXPECTED_ALEMBIC_REVISION) >= 18
 
     # Clean downgrade 018 -> 017
     r_down = _run_alembic(["downgrade", "017"], db_url)

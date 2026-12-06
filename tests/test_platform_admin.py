@@ -371,7 +371,8 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
 
         # Exhaustive list of ALL 38 commercial routes (GET + write methods)
         commercial_calls = [
-            # Tenant team administration & tenant audit (4)
+            # Tenant team administration & tenant audit (5)
+            ("PATCH", "/api/tenant/branding", {"json": {"business_phone": "5511223344"}}),
             ("POST", "/api/auth/register", {"json": {"email": "rogue@platform.io", "password": "Password123!", "role": "SALES_AGENT"}}),
             ("GET", "/api/admin/users", {}),
             ("PATCH", f"/api/admin/users/{ids['sales_a_id']}", {"json": {"is_active": False}}),
@@ -446,7 +447,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("DELETE", f"/api/conversations/{conv_id}", {}),
             ("POST", "/chat-ejecutivo", {"json": {"mensaje": "Hola"}}),
         ]
-        assert len(commercial_calls) == 67
+        assert len(commercial_calls) == 68
 
         for method, path, kwargs in commercial_calls:
             req_kwargs = dict(kwargs)
@@ -600,6 +601,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("GET", "/api/platform/audit-logs"),
     }
     COMMERCIAL_ROUTES = {
+        ("PATCH", "/api/tenant/branding"),
         ("POST", "/api/auth/register"),
         ("GET", "/api/admin/users"),
         ("PATCH", "/api/admin/users/{target_user_id}"),

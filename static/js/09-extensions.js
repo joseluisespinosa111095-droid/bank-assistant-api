@@ -242,8 +242,19 @@ if (typeof window.openCustomerDetail === 'function') {
 
 // --- UTILIDADES COMPARTIDAS DE IMPRESIÓN Y EXPORTACIÓN CSV ---
 function executePrint(title, metaId, contentHtml) {
+    if (typeof syncTenantBrandingUI === 'function') {
+        syncTenantBrandingUI();
+    }
     const appView = document.getElementById('app-view');
-    appView.classList.add('no-print');
+    document.body.classList.add('printing-custom-doc');
+    if (appView) appView.classList.add('no-print');
+
+    const subtitleEl = document.getElementById('print-global-doc-subtitle');
+    if (subtitleEl) {
+        const isHybrid = typeof hasModule === 'function' && hasModule('COMMERCE') && hasModule('LENDING');
+        const defaultTitle = isHybrid ? 'PROPUESTA DE PLAN DE PAGOS' : 'DOCUMENTO INSTITUCIONAL DE CRÉDITO';
+        subtitleEl.innerText = title || defaultTitle;
+    }
 
     document.getElementById('print-meta-date').innerText = new Date().toLocaleString(NuraI18n.getLocale(), {
         year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
@@ -251,9 +262,15 @@ function executePrint(title, metaId, contentHtml) {
     document.getElementById('print-meta-id').innerText = metaId;
     document.getElementById('print-view-content').innerHTML = contentHtml;
 
-    window.print();
+    const cleanup = () => {
+        document.body.classList.remove('printing-custom-doc');
+        if (appView) appView.classList.remove('no-print');
+        window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
 
-    appView.classList.remove('no-print');
+    window.print();
+    cleanup();
 }
 
 // --- EXPORTACIÓN A EXCEL / CSV (UTF-8 BOM CON PREVENCIÓN DE INYECCIÓN DE FÓRMULAS) ---

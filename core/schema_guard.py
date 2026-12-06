@@ -48,6 +48,12 @@ def verify_database_schema_compatibility(db_engine):
             missing = base_required_tables - tables
             raise RuntimeError(f"Database schema is missing required tables: {missing}")
 
+        tenant_cols = {c["name"] for c in inspector.get_columns("tenants")}
+        required_branding_cols = {"logo_data_url", "business_phone", "business_address"}
+        if not required_branding_cols.issubset(tenant_cols):
+            missing_cols = required_branding_cols - tenant_cols
+            raise RuntimeError(f"Table 'tenants' is missing required branding columns: {missing_cols}")
+
         with db_engine.connect() as conn:
             res = conn.execute(text("SELECT version_num FROM alembic_version")).fetchone()
             if not res:

@@ -169,6 +169,10 @@
                 teamBtn?.classList.add('hidden');
                 auditBtn?.classList.add('hidden');
                 document.getElementById('privacy-btn')?.classList.add('hidden', 'module-hidden');
+                document.getElementById('tenant-branding-card')?.classList.add('hidden');
+                if (typeof syncTenantBrandingUI === 'function') {
+                    syncTenantBrandingUI(user, true);
+                }
             } else {
                 const orgName = (user && user.tenant_name) ? user.tenant_name : '';
                 const hasLending = (typeof hasModule === 'function') ? hasModule('LENDING', user) : false;
@@ -204,6 +208,11 @@
                 const isOwnerAdmin = Boolean(user && user.role === 'OWNER_ADMIN');
                 teamBtn?.classList.toggle('hidden', !isOwnerAdmin);
                 auditBtn?.classList.toggle('hidden', !isOwnerAdmin);
+                const brandingCard = document.getElementById('tenant-branding-card');
+                if (brandingCard) brandingCard.classList.toggle('hidden', !isOwnerAdmin);
+                if (typeof syncTenantBrandingUI === 'function') {
+                    syncTenantBrandingUI(user, false);
+                }
 
                 // Toggle Lending-only UI across sidebar, topbar, mobile nav, dashboard, and customer profile
                 document.querySelectorAll('.lending-only-ui').forEach(el => {
@@ -360,6 +369,258 @@
             }
         }
 
+        // =========================================================================
+        // TENANT BRANDING (WHITE-LABEL LOGO + BUSINESS CONTACT) — CORE
+        // =========================================================================
+        let tenantBrandingDraftLogo = null;
+        let tenantBrandingDraftInitialized = false;
+
+        function resetTenantBrandingDraft() {
+            tenantBrandingDraftLogo = null;
+            tenantBrandingDraftInitialized = false;
+            const fileEl = document.getElementById('tb-logo-file-input');
+            if (fileEl) fileEl.value = '';
+            document.getElementById('tb-error')?.classList.add('hidden');
+        }
+
+        function _renderTenantBrandingPreview(logoDataUrl) {
+            const imgEl = document.getElementById('tb-logo-preview-img');
+            const emptyEl = document.getElementById('tb-logo-preview-empty');
+            const removeBtn = document.getElementById('tb-remove-logo-btn');
+            const hasLogo = Boolean(logoDataUrl && String(logoDataUrl).startsWith('data:image/'));
+            if (imgEl) {
+                imgEl.src = hasLogo ? logoDataUrl : '';
+                imgEl.classList.toggle('hidden', !hasLogo);
+            }
+            if (emptyEl) emptyEl.classList.toggle('hidden', hasLogo);
+            if (removeBtn) removeBtn.classList.toggle('hidden', !hasLogo);
+        }
+
+        function syncTenantBrandingUI(userObj = null, platformMode = false) {
+            const user = userObj !== null ? userObj : (typeof currentUser !== 'undefined' ? currentUser : null);
+            const hasLogo = Boolean(!platformMode && user && user.logo_data_url && String(user.logo_data_url).startsWith('data:image/'));
+            const logoUrl = hasLogo ? String(user.logo_data_url) : '';
+            const tenantName = (!platformMode && user && user.tenant_name) ? String(user.tenant_name) : 'NURA CRM';
+            const bizPhone = (!platformMode && user && user.business_phone) ? String(user.business_phone).trim() : '';
+            const bizAddress = (!platformMode && user && user.business_address) ? String(user.business_address).trim() : '';
+
+            // 1. Left Sidebar Logo
+            const sideWrap = document.getElementById('sidebar-brand-logo-wrap');
+            const sideSvg = document.getElementById('sidebar-brand-default-svg');
+            const sideImg = document.getElementById('sidebar-brand-logo-img');
+            if (sideSvg) sideSvg.classList.toggle('hidden', hasLogo);
+            if (sideImg) {
+                sideImg.src = logoUrl;
+                sideImg.alt = tenantName;
+                sideImg.classList.toggle('hidden', !hasLogo);
+            }
+            if (sideWrap) {
+                sideWrap.classList.toggle('bg-white/95', hasLogo);
+                sideWrap.classList.toggle('bg-slate-800', !hasLogo);
+            }
+
+            // 2. Profile Branding Form (populate once on session load / save)
+            if (!platformMode && user && !tenantBrandingDraftInitialized) {
+                tenantBrandingDraftLogo = hasLogo ? logoUrl : null;
+                tenantBrandingDraftInitialized = true;
+                _renderTenantBrandingPreview(tenantBrandingDraftLogo);
+                const phoneInput = document.getElementById('tb-business-phone');
+                const addrInput = document.getElementById('tb-business-address');
+                if (phoneInput) phoneInput.value = bizPhone;
+                if (addrInput) addrInput.value = bizAddress;
+            } else if (!user) {
+                _renderTenantBrandingPreview(null);
+            }
+
+            // 3. White-label Print Headers (Simulator & Global Print Container)
+            const contactParts = [];
+            if (bizPhone) contactParts.push(`Tel: ${bizPhone}`);
+            if (bizAddress) contactParts.push(bizAddress);
+            const contactLine = contactParts.join(' · ');
+
+            const simLogo = document.getElementById('print-sim-logo');
+            const simTenant = document.getElementById('print-sim-tenant-name');
+            const simContact = document.getElementById('print-sim-contact');
+            if (simLogo) {
+                simLogo.src = logoUrl;
+                simLogo.alt = tenantName;
+                simLogo.classList.toggle('hidden', !hasLogo);
+            }
+            if (simTenant) simTenant.innerText = tenantName;
+            if (simContact) {
+                simContact.innerText = contactLine;
+                simContact.classList.toggle('hidden', !contactLine);
+            }
+
+            const globLogo = document.getElementById('print-global-logo');
+            const globTenant = document.getElementById('print-global-tenant-name');
+            const globContact = document.getElementById('print-global-contact');
+            if (globLogo) {
+                globLogo.src = logoUrl;
+                globLogo.alt = tenantName;
+                globLogo.classList.toggle('hidden', !hasLogo);
+            }
+            if (globTenant) globTenant.innerText = tenantName;
+            if (globContact) {
+                globContact.innerText = contactLine;
+                globContact.classList.toggle('hidden', !contactLine);
+            }
+        }
+
+        function _compressTenantLogoFile(file) {
+            return new Promise((resolve, reject) => {
+                const allowedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+                if (!file || !allowedTypes.includes(file.type)) {
+                    reject(new Error('Formato no permitido. Usa PNG, JPG, WebP o SVG.'));
+                    return;
+                }
+                const MAX_CLIENT_BYTES = 200 * 1024; // < 200 KB target
+
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+
+                if (file.type === 'image/svg+xml') {
+                    reader.onload = () => {
+                        const dataUrl = String(reader.result || '');
+                        if (!dataUrl.startsWith('data:image/svg+xml;base64,')) {
+                            reject(new Error('Archivo SVG inválido.'));
+                            return;
+                        }
+                        if (new Blob([dataUrl]).size > MAX_CLIENT_BYTES) {
+                            reject(new Error('El archivo SVG supera los 200 KB permitidos.'));
+                            return;
+                        }
+                        resolve(dataUrl);
+                    };
+                    reader.readAsDataURL(file);
+                    return;
+                }
+
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('La imagen seleccionada está dañada o no es válida.'));
+                    img.onload = () => {
+                        const maxWidth = 400;
+                        let targetW = img.naturalWidth || img.width || 400;
+                        let targetH = img.naturalHeight || img.height || 400;
+                        if (targetW > maxWidth) {
+                            targetH = Math.max(1, Math.round((targetH * maxWidth) / targetW));
+                            targetW = maxWidth;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = targetW;
+                        canvas.height = targetH;
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+                        const candidates = file.type === 'image/png'
+                            ? [
+                                ['image/png', undefined],
+                                ['image/webp', 0.86],
+                                ['image/webp', 0.72],
+                                ['image/webp', 0.56],
+                                ['image/jpeg', 0.80],
+                                ['image/jpeg', 0.65],
+                            ]
+                            : [
+                                ['image/webp', 0.86],
+                                ['image/jpeg', 0.84],
+                                ['image/webp', 0.72],
+                                ['image/jpeg', 0.70],
+                                ['image/jpeg', 0.55],
+                            ];
+
+                        for (const [mime, quality] of candidates) {
+                            const out = quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality);
+                            if (out.startsWith(`data:${mime};base64,`) && new Blob([out]).size <= MAX_CLIENT_BYTES) {
+                                resolve(out);
+                                return;
+                            }
+                        }
+                        reject(new Error('No se pudo comprimir el logotipo por debajo de 200 KB. Intenta con una imagen más ligera.'));
+                    };
+                    img.src = String(reader.result || '');
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleTenantLogoFileSelect(e) {
+            const input = e?.target;
+            const file = input?.files?.[0];
+            if (!file) return;
+            const errBox = document.getElementById('tb-error');
+            errBox?.classList.add('hidden');
+            try {
+                const compressedDataUrl = await _compressTenantLogoFile(file);
+                tenantBrandingDraftLogo = compressedDataUrl;
+                _renderTenantBrandingPreview(compressedDataUrl);
+            } catch (err) {
+                if (errBox) {
+                    errBox.innerText = err.message || 'No se pudo procesar la imagen.';
+                    errBox.classList.remove('hidden');
+                }
+            } finally {
+                if (input) input.value = '';
+            }
+        }
+
+        function removeTenantLogoDraft() {
+            tenantBrandingDraftLogo = null;
+            const fileEl = document.getElementById('tb-logo-file-input');
+            if (fileEl) fileEl.value = '';
+            document.getElementById('tb-error')?.classList.add('hidden');
+            _renderTenantBrandingPreview(null);
+        }
+
+        async function handleTenantBrandingSubmit(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('tb-error');
+            const btn = document.getElementById('tb-submit-btn');
+            errBox?.classList.add('hidden');
+
+            const phoneVal = (document.getElementById('tb-business-phone')?.value || '').trim();
+            const addrVal = (document.getElementById('tb-business-address')?.value || '').trim();
+
+            await NuraUI.withButtonLoading(btn, 'Guardando...', async () => {
+                try {
+                    const res = await fetch('/api/tenant/branding', {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': typeof getCookie === 'function' ? getCookie('csrf_token') : '',
+                        },
+                        body: JSON.stringify({
+                            logo_data_url: tenantBrandingDraftLogo,
+                            business_phone: phoneVal || null,
+                            business_address: addrVal || null,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo guardar la identidad de la empresa.');
+                    }
+                    if (typeof currentUser !== 'undefined' && currentUser) {
+                        currentUser.logo_data_url = data.logo_data_url || null;
+                        currentUser.business_phone = data.business_phone || null;
+                        currentUser.business_address = data.business_address || null;
+                    }
+                    tenantBrandingDraftLogo = data.logo_data_url || null;
+                    tenantBrandingDraftInitialized = true;
+                    _renderTenantBrandingPreview(tenantBrandingDraftLogo);
+                    syncTenantBrandingUI(currentUser, false);
+                    NuraUI.toast('Identidad de la empresa guardada', { type: 'success' });
+                } catch (err) {
+                    if (errBox) {
+                        errBox.innerText = err.message || 'Error al guardar la identidad.';
+                        errBox.classList.remove('hidden');
+                    }
+                }
+            });
+        }
+
         // Platform Console State (no credentials are ever stored in global state)
         const PLATFORM_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
         let platformTenantsCache = [];
@@ -371,6 +632,12 @@
 
         function resetShellMode() {
             hidePlatformNotice();
+            if (typeof resetTenantBrandingDraft === 'function') {
+                resetTenantBrandingDraft();
+            }
+            if (typeof syncTenantBrandingUI === 'function') {
+                syncTenantBrandingUI(null, false);
+            }
             if (typeof resetHybridLendingSectionState === 'function') {
                 resetHybridLendingSectionState();
             }

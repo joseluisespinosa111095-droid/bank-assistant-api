@@ -2449,11 +2449,34 @@
             res.simulationId = currentSimulationId;
             currentSimulationResult = res;
 
+            const isHybrid = isHybridSimulatorMode();
             const isEs = (NuraI18n.currentLang === 'es');
             const perMoSuffix = isEs ? '/mes' : '/mo';
             const subtitleKey = (res.interestCalculationMethod === 'DECLINING_BALANCE')
                 ? 'sim.sum.subtitle_declining'
                 : 'sim.sum.subtitle_flat';
+
+            // White-label Simulator Print & Summary Headings (Hybrid vs Pure LENDING)
+            if (typeof syncTenantBrandingUI === 'function') {
+                syncTenantBrandingUI();
+            }
+            const printDocTitleEl = document.getElementById('print-sim-doc-title');
+            const printDocSubEl = document.getElementById('print-sim-doc-subtitle');
+            const sumHeadingEl = document.getElementById('sim-summary-heading');
+            const tableHeadingEl = document.getElementById('sim-table-heading');
+            if (isHybrid) {
+                if (printDocTitleEl) printDocTitleEl.innerText = isEs ? 'PROPUESTA DE PLAN DE PAGOS' : 'PAYMENT PLAN PROPOSAL';
+                if (printDocSubEl) printDocSubEl.innerText = isEs ? 'Resumen de Financiamiento y Pagos' : 'Financing & Payment Summary';
+                if (sumHeadingEl) sumHeadingEl.innerText = isEs ? 'Resumen de Financiamiento y Pagos' : 'Financing & Payment Summary';
+                if (tableHeadingEl) tableHeadingEl.innerText = isEs ? 'Calendario de Pagos' : 'Payment Schedule';
+            } else {
+                if (printDocTitleEl) printDocTitleEl.innerText = isEs ? 'Tabla de Amortización de Préstamo' : 'Loan Amortization Schedule';
+                if (printDocSubEl) printDocSubEl.innerText = isEs
+                    ? 'Simulación de Crédito No Vinculante y Proyección de Pagos (Moneda: MXN)'
+                    : 'Non-Binding Credit Simulation & Repayment Projection (Currency: MXN)';
+                if (sumHeadingEl) sumHeadingEl.innerText = isEs ? 'Resumen Financiero de la Simulación' : 'Simulation Financial Summary';
+                if (tableHeadingEl) tableHeadingEl.innerText = isEs ? 'Tabla de Amortización' : 'Amortization Schedule Table';
+            }
 
             const freqLabelMap = {
                 monthly: {
@@ -2505,6 +2528,24 @@
             document.getElementById('sum-term-freq').innerText = t(freqLabelMap.instFmt, { count: res.installmentsCount });
             document.getElementById('sum-first-date').innerText = res.firstPaymentDateISO;
             document.getElementById('sum-payoff-date').innerText = res.estimatedPayoffDate;
+
+            const discInterestEl = document.getElementById('sim-disclosure-interest-line');
+            if (discInterestEl) {
+                if (res.monthlyRatePercent <= 0) {
+                    discInterestEl.classList.add('hidden');
+                } else {
+                    discInterestEl.classList.remove('hidden');
+                    if (res.interestCalculationMethod === 'DECLINING_BALANCE') {
+                        discInterestEl.innerHTML = isEs
+                            ? '• <strong>Saldos Insolutos (Sistema Francés):</strong> El interés de cada periodo se calcula sobre el saldo insoluto pendiente al inicio del periodo.<br>'
+                            : '• <strong>Declining Balance (French Amortization):</strong> Periodic interest is calculated strictly on the remaining unpaid principal at the start of each period.<br>';
+                    } else {
+                        discInterestEl.innerHTML = isEs
+                            ? '• <strong>Interés Global (Flat) sobre Capital Original:</strong> El interés mensual se calcula estrictamente sobre el capital original (Capital Original × Tasa Mensual) y no disminuye conforme se amortiza el capital.<br>'
+                            : '• <strong>Flat Interest on Original Principal:</strong> Monthly interest is calculated strictly on the original principal (Original Principal × Monthly Rate) and does not decrease as principal is amortized.<br>';
+                    }
+                }
+            }
 
             const discLineEl = document.getElementById('sim-disclosure-calendar-line');
             if (discLineEl) {
@@ -2597,5 +2638,8 @@
         }
 
         function printLoanSimulation() {
+            document.body.classList.remove('printing-custom-doc');
+            if (typeof syncTenantBrandingUI === 'function') syncTenantBrandingUI();
+            runLoanSimulation();
             window.print();
         }

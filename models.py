@@ -21,6 +21,9 @@ class TenantModel(Base):
     name = Column(String(160), nullable=False)
     slug = Column(String(80), unique=True, index=True, nullable=False)
     legal_name = Column(String(200), nullable=True)
+    logo_data_url = Column(Text, nullable=True)
+    business_phone = Column(String(50), nullable=True)
+    business_address = Column(String(255), nullable=True)
     is_active = Column(Boolean, default=True, server_default=true(), nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
