@@ -24,9 +24,10 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'broker', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'broker', 'commerce', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
+        const COMMERCE_TABS = new Set(['commerce']);
 
         function isPlatformSuperadmin(user) {
             return Boolean(user && user.is_superadmin === true && user.tenant_slug === 'platform');
@@ -52,6 +53,7 @@
             get loans() { return t('section.loans'); },
             get simulator() { return t('section.simulator'); },
             get broker() { return t('section.broker'); },
+            get commerce() { return t('section.commerce'); },
             get perfil() { return isPlatformSuperadmin(currentUser) ? t('section.platform-account') : t('section.perfil'); },
             get ia() { return t('section.ia'); },
             get 'platform-orgs'() { return t('section.platform-orgs'); },
@@ -257,6 +259,7 @@
                         const canManageLenders = ['OWNER_ADMIN', 'CREDIT_ADVISOR'].includes(data.role);
                         const hasLending = hasModule('LENDING', data);
                         const hasBroker = hasModule('BROKER', data);
+                        const hasCommerce = hasModule('COMMERCE', data);
                         document.getElementById('btn-new-customer')?.classList.toggle('hidden', !canWriteOrigination);
                         document.getElementById('btn-edit-customer')?.classList.toggle('hidden', !canWriteOrigination);
                         document.getElementById('btn-new-lead')?.classList.toggle('hidden', !canWriteOrigination);
@@ -268,6 +271,9 @@
                         document.getElementById('btn-new-broker-case')?.classList.toggle('hidden', !(canWriteOrigination && hasBroker));
                         document.getElementById('btn-customer-new-broker-case')?.classList.toggle('hidden', !(canWriteOrigination && hasBroker));
                         document.getElementById('btn-new-broker-lender')?.classList.toggle('hidden', !(canManageLenders && hasBroker));
+                        document.getElementById('top-btn-new-commerce-quote')?.classList.toggle('module-hidden', !(canWriteOrigination && hasCommerce));
+                        document.getElementById('btn-new-commerce-quote')?.classList.toggle('hidden', !(canWriteOrigination && hasCommerce));
+                        document.getElementById('cc-form-card')?.classList.toggle('hidden', !(canWriteOrigination && hasCommerce));
 
                         switchTab('home');
                         const initialLoads = [loadDashboardSummary(), cargarConversaciones(), loadCustomers(1), loadLeads(1)];
@@ -409,6 +415,9 @@
             if (!platformMode && BROKER_TABS.has(tabId) && !hasModule('BROKER')) {
                 return;
             }
+            if (!platformMode && COMMERCE_TABS.has(tabId) && !hasModule('COMMERCE')) {
+                return;
+            }
 
             const targetTab = document.getElementById('tab-' + tabId);
             if (!targetTab) return;
@@ -425,7 +434,7 @@
                 const mobBtn = document.getElementById('btn-' + tabId);
                 if (mobBtn) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'loans', 'simulator', 'broker', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'loans', 'simulator', 'broker', 'commerce', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + tabId)?.classList.add('active');
@@ -450,6 +459,8 @@
                 loadCrmCalendar('main-calendar-root');
             } else if (!platformMode && tabId === 'broker' && hasModule('BROKER') && typeof loadBrokerWorkspace === 'function') {
                 loadBrokerWorkspace();
+            } else if (!platformMode && tabId === 'commerce' && hasModule('COMMERCE') && typeof loadCommerceWorkspace === 'function') {
+                loadCommerceWorkspace();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }

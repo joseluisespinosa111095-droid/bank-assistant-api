@@ -113,6 +113,10 @@ def generate_next_payment_number(db: Session, tenant_id: int) -> str:
     return f"PAY-{next_tenant_sequence(db, tenant_id, 'loan_payments'):06d}"
 
 
+def generate_next_quote_number(db: Session, tenant_id: int) -> str:
+    return f"COT-{next_tenant_sequence(db, tenant_id, 'commerce_quotes'):05d}"
+
+
 # --- REBATE DETAIL (PURE HELPERS) BEGIN ---
 # El detalle del rebate por pronto pago vive en loan_payments.rebate_detail_json (se escribe
 # en la misma transaccion que el pago). NO se lee de la bitacora de auditoria: alla cada valor

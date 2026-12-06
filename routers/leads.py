@@ -2,6 +2,7 @@ import calendar
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_
@@ -34,9 +35,10 @@ from core.utils import (
 )
 from dependencies.auth import require_module, require_roles, resolve_tenant_owner_user_id, verify_csrf
 from dependencies.db import get_db
-from models import CustomerModel, InteractionModel, LeadModel, LeadStageHistoryModel, UserModel
+from models import CustomerModel, FollowUpLogModel, InteractionModel, LeadModel, LeadStageHistoryModel, UserModel
 from schemas.core_crm import (
     CalendarActivityCreateRequest,
+    CalendarActivityDispositionRequest,
     InteractionCreateRequest,
     LeadConvertRequest,
     LeadCreateRequest,
@@ -426,7 +428,7 @@ def get_leads_calendar(
             "phone_primary": l.phone_primary,
             "stage": l.stage,
             "product_interest": l.product_interest,
-            "notes": l.summary_notes,
+            "notes": l.next_action_note or l.summary_notes,
         })
 
     # 2. Scheduled interactions (for customers or additional appointments on leads) in the month
@@ -727,6 +729,328 @@ def create_calendar_activity(
         db.rollback()
         logger.exception("Failed to schedule calendar activity")
         raise HTTPException(status_code=500, detail="Could not schedule activity.")
+
+
+VALID_CALENDAR_DISPOSITION_OUTCOMES = {"attended", "no_show", "rescheduled", "cancelled"}
+
+
+def _build_no_show_whatsapp(contact_name: str, raw_phone: Optional[str], activity_type: str) -> tuple[str, Optional[str]]:
+    clean_name = (contact_name or "").strip() or "cliente"
+    if activity_type == "MEETING":
+        msg = (
+            f"Hola {clean_name}, vimos que hoy no pudimos coincidir en nuestra cita. "
+            "¿Te gustaría que la reagendemos para otro día u horario que te acomode mejor?"
+        )
+    else:
+        msg = (
+            f"Hola {clean_name}, vimos que hoy no pudimos coincidir en nuestra llamada. "
+            "¿Te gustaría que la reagendemos para otro día u horario que te acomode mejor?"
+        )
+    digits = re.sub(r"\D", "", raw_phone or "")
+    if len(digits) == 10:
+        digits = f"52{digits}"
+    if 10 <= len(digits) <= 15:
+        return msg, f"https://wa.me/{digits}?text={quote(msg)}"
+    return msg, None
+
+
+@router.post(
+    "/api/leads/calendar/disposition",
+    status_code=200,
+    dependencies=[Depends(verify_csrf), Depends(require_core_module)],
+)
+def record_calendar_activity_disposition(
+    payload: CalendarActivityDispositionRequest,
+    request: Request,
+    current_user: UserModel = Depends(
+        require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")
+    ),
+    db: Session = Depends(get_db),
+):
+    """Record disposition (attended | no_show | rescheduled | cancelled) for a Lead or Customer appointment."""
+    ip = get_client_ip(request)
+    contact_type = (payload.contact_type or "").strip().lower()
+    if contact_type not in ("lead", "customer"):
+        raise HTTPException(status_code=422, detail="Invalid contact_type. Allowed: lead, customer.")
+
+    outcome = (payload.outcome or "").strip().lower()
+    if outcome not in VALID_CALENDAR_DISPOSITION_OUTCOMES:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid outcome. Allowed: attended, no_show, rescheduled, cancelled.",
+        )
+
+    new_sched_utc: Optional[datetime] = None
+    if outcome == "rescheduled":
+        new_sched_utc = parse_optional_datetime_utc(payload.next_action_at)
+        if new_sched_utc is None:
+            raise HTTPException(
+                status_code=422,
+                detail="next_action_at is required when outcome is 'rescheduled'.",
+            )
+
+    clean_note = (payload.note or "").strip()
+    now_utc = datetime.now(timezone.utc)
+    crm_tz = get_crm_timezone()
+    _, today_end_utc, _, _ = get_local_day_bounds_utc()
+    new_sched_local = new_sched_utc.astimezone(crm_tz) if new_sched_utc else None
+
+    try:
+        lead: Optional[LeadModel] = None
+        customer: Optional[CustomerModel] = None
+        target_interactions: list[InteractionModel] = []
+
+        if contact_type == "lead":
+            lead = (
+                db.query(LeadModel)
+                .filter(LeadModel.id == payload.contact_id, LeadModel.tenant_id == current_user.tenant_id)
+                .with_for_update()
+                .first()
+            )
+            if not lead:
+                raise HTTPException(status_code=404, detail="Lead not found.")
+            contact_name = lead.full_name
+            record_number = lead.lead_number
+            phone_primary = lead.phone_primary
+
+            if payload.interaction_id is not None:
+                inter = (
+                    db.query(InteractionModel)
+                    .filter(
+                        InteractionModel.id == payload.interaction_id,
+                        InteractionModel.tenant_id == current_user.tenant_id,
+                        InteractionModel.lead_id == lead.id,
+                    )
+                    .first()
+                )
+                if not inter:
+                    raise HTTPException(status_code=404, detail="Scheduled activity not found.")
+                target_interactions = [inter]
+            else:
+                target_interactions = (
+                    db.query(InteractionModel)
+                    .filter(
+                        InteractionModel.tenant_id == current_user.tenant_id,
+                        InteractionModel.lead_id == lead.id,
+                        InteractionModel.next_follow_up_at.isnot(None),
+                        InteractionModel.next_follow_up_at <= today_end_utc,
+                    )
+                    .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+                    .all()
+                )
+                if not target_interactions:
+                    earliest = (
+                        db.query(InteractionModel)
+                        .filter(
+                            InteractionModel.tenant_id == current_user.tenant_id,
+                            InteractionModel.lead_id == lead.id,
+                            InteractionModel.next_follow_up_at.isnot(None),
+                        )
+                        .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+                        .first()
+                    )
+                    if earliest:
+                        target_interactions = [earliest]
+        else:
+            customer = (
+                db.query(CustomerModel)
+                .filter(CustomerModel.id == payload.contact_id, CustomerModel.tenant_id == current_user.tenant_id)
+                .first()
+            )
+            if not customer:
+                raise HTTPException(status_code=404, detail="Customer not found.")
+            contact_name = customer.full_legal_name
+            record_number = customer.customer_number
+            phone_primary = customer.phone_primary
+
+            if payload.interaction_id is not None:
+                inter = (
+                    db.query(InteractionModel)
+                    .filter(
+                        InteractionModel.id == payload.interaction_id,
+                        InteractionModel.tenant_id == current_user.tenant_id,
+                        InteractionModel.customer_id == customer.id,
+                        InteractionModel.lead_id.is_(None),
+                    )
+                    .first()
+                )
+                if not inter:
+                    raise HTTPException(status_code=404, detail="Scheduled activity not found.")
+                target_interactions = [inter]
+            else:
+                target_interactions = (
+                    db.query(InteractionModel)
+                    .filter(
+                        InteractionModel.tenant_id == current_user.tenant_id,
+                        InteractionModel.customer_id == customer.id,
+                        InteractionModel.lead_id.is_(None),
+                        InteractionModel.next_follow_up_at.isnot(None),
+                        InteractionModel.next_follow_up_at <= today_end_utc,
+                    )
+                    .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+                    .all()
+                )
+                if not target_interactions:
+                    earliest = (
+                        db.query(InteractionModel)
+                        .filter(
+                            InteractionModel.tenant_id == current_user.tenant_id,
+                            InteractionModel.customer_id == customer.id,
+                            InteractionModel.lead_id.is_(None),
+                            InteractionModel.next_follow_up_at.isnot(None),
+                        )
+                        .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+                        .first()
+                    )
+                    if earliest:
+                        target_interactions = [earliest]
+
+        # Determine effective activity type (MEETING vs CALL)
+        explicit_type = (payload.activity_type or "").strip().upper()
+        if explicit_type in VALID_FOLLOW_UP_TYPES:
+            resolved_type = explicit_type
+        elif target_interactions and (target_interactions[0].next_follow_up_type or "").upper() in VALID_FOLLOW_UP_TYPES:
+            resolved_type = (target_interactions[0].next_follow_up_type or "CALL").upper()
+        elif target_interactions and (target_interactions[0].interaction_type or "").upper() == "MEETING":
+            resolved_type = "MEETING"
+        elif lead is not None and (lead.next_follow_up_type or "").upper() in VALID_FOLLOW_UP_TYPES:
+            resolved_type = (lead.next_follow_up_type or "CALL").upper()
+        else:
+            resolved_type = "CALL"
+
+        # Clear scheduled timestamp on resolved target interaction(s)
+        for ti in target_interactions:
+            ti.next_follow_up_at = None
+
+        is_meeting = resolved_type == "MEETING"
+        noun = "Cita" if is_meeting else "Llamada"
+
+        if outcome == "attended":
+            interaction_outcome = "ATTENDED"
+            base_msg = f"{noun} completada (Asistió)"
+            history_content = f"{base_msg}: {clean_note}" if clean_note else base_msg
+        elif outcome == "no_show":
+            interaction_outcome = "NO_SHOW"
+            base_msg = "No asistió a la cita" if is_meeting else "No asistió / no contestó la llamada"
+            history_content = f"{base_msg}: {clean_note}" if clean_note else base_msg
+        elif outcome == "rescheduled":
+            interaction_outcome = "RESCHEDULED"
+            sched_label = new_sched_local.strftime("%d/%m/%Y %H:%M") if new_sched_local else ""
+            base_msg = f"{noun} reprogramada para {sched_label}"
+            history_content = f"{base_msg}: {clean_note}" if clean_note else base_msg
+        else:
+            interaction_outcome = "CANCELLED"
+            base_msg = f"{noun} cancelada"
+            history_content = f"{base_msg}: {clean_note}" if clean_note else base_msg
+
+        log_interaction = InteractionModel(
+            tenant_id=current_user.tenant_id,
+            lead_id=lead.id if lead is not None else None,
+            customer_id=customer.id if customer is not None else (lead.converted_customer_id if lead else None),
+            interaction_type=resolved_type,
+            direction="OUTBOUND",
+            visibility="INTERNAL",
+            outcome=interaction_outcome,
+            content=history_content,
+            next_follow_up_at=new_sched_utc if outcome == "rescheduled" else None,
+            next_follow_up_type=resolved_type if outcome == "rescheduled" else None,
+            created_by_user_id=current_user.id,
+        )
+        db.add(log_interaction)
+        db.flush()
+
+        if lead is not None:
+            if outcome == "rescheduled":
+                lead.next_follow_up_at = new_sched_utc
+                lead.next_action_at = new_sched_utc
+                lead.next_follow_up_type = resolved_type
+                lead.next_action_note = clean_note or history_content
+            else:
+                remaining = (
+                    db.query(InteractionModel)
+                    .filter(
+                        InteractionModel.tenant_id == current_user.tenant_id,
+                        InteractionModel.lead_id == lead.id,
+                        InteractionModel.next_follow_up_at.isnot(None),
+                    )
+                    .order_by(InteractionModel.next_follow_up_at.asc(), InteractionModel.id.asc())
+                    .first()
+                )
+                if remaining is not None:
+                    lead.next_follow_up_at = remaining.next_follow_up_at
+                    lead.next_action_at = remaining.next_follow_up_at
+                    if remaining.next_follow_up_type in VALID_FOLLOW_UP_TYPES:
+                        lead.next_follow_up_type = remaining.next_follow_up_type
+                    lead.next_action_note = remaining.content
+                else:
+                    lead.next_follow_up_at = None
+                    lead.next_action_at = None
+                    lead.next_action_note = clean_note or history_content
+            if outcome == "attended":
+                lead.last_contact_at = now_utc
+                lead.last_contacted_at = now_utc
+            lead.updated_at = now_utc
+
+            db.add(
+                FollowUpLogModel(
+                    tenant_id=current_user.tenant_id,
+                    entity_type="lead",
+                    entity_id=lead.id,
+                    user_id=current_user.id,
+                    channel="meeting" if is_meeting else "call",
+                    message_summary=history_content,
+                )
+            )
+
+        whatsapp_message: Optional[str] = None
+        whatsapp_url: Optional[str] = None
+        if outcome == "no_show":
+            whatsapp_message, whatsapp_url = _build_no_show_whatsapp(contact_name, phone_primary, resolved_type)
+
+        record_audit_event(
+            db,
+            "CALENDAR_ACTIVITY_DISPOSITION",
+            contact_type,
+            "SUCCESS",
+            actor=current_user,
+            resource_id=record_number,
+            ip_address=ip,
+            details={
+                "contact_type": contact_type,
+                "contact_id": payload.contact_id,
+                "activity_type": resolved_type,
+                "outcome": outcome,
+                "rescheduled_at": new_sched_local.isoformat() if new_sched_local else None,
+            },
+            commit=False,
+        )
+        db.commit()
+        db.refresh(log_interaction)
+
+        return {
+            "status": "ok",
+            "contact_type": contact_type,
+            "contact_id": payload.contact_id,
+            "contact_name": contact_name,
+            "record_number": record_number,
+            "phone_primary": phone_primary,
+            "activity_type": resolved_type,
+            "outcome": outcome,
+            "note": history_content,
+            "interaction_id": log_interaction.id,
+            "next_action_at": new_sched_local.isoformat() if new_sched_local else None,
+            "rescheduled_date": new_sched_local.date().isoformat() if new_sched_local else None,
+            "rescheduled_time": new_sched_local.strftime("%H:%M") if new_sched_local else None,
+            "whatsapp_message": whatsapp_message,
+            "whatsapp_url": whatsapp_url,
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to record calendar activity disposition")
+        raise HTTPException(status_code=500, detail="Could not record activity disposition.")
 
 
 @router.get("/api/leads/{lead_id}", dependencies=[Depends(require_core_module)])

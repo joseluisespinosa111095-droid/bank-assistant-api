@@ -270,12 +270,13 @@ def test_01_ast_purity_zero_broker_imports_in_core_and_zero_cross_vertical_impor
     bad_broker_in_loans = [imp for imp in loans_router_imports if any(tok.lower() in imp.lower() for tok in broker_tokens)]
     assert not bad_broker_in_loans, f"routers/loans.py must have 0 Broker imports, found: {bad_broker_in_loans}"
 
-    # 4. BROKER.is_assignable is True in Bloque 5; COMMERCE & FINANCING remain False
+    # 4. BROKER & COMMERCE are assignable (014/018); FINANCING remains False
     db = b3_env["SessionLocal"]()
     try:
-        brk_mod = db.query(PlatformModuleModel).filter(PlatformModuleModel.code == "BROKER").one()
-        assert brk_mod.is_assignable is True
-        for future_code in ("COMMERCE", "FINANCING"):
+        for enabled_code in ("BROKER", "COMMERCE"):
+            emod = db.query(PlatformModuleModel).filter(PlatformModuleModel.code == enabled_code).one()
+            assert emod.is_assignable is True
+        for future_code in ("FINANCING",):
             fmod = db.query(PlatformModuleModel).filter(PlatformModuleModel.code == future_code).one()
             assert fmod.is_assignable is False
     finally:

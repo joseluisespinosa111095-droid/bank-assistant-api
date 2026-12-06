@@ -194,8 +194,12 @@ def test_01_platform_modules_catalog_visibility_and_guard(b3_env):
         assert catalog["BROKER"]["is_active"] is True
         assert catalog["BROKER"]["dependencies"] == ["CORE"]
 
+        assert catalog["COMMERCE"]["is_core_mandatory"] is False
+        assert catalog["COMMERCE"]["is_assignable"] is True
+        assert catalog["COMMERCE"]["is_active"] is True
+        assert catalog["COMMERCE"]["dependencies"] == ["CORE"]
+
         for future_code, expected_deps in (
-            ("COMMERCE", ["CORE"]),
             ("FINANCING", ["COMMERCE", "CORE"]),
         ):
             assert catalog[future_code]["is_core_mandatory"] is False
@@ -357,8 +361,8 @@ def test_04_rejections_400_for_non_assignable_core_disable_platform_and_dependen
     ids = _seed_superadmin_and_default_owner(b3_env["SessionLocal"])
     c_super, hdr_s, _ = _login_client("super@nura.nura.io", ids["password"])
     try:
-        # 1. Onboarding rejects non-assignable future modules COMMERCE, FINANCING (400)
-        for bad_mod in ("COMMERCE", "FINANCING"):
+        # 1. Onboarding rejects non-assignable future modules FINANCING (400)
+        for bad_mod in ("FINANCING",):
             r_bad = c_super.post(
                 "/api/platform/tenants",
                 headers=hdr_s,
@@ -387,8 +391,8 @@ def test_04_rejections_400_for_non_assignable_core_disable_platform_and_dependen
         )
         assert r_bad_lender.status_code == 400
 
-        # 3. PATCH rejects non-assignable COMMERCE, FINANCING on existing tenant
-        for bad_mod in ("COMMERCE", "FINANCING"):
+        # 3. PATCH rejects non-assignable FINANCING on existing tenant
+        for bad_mod in ("FINANCING",):
             r_patch_bad = c_super.patch(
                 f"/api/platform/tenants/{ids['default_tenant_id']}/modules",
                 headers=hdr_s,

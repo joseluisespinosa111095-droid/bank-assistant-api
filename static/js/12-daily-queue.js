@@ -43,6 +43,7 @@
     function _moduleBadgeClass(mod) {
         if (mod === 'LENDING') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         if (mod === 'BROKER') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        if (mod === 'COMMERCE') return 'bg-amber-50 text-amber-800 border-amber-200';
         return 'bg-blue-50 text-blue-700 border-blue-200';
     }
 
@@ -87,7 +88,7 @@
             typeof currentUser !== 'undefined' &&
             currentUser &&
             currentUser.role === 'OPERATIONS_OFFICER' &&
-            (item.entity_type === 'lead' || item.entity_type === 'broker_case')
+            (item.entity_type === 'lead' || item.entity_type === 'broker_case' || item.entity_type === 'deal')
         );
 
         const waBtnLabel = isEs ? 'Enviar WhatsApp' : 'Send WhatsApp';
@@ -317,30 +318,50 @@
         const entityType = document.getElementById('dq-res-entity-type')?.value || '';
         const leadFields = document.getElementById('dq-res-lead-fields');
         const customerFields = document.getElementById('dq-res-customer-fields');
+        const dealFields = document.getElementById('dq-res-deal-fields');
         const stageSelect = document.getElementById('dq-res-stage');
         const nextWrap = document.getElementById('dq-res-next-action-wrap');
         const nextInput = document.getElementById('dq-res-next-action-at');
         const lostWrap = document.getElementById('dq-res-lost-reason-wrap');
+        const dealStatusSelect = document.getElementById('dq-res-deal-status');
+        const dealNextWrap = document.getElementById('dq-res-deal-next-wrap');
+        const dealNextInput = document.getElementById('dq-res-deal-next-at');
 
         const isLead = entityType === 'lead';
         const isCustomer = entityType === 'customer';
+        const isDeal = entityType === 'deal';
         if (leadFields) leadFields.classList.toggle('hidden', !isLead);
         if (customerFields) customerFields.classList.toggle('hidden', !isCustomer);
-        if (!isLead) {
-            if (nextInput) nextInput.required = false;
+        if (dealFields) dealFields.classList.toggle('hidden', !isDeal);
+
+        if (isLead) {
+            const selectedStage = (stageSelect?.value || '').toUpperCase();
+            const isClosingLost = selectedStage === 'LOST';
+            if (nextWrap) nextWrap.classList.toggle('hidden', isClosingLost);
+            if (lostWrap) lostWrap.classList.toggle('hidden', !isClosingLost);
+            if (nextInput) nextInput.required = !isClosingLost;
+            if (dealNextInput) dealNextInput.required = false;
             return;
         }
 
-        const selectedStage = (stageSelect?.value || '').toUpperCase();
-        const isClosingLost = selectedStage === 'LOST';
-        if (nextWrap) nextWrap.classList.toggle('hidden', isClosingLost);
-        if (lostWrap) lostWrap.classList.toggle('hidden', !isClosingLost);
-        if (nextInput) nextInput.required = !isClosingLost;
+        if (nextInput) nextInput.required = false;
+
+        if (isDeal) {
+            const selDealStatus = (dealStatusSelect?.value || 'follow_up').toLowerCase();
+            const isOpenDeal = selDealStatus === 'quoted' || selDealStatus === 'follow_up';
+            if (dealNextWrap) dealNextWrap.classList.toggle('hidden', !isOpenDeal);
+            if (dealNextInput) dealNextInput.required = isOpenDeal;
+            return;
+        }
+
+        if (dealNextInput) dealNextInput.required = false;
     }
 
     function setDailyQueueNextActionPreset(days) {
         const entityType = document.getElementById('dq-res-entity-type')?.value || '';
-        const targetId = entityType === 'customer' ? 'dq-res-cust-next-at' : 'dq-res-next-action-at';
+        const targetId = entityType === 'customer'
+            ? 'dq-res-cust-next-at'
+            : (entityType === 'deal' ? 'dq-res-deal-next-at' : 'dq-res-next-action-at');
         const nextInput = document.getElementById(targetId);
         if (nextInput) {
             nextInput.value = _localDateTimeValueFromOffsetDays(days);
@@ -382,6 +403,14 @@
             setDailyQueueNextActionPreset(1);
         } else if (entityType === 'customer') {
             clearDailyQueueCustomerReschedule();
+        } else if (entityType === 'deal') {
+            const dealStatusEl = document.getElementById('dq-res-deal-status');
+            if (dealStatusEl) {
+                dealStatusEl.value = (item?.stage_or_status && ['quoted', 'follow_up', 'closed_won', 'closed_lost'].includes(item.stage_or_status))
+                    ? item.stage_or_status
+                    : 'follow_up';
+            }
+            setDailyQueueNextActionPreset(1);
         }
         syncDailyQueueResultStageUI();
         modal.classList.remove('hidden');
@@ -426,6 +455,12 @@
             if (custNextAt) {
                 body.next_action_at = custNextAt;
             }
+        } else if (entityType === 'deal') {
+            const dealStatus = (document.getElementById('dq-res-deal-status')?.value || '').trim();
+            if (dealStatus) body.stage = dealStatus;
+            const isOpenDeal = dealStatus === 'quoted' || dealStatus === 'follow_up';
+            const dealNextAt = (document.getElementById('dq-res-deal-next-at')?.value || '').trim();
+            body.next_action_at = isOpenDeal ? (dealNextAt || null) : null;
         }
 
         const prevLabel = submitBtn ? submitBtn.innerText : '';
@@ -465,6 +500,7 @@
             await loadDailyQueue();
             if (typeof loadCrmCalendar === 'function') loadCrmCalendar();
             if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+            if (entityType === 'deal' && typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
         } catch (err) {
             if (errBox) {
                 errBox.innerText = err.message || (isEs ? 'No se pudo guardar el resultado.' : 'Could not save result.');

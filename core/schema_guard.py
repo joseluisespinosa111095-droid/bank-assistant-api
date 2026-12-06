@@ -37,6 +37,7 @@ def verify_database_schema_compatibility(db_engine):
             "tenants", "tenant_sequences",
             "platform_modules", "platform_module_dependencies", "tenant_modules",
             "broker_lenders", "broker_cases", "broker_submissions", "broker_commissions",
+            "commerce_items", "commerce_quotes", "commerce_quote_items",
             "users", "sessions", "conversations", "chat_messages", "audit_logs",
             "customers", "customer_documents", "leads", "lead_stage_history",
             "interactions", "follow_up_logs", "loans", "loan_installments",

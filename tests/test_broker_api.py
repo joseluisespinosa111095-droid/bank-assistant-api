@@ -279,7 +279,9 @@ def test_02_broker_sequences_decoupled_and_is_assignable_enabled(broker_env):
     try:
         broker_mod = db.query(PlatformModuleModel).filter(PlatformModuleModel.code == "BROKER").one()
         assert broker_mod.is_assignable is True
-        for future_code in ("COMMERCE", "FINANCING"):
+        commerce_mod = db.query(PlatformModuleModel).filter(PlatformModuleModel.code == "COMMERCE").one()
+        assert commerce_mod.is_assignable is True
+        for future_code in ("FINANCING",):
             fmod = db.query(PlatformModuleModel).filter(PlatformModuleModel.code == future_code).one()
             assert fmod.is_assignable is False
 

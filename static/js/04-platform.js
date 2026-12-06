@@ -173,6 +173,7 @@
                 const orgName = (user && user.tenant_name) ? user.tenant_name : '';
                 const hasLending = (typeof hasModule === 'function') ? hasModule('LENDING', user) : false;
                 const hasBroker = (typeof hasModule === 'function') ? hasModule('BROKER', user) : false;
+                const hasCommerce = (typeof hasModule === 'function') ? hasModule('COMMERCE', user) : false;
                 const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
 
                 if (sideSubtitle) {
@@ -182,7 +183,9 @@
                             ? (isEs ? 'Operaciones de Crédito' : 'Credit Operations')
                             : (hasBroker
                                 ? (isEs ? 'Broker de Crédito' : 'Credit Broker')
-                                : (isEs ? 'Espacio CRM' : 'CRM Workspace')));
+                                : (hasCommerce
+                                    ? (isEs ? 'NURA Comercial' : 'NURA Commerce')
+                                    : (isEs ? 'Espacio CRM' : 'CRM Workspace'))));
                     sideSubtitle.innerText = orgName || defaultSub;
                 }
                 if (topbarContext) topbarContext.innerText = orgName ? `${orgName} /` : 'NURA CRM /';
@@ -216,6 +219,13 @@
                         el.classList.toggle('hidden', !hasBroker);
                     }
                 });
+                // Toggle Commerce-only UI across sidebar and commerce workspace
+                document.querySelectorAll('.commerce-only-ui').forEach(el => {
+                    el.classList.toggle('module-hidden', !hasCommerce);
+                    if (!el.hasAttribute('data-responsive-display')) {
+                        el.classList.toggle('hidden', !hasCommerce);
+                    }
+                });
                 const privacyBtn = document.getElementById('privacy-btn');
                 if (privacyBtn) {
                     const showPrivacy = Boolean(hasLending || hasBroker);
@@ -227,6 +237,14 @@
                     coreFunnelCard.classList.toggle('lg:col-span-5', hasLending);
                     coreFunnelCard.classList.toggle('lg:col-span-12', !hasLending);
                 }
+                const coreFunnelHeading = document.getElementById('dash-core-funnel-heading');
+                if (coreFunnelHeading) {
+                    if (hasLending) {
+                        coreFunnelHeading.innerText = isEs ? 'EMBUDO DE CLIENTES Y ORIGINACIÓN' : 'Customers & Origination Funnel';
+                    } else {
+                        coreFunnelHeading.innerText = isEs ? 'EMBUDO DE CLIENTES Y PROSPECTOS' : 'Customers & Prospects Funnel';
+                    }
+                }
                 const dashTitle = document.getElementById('dash-main-title');
                 const dashSubtitle = document.getElementById('dash-main-subtitle');
                 if (dashTitle) {
@@ -236,6 +254,8 @@
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo de Crédito' : 'Executive Credit Dashboard';
                     } else if (hasBroker) {
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo de Broker' : 'Executive Broker Dashboard';
+                    } else if (hasCommerce) {
+                        dashTitle.innerText = isEs ? 'Panel Ejecutivo Comercial' : 'Executive Commerce Dashboard';
                     } else {
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo CRM' : 'Executive CRM Dashboard';
                     }
@@ -253,6 +273,10 @@
                         dashSubtitle.innerText = isEs
                             ? 'Expedientes de intermediación, ofertas de financieras, volumen fondeado y comisiones en tiempo real'
                             : 'Credit brokerage cases, multi-lender offers, funded volume, and commissions in real time';
+                    } else if (hasCommerce) {
+                        dashSubtitle.innerText = isEs
+                            ? 'Cotizaciones abiertas, cierres del mes, prospectos, clientes y seguimiento diario en tiempo real'
+                            : 'Open quotes, monthly wins, prospects, customers, and daily commercial follow-up in real time';
                     } else {
                         dashSubtitle.innerText = isEs
                             ? 'Resumen en tiempo real de prospectos, clientes, lista de llamadas y actividad reciente'

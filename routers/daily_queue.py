@@ -67,10 +67,10 @@ def post_daily_queue_nudge(
     db: Session = Depends(get_db),
 ):
     ip = get_client_ip(request)
-    if entity_type.strip().lower() in ("lead", "broker_case") and current_user.role == "OPERATIONS_OFFICER":
+    if entity_type.strip().lower() in ("lead", "broker_case", "deal", "commerce_quote") and current_user.role == "OPERATIONS_OFFICER":
         raise HTTPException(
             status_code=403,
-            detail="OPERATIONS_OFFICER cannot send sales nudges for leads or broker cases.",
+            detail="OPERATIONS_OFFICER cannot send sales nudges for leads, quotes, or broker cases.",
         )
 
     try:
@@ -122,10 +122,10 @@ def post_daily_queue_result(
     db: Session = Depends(get_db),
 ):
     ip = get_client_ip(request)
-    if entity_type.strip().lower() in ("lead", "broker_case") and current_user.role == "OPERATIONS_OFFICER":
+    if entity_type.strip().lower() in ("lead", "broker_case", "deal", "commerce_quote") and current_user.role == "OPERATIONS_OFFICER":
         raise HTTPException(
             status_code=403,
-            detail="OPERATIONS_OFFICER cannot record follow-up results for leads or broker cases.",
+            detail="OPERATIONS_OFFICER cannot record follow-up results for leads, quotes, or broker cases.",
         )
 
     try:

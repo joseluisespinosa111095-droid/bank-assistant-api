@@ -133,6 +133,16 @@ class CalendarActivityCreateRequest(BaseModel):
     notes: Optional[str] = Field(default=None, max_length=2500)
 
 
+class CalendarActivityDispositionRequest(BaseModel):
+    contact_type: str = Field(..., min_length=4, max_length=20)
+    contact_id: int = Field(..., ge=1)
+    outcome: str = Field(..., min_length=3, max_length=32)
+    note: Optional[str] = Field(default=None, max_length=2500)
+    next_action_at: Optional[str] = Field(default=None, max_length=64)
+    interaction_id: Optional[int] = Field(default=None, ge=1)
+    activity_type: Optional[str] = Field(default=None, max_length=20)
+
+
 class LeadConvertRequest(BaseModel):
     entity_type: Optional[str] = None
     legal_representative_name: Optional[str] = Field(default=None, max_length=160)

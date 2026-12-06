@@ -324,8 +324,8 @@ def test_01_migration_017_upgrade_downgrade_schema_and_pg_sql(tmp_path: Path):
     db_file = tmp_path / "mig017.db"
     db_url = f"sqlite:///{db_file.as_posix()}"
 
-    r_up = _run_alembic(["upgrade", "head"], db_url)
-    assert r_up.returncode == 0, f"alembic upgrade head failed:\n{r_up.stdout}\n{r_up.stderr}"
+    r_up = _run_alembic(["upgrade", "017"], db_url)
+    assert r_up.returncode == 0, f"alembic upgrade 017 failed:\n{r_up.stdout}\n{r_up.stderr}"
 
     eng = _make_sqlite_engine(db_file)
     try:
@@ -360,7 +360,7 @@ def test_01_migration_017_upgrade_downgrade_schema_and_pg_sql(tmp_path: Path):
     finally:
         eng.dispose()
 
-    assert main.EXPECTED_ALEMBIC_REVISION == "017"
+    assert int(main.EXPECTED_ALEMBIC_REVISION) >= 17
 
     # Downgrade 017 -> 016
     r_down = _run_alembic(["downgrade", "016"], db_url)
@@ -1043,6 +1043,7 @@ def test_06_customer_and_lead_calendar_activities_integrate_with_agenda_and_dail
     assert len(lead_events) >= 1
     assert lead_events[0]["record_number"] == "LD-77001"
     assert lead_events[0]["phone_primary"] == "9846223344"
+    assert lead_events[0]["notes"] == "Confirmar requisitos del credito"
 
     # 4. Verify BOTH appear inside "Tu Dia en NURA" -> due_today (even on CORE-only tenant)
     r_dq = c_c.get("/api/daily-queue")
@@ -1147,5 +1148,280 @@ def test_06_customer_and_lead_calendar_activities_integrate_with_agenda_and_dail
         )
         assert any(i.interaction_type == "WHATSAPP" for i in inters)
         assert any("Cita completada" in i.content for i in inters)
+    finally:
+        db.close()
+
+
+def test_07_calendar_disposition_outcomes_for_leads_and_customers_core_only_and_isolation(dq_env):
+    """
+    CORE appointment disposition (`POST /api/leads/calendar/disposition`):
+    - Covers all 4 outcomes (attended, no_show, rescheduled, cancelled) for BOTH Lead and Customer.
+    - Works on CORE-only tenant (no COMMERCE/LENDING/BROKER).
+    - Logs history visible in Recent CRM Activity (`GET /api/dashboard/summary`) and follow_up_logs (leads).
+    - no_show returns Spanish WhatsApp reschedule suggestion + wa.me URL.
+    - Enforces multi-tenant isolation (404 across tenants, zero mutations).
+    """
+    SessionLocal = dq_env["SessionLocal"]
+    today_local = get_local_day_bounds_utc()[3]
+    tomorrow_local = today_local + timedelta(days=1)
+
+    db = SessionLocal()
+    try:
+        cust_c = CustomerModel(
+            tenant_id=dq_env["t_c"],
+            customer_number="CUST-78001",
+            entity_type="INDIVIDUAL",
+            first_name="Valeria",
+            last_name="Soto Rivas",
+            full_legal_name="Valeria Soto Rivas",
+            phone_primary="9846334455",
+            phone_primary_normalized="9846334455",
+            status="ACTIVE",
+            verification_status="VERIFIED",
+            owner_user_id=dq_env["u_c"],
+            created_by_user_id=dq_env["u_c"],
+        )
+        lead_c = LeadModel(
+            tenant_id=dq_env["t_c"],
+            lead_number="LD-78001",
+            entity_type="INDIVIDUAL",
+            first_name="Diego",
+            last_name="Navarro Cruz",
+            full_name="Diego Navarro Cruz",
+            phone_primary="9846445566",
+            phone_primary_normalized="9846445566",
+            stage="QUALIFIED",
+            source="REFERRAL",
+            product_interest="Commercial",
+            requested_amount_cents=1500000,
+            owner_user_id=dq_env["u_c"],
+            created_by_user_id=dq_env["u_c"],
+        )
+        db.add_all([cust_c, lead_c])
+        db.commit()
+        db.refresh(cust_c)
+        db.refresh(lead_c)
+        cust_c_id = cust_c.id
+        lead_c_id = lead_c.id
+    finally:
+        db.close()
+
+    c_c, h_c = _login("owner@tenantc.com")
+    c_b, h_b = _login("owner@tenantb.com")
+
+    # Validation checks (422)
+    assert c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "invalid", "contact_id": lead_c_id, "outcome": "attended"},
+        headers=h_c,
+    ).status_code == 422
+    assert c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "lead", "contact_id": lead_c_id, "outcome": "unknown"},
+        headers=h_c,
+    ).status_code == 422
+    assert c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "lead", "contact_id": lead_c_id, "outcome": "rescheduled"},
+        headers=h_c,
+    ).status_code == 422
+
+    # --- LEAD FLOW: all 4 outcomes on CORE-only tenant ---
+    r_sched_l1 = c_c.post(
+        "/api/leads/calendar",
+        json={
+            "lead_id": lead_c_id,
+            "activity_type": "MEETING",
+            "scheduled_at": f"{today_local.isoformat()}T09:30",
+            "notes": "Presentacion inicial",
+        },
+        headers=h_c,
+    )
+    assert r_sched_l1.status_code == 201, r_sched_l1.text
+
+    # 1. Lead rescheduled -> moves from today to tomorrow & logs RESCHEDULED
+    r_l_resched = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={
+            "contact_type": "lead",
+            "contact_id": lead_c_id,
+            "outcome": "rescheduled",
+            "next_action_at": f"{tomorrow_local.isoformat()}T11:00",
+            "note": "Pidió moverla a mañana",
+        },
+        headers=h_c,
+    )
+    assert r_l_resched.status_code == 200, r_l_resched.text
+    d_lr = r_l_resched.json()
+    assert d_lr["outcome"] == "rescheduled"
+    assert d_lr["rescheduled_date"] == tomorrow_local.isoformat()
+    assert d_lr["rescheduled_time"] == "11:00"
+
+    r_cal_l_tom = c_c.get(f"/api/leads/calendar?year={tomorrow_local.year}&month={tomorrow_local.month}")
+    assert r_cal_l_tom.status_code == 200
+    l_tom_events = [e for e in r_cal_l_tom.json()["events"] if e["contact_type"] == "lead" and e["lead_id"] == lead_c_id]
+    assert len(l_tom_events) == 1
+    assert l_tom_events[0]["date"] == tomorrow_local.isoformat()
+    assert l_tom_events[0]["time"] == "11:00"
+
+    # 2. Lead attended -> clears scheduled appointment & logs ATTENDED
+    r_l_att = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={
+            "contact_type": "lead",
+            "contact_id": lead_c_id,
+            "outcome": "attended",
+            "note": "Interesado en avanzar",
+        },
+        headers=h_c,
+    )
+    assert r_l_att.status_code == 200, r_l_att.text
+    assert r_l_att.json()["outcome"] == "attended"
+    assert "Interesado en avanzar" in r_l_att.json()["note"]
+    r_cal_after_att = c_c.get(f"/api/leads/calendar?year={tomorrow_local.year}&month={tomorrow_local.month}")
+    assert all(e["lead_id"] != lead_c_id for e in r_cal_after_att.json()["events"])
+
+    # 3. Lead no_show -> clears appointment & returns WhatsApp reschedule link
+    assert c_c.post(
+        "/api/leads/calendar",
+        json={"lead_id": lead_c_id, "activity_type": "MEETING", "scheduled_at": f"{today_local.isoformat()}T13:00"},
+        headers=h_c,
+    ).status_code == 201
+    r_l_ns = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "lead", "contact_id": lead_c_id, "outcome": "no_show", "note": "No llegó"},
+        headers=h_c,
+    )
+    assert r_l_ns.status_code == 200, r_l_ns.text
+    d_lns = r_l_ns.json()
+    assert d_lns["outcome"] == "no_show"
+    assert d_lns["whatsapp_url"].startswith("https://wa.me/529846445566?text=")
+    assert "reagendemos" in (d_lns["whatsapp_message"] or "").lower()
+
+    # 4. Lead cancelled -> clears appointment & logs CANCELLED
+    assert c_c.post(
+        "/api/leads/calendar",
+        json={"lead_id": lead_c_id, "activity_type": "CALL", "scheduled_at": f"{today_local.isoformat()}T14:00"},
+        headers=h_c,
+    ).status_code == 201
+    r_l_can = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "lead", "contact_id": lead_c_id, "outcome": "cancelled", "note": "Canceló por viaje"},
+        headers=h_c,
+    )
+    assert r_l_can.status_code == 200, r_l_can.text
+    assert r_l_can.json()["outcome"] == "cancelled"
+    r_cal_l_final = c_c.get(f"/api/leads/calendar?year={today_local.year}&month={today_local.month}")
+    assert all(e["lead_id"] != lead_c_id for e in r_cal_l_final.json()["events"])
+
+    # --- CUSTOMER FLOW: all 4 outcomes + multi-appointment precision via interaction_id ---
+    r_c1 = c_c.post(
+        "/api/leads/calendar",
+        json={"customer_id": cust_c_id, "activity_type": "MEETING", "scheduled_at": f"{today_local.isoformat()}T10:00", "notes": "Cita 1"},
+        headers=h_c,
+    )
+    r_c2 = c_c.post(
+        "/api/leads/calendar",
+        json={"customer_id": cust_c_id, "activity_type": "CALL", "scheduled_at": f"{today_local.isoformat()}T16:00", "notes": "Cita 2"},
+        headers=h_c,
+    )
+    assert r_c1.status_code == 201 and r_c2.status_code == 201
+    inter_c1_id = r_c1.json()["interaction_id"]
+    inter_c2_id = r_c2.json()["interaction_id"]
+
+    # 1. Customer attended ONLY on inter_c1 -> inter_c2 stays scheduled!
+    r_c_att = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={
+            "contact_type": "customer",
+            "contact_id": cust_c_id,
+            "interaction_id": inter_c1_id,
+            "outcome": "attended",
+            "note": "Revisión completada",
+        },
+        headers=h_c,
+    )
+    assert r_c_att.status_code == 200, r_c_att.text
+    r_cal_c_mid = c_c.get(f"/api/leads/calendar?year={today_local.year}&month={today_local.month}")
+    c_mid_events = [e for e in r_cal_c_mid.json()["events"] if e["contact_type"] == "customer" and e["customer_id"] == cust_c_id]
+    assert len(c_mid_events) == 1
+    assert c_mid_events[0]["interaction_id"] == inter_c2_id
+
+    # 2. Customer rescheduled on inter_c2 -> moves to tomorrow
+    r_c_resched = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={
+            "contact_type": "customer",
+            "contact_id": cust_c_id,
+            "interaction_id": inter_c2_id,
+            "outcome": "rescheduled",
+            "next_action_at": f"{tomorrow_local.isoformat()}T12:30",
+            "note": "Reagendada al mediodía",
+        },
+        headers=h_c,
+    )
+    assert r_c_resched.status_code == 200, r_c_resched.text
+    assert r_c_resched.json()["rescheduled_date"] == tomorrow_local.isoformat()
+    assert r_c_resched.json()["rescheduled_time"] == "12:30"
+
+    # 3. Customer no_show -> clears rescheduled slot & returns wa.me URL
+    r_c_ns = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "customer", "contact_id": cust_c_id, "outcome": "no_show"},
+        headers=h_c,
+    )
+    assert r_c_ns.status_code == 200, r_c_ns.text
+    d_cns = r_c_ns.json()
+    assert d_cns["outcome"] == "no_show"
+    assert d_cns["whatsapp_url"].startswith("https://wa.me/529846334455?text=")
+    assert "reagendemos" in (d_cns["whatsapp_message"] or "").lower()
+
+    # 4. Customer cancelled -> clears appointment & logs CANCELLED
+    r_c3 = c_c.post(
+        "/api/leads/calendar",
+        json={"customer_id": cust_c_id, "activity_type": "CALL", "scheduled_at": f"{today_local.isoformat()}T18:00"},
+        headers=h_c,
+    )
+    assert r_c3.status_code == 201
+    r_c_can = c_c.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "customer", "contact_id": cust_c_id, "outcome": "cancelled", "note": "Ya resuelto por teléfono"},
+        headers=h_c,
+    )
+    assert r_c_can.status_code == 200, r_c_can.text
+    assert r_c_can.json()["outcome"] == "cancelled"
+
+    # Verify Recent CRM Activity in CORE dashboard reflects the recorded dispositions
+    r_dash = c_c.get("/api/dashboard/summary")
+    assert r_dash.status_code == 200
+    recent_outcomes = {item.get("outcome") for item in r_dash.json().get("recent_activity", [])}
+    assert "CANCELLED" in recent_outcomes
+    assert "NO_SHOW" in recent_outcomes
+
+    # Multi-tenant isolation: Tenant B receives 404 on Tenant C's lead & customer
+    assert c_b.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "lead", "contact_id": lead_c_id, "outcome": "attended"},
+        headers=h_b,
+    ).status_code == 404
+    assert c_b.post(
+        "/api/leads/calendar/disposition",
+        json={"contact_type": "customer", "contact_id": cust_c_id, "outcome": "attended"},
+        headers=h_b,
+    ).status_code == 404
+
+    # Verify follow_up_logs recorded lead dispositions
+    db = SessionLocal()
+    try:
+        lead_logs = (
+            db.query(FollowUpLogModel)
+            .filter(
+                FollowUpLogModel.tenant_id == dq_env["t_c"],
+                FollowUpLogModel.entity_type == "lead",
+                FollowUpLogModel.entity_id == lead_c_id,
+            )
+            .all()
+        )
+        assert len(lead_logs) >= 4
     finally:
         db.close()

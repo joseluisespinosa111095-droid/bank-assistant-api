@@ -7,6 +7,55 @@
         }
 
 let isDashboardSummaryLoading = false;
+let isDashRecentActivityOpen = false;
+let dashRecentActivityCount = 0;
+
+function updateDashRecentActivityToggleUI() {
+    const toggleBtn = document.getElementById('dash-recent-activity-toggle');
+    const countEl = document.getElementById('dash-recent-activity-count');
+    const labelEl = document.getElementById('dash-recent-activity-toggle-label');
+    const listEl = document.getElementById('dash-recent-activity-list');
+    const isEsDash = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+
+    if (countEl) {
+        countEl.innerText = `(${dashRecentActivityCount})`;
+    }
+    if (dashRecentActivityCount <= 0) {
+        isDashRecentActivityOpen = false;
+        if (toggleBtn) {
+            toggleBtn.disabled = true;
+            toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+        if (listEl) listEl.classList.add('hidden');
+        if (labelEl) {
+            labelEl.innerText = isEsDash ? 'Sin actividad reciente' : 'No recent activity';
+            labelEl.className = 'text-[11px] font-medium text-slate-400 shrink-0';
+        }
+        return;
+    }
+
+    if (toggleBtn) {
+        toggleBtn.disabled = false;
+        toggleBtn.setAttribute('aria-expanded', isDashRecentActivityOpen ? 'true' : 'false');
+    }
+    if (listEl) {
+        listEl.classList.toggle('hidden', !isDashRecentActivityOpen);
+    }
+    if (labelEl) {
+        labelEl.innerText = isDashRecentActivityOpen
+            ? (isEsDash ? 'Ocultar ▴' : 'Hide ▴')
+            : (isEsDash ? 'Ver actividad ▾' : 'View activity ▾');
+        labelEl.className = isDashRecentActivityOpen
+            ? 'text-[11px] font-semibold text-slate-600 shrink-0'
+            : 'text-[11px] font-semibold text-brand-600 shrink-0';
+    }
+}
+
+function toggleDashRecentActivity() {
+    if (dashRecentActivityCount <= 0) return;
+    isDashRecentActivityOpen = !isDashRecentActivityOpen;
+    updateDashRecentActivityToggleUI();
+}
 
 function setDashboardPrivacyMetric(elementId, centsValue) {
     const el = document.getElementById(elementId);
@@ -60,14 +109,76 @@ async function loadDashboardSummary() {
         setIntText('dash-calls-overdue-count', callList.overdue ?? coreCounts.call_list_overdue);
         setIntText('dash-calls-upcoming-count', callList.upcoming ?? coreCounts.call_list_upcoming);
 
-        const activityListEl = document.getElementById('dash-recent-activity-list');
-        if (activityListEl) {
+        const coreActivity = Array.isArray(coreData.recent_activity) ? coreData.recent_activity : [];
+        let commerceRecentQuotes = [];
+
+        const renderDashRecentActivity = () => {
+            const activityListEl = document.getElementById('dash-recent-activity-list');
+            if (!activityListEl) return;
             const isEsDash = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
-            const activity = Array.isArray(coreData.recent_activity) ? coreData.recent_activity : [];
-            if (activity.length === 0) {
+
+            const quoteStatusLabels = {
+                quoted: isEsDash ? 'Cotizado' : 'Quoted',
+                follow_up: isEsDash ? 'Seguimiento' : 'Follow-up',
+                closed_won: isEsDash ? 'Ganado' : 'Won',
+                closed_lost: isEsDash ? 'Perdido' : 'Lost',
+            };
+
+            const combined = [];
+            coreActivity.forEach(item => {
+                combined.push({
+                    kind: 'interaction',
+                    ts: item.created_at ? new Date(item.created_at).getTime() : 0,
+                    data: item,
+                });
+            });
+            commerceRecentQuotes.forEach(q => {
+                combined.push({
+                    kind: 'quote',
+                    ts: (q.updated_at || q.created_at) ? new Date(q.updated_at || q.created_at).getTime() : 0,
+                    data: q,
+                });
+            });
+            combined.sort((a, b) => b.ts - a.ts);
+            const topItems = combined.slice(0, 6);
+            dashRecentActivityCount = topItems.length;
+
+            if (topItems.length === 0) {
                 activityListEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">${isEsDash ? 'Aún no hay actividad reciente registrada en el CRM.' : 'No recent CRM activity recorded yet.'}</p>`;
-            } else {
-                activityListEl.innerHTML = activity.map(item => `
+                updateDashRecentActivityToggleUI();
+                return;
+            }
+
+            activityListEl.innerHTML = topItems.map(entry => {
+                if (entry.kind === 'quote') {
+                    const q = entry.data;
+                    const amtNum = Number(q.total_amount || 0);
+                    const amtTxt = `$${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`;
+                    const stLbl = quoteStatusLabels[q.status] || q.status;
+                    const stCls = q.status === 'closed_won'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : (q.status === 'follow_up'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : (q.status === 'closed_lost'
+                                ? 'bg-slate-100 text-slate-600 border-slate-200'
+                                : 'bg-blue-50 text-blue-700 border-blue-200'));
+                    return `
+                        <button type="button" onclick="switchTab('commerce')" class="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 flex items-start justify-between gap-2 text-xs transition">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">COTIZACIÓN</span>
+                                    <span class="font-mono text-[10px] font-bold text-slate-700">${escapeHtml(q.quote_number || '')}</span>
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${stCls}">${escapeHtml(stLbl)}</span>
+                                </div>
+                                <p class="text-slate-700 font-medium mt-1 truncate">${escapeHtml(q.contact_name || '')} · <span class="font-semibold tabular-nums">${escapeHtml(amtTxt)}</span></p>
+                                ${q.notes ? `<p class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(q.notes)}</p>` : ''}
+                            </div>
+                            <span class="text-[10px] text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(formatDateTimeShort(q.updated_at || q.created_at))}</span>
+                        </button>
+                    `;
+                }
+                const item = entry.data;
+                return `
                     <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-start justify-between gap-2 text-xs">
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
@@ -79,8 +190,16 @@ async function loadDashboardSummary() {
                         </div>
                         <span class="text-[10px] text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(formatDateTimeShort(item.created_at))}</span>
                     </div>
-                `).join('');
-            }
+                `;
+            }).join('');
+            updateDashRecentActivityToggleUI();
+        };
+
+        renderDashRecentActivity();
+
+        // 1b. Today's Appointments Card (CORE — top of dashboard)
+        if (typeof loadDashboardTodayAppointments === 'function') {
+            await loadDashboardTodayAppointments();
         }
 
         // 2. Lending Portfolio Dashboard Summary (ONLY when LENDING module is enabled)
@@ -172,6 +291,33 @@ async function loadDashboardSummary() {
         // 3. Broker Pipeline & Commissions Summary (ONLY when BROKER module is enabled)
         if (typeof hasModule === 'function' && hasModule('BROKER') && typeof loadBrokerDashboardSummary === 'function') {
             await loadBrokerDashboardSummary();
+        }
+
+        // 4. Commerce Executive Summary & Recent Quotes (ONLY when COMMERCE module is enabled)
+        if (typeof hasModule === 'function' && hasModule('COMMERCE')) {
+            const commRes = await fetch('/api/commerce/summary');
+            if (commRes.status === 401) {
+                mostrarAuthView();
+                return;
+            }
+            if (commRes.ok) {
+                const commData = await commRes.json();
+                const fmtMxn = (v) => `$${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`;
+                const openPipeEl = document.getElementById('dash-comm-open-pipeline');
+                const openCntEl = document.getElementById('dash-comm-open-count');
+                const wonMonthEl = document.getElementById('dash-comm-won-month');
+                const wonSubEl = document.getElementById('dash-comm-won-sub');
+
+                if (openPipeEl) openPipeEl.innerText = fmtMxn(commData.open_pipeline_amount);
+                if (openCntEl) openCntEl.innerText = String(commData.open_quotes_count ?? 0);
+                if (wonMonthEl) wonMonthEl.innerText = fmtMxn(commData.won_month_amount);
+                if (wonSubEl) {
+                    const wc = Number(commData.won_month_count || 0);
+                    wonSubEl.innerText = `${wc} ${wc === 1 ? 'ganada' : 'ganadas'} en el mes en curso`;
+                }
+                commerceRecentQuotes = Array.isArray(commData.recent_quotes) ? commData.recent_quotes : [];
+                renderDashRecentActivity();
+            }
         }
     } catch (err) {
         console.error('Dashboard summary error:', err);

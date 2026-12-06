@@ -266,8 +266,8 @@ def test_02_module_service_rules_dependencies_assignability_and_lender_identity(
         assert is_module_enabled(db, ids["core_tenant_id"], "CORE") is True
         assert is_module_enabled(db, ids["platform_id"], "CORE") is False
 
-        # Non-assignable future modules rejected (COMMERCE, FINANCING); BROKER is now assignable
-        for non_assignable in ("COMMERCE", "FINANCING"):
+        # Non-assignable future modules rejected (FINANCING); BROKER & COMMERCE are assignable
+        for non_assignable in ("FINANCING",):
             with pytest.raises(ModuleValidationError) as exc_info:
                 validate_module_enable(db, ids["core_tenant_id"], non_assignable)
             assert exc_info.value.error_code == "MODULE_NOT_ASSIGNABLE"

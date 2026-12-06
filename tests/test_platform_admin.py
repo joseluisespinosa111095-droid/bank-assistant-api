@@ -387,10 +387,11 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("GET", f"/api/customers/{cust_id}/documents", {}),
             ("GET", f"/api/customers/{cust_id}/documents/{doc_id}/download", {}),
             ("DELETE", f"/api/customers/{cust_id}/documents/{doc_id}", {}),
-            # Leads & pipeline (7)
+            # Leads & pipeline (9)
             ("GET", "/api/leads", {}),
             ("GET", "/api/leads/calendar?year=2026&month=11", {}),
             ("POST", "/api/leads/calendar", {"json": {"customer_id": cust_id, "activity_type": "CALL", "scheduled_at": f"{today_iso}T10:00:00"}}),
+            ("POST", "/api/leads/calendar/disposition", {"json": {"contact_type": "customer", "contact_id": cust_id, "outcome": "attended"}}),
             ("POST", "/api/leads", {"json": {"full_name": "Unauthorized Lead", "phone_primary": "5577778888", "product_interest": "Personal Loan", "requested_amount_pesos": 5000.0}}),
             ("GET", f"/api/leads/{lead_id}", {}),
             ("PATCH", f"/api/leads/{lead_id}", {"json": {"full_name": "Tampered Lead"}}),
@@ -427,6 +428,15 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("POST", "/api/broker/cases/1/fund", {"json": {"funded_amount_pesos": 50000.0}}),
             ("GET", "/api/broker/commissions", {}),
             ("PATCH", "/api/broker/commissions/1", {"json": {"status": "PAID"}}),
+            # Commerce (8)
+            ("GET", "/api/commerce/summary", {}),
+            ("GET", "/api/commerce/items", {}),
+            ("POST", "/api/commerce/items", {"json": {"name": "Unauthorized Item", "item_type": "service", "unit_price": 100.0}}),
+            ("PATCH", "/api/commerce/items/1", {"json": {"name": "Tampered"}}),
+            ("DELETE", "/api/commerce/items/1", {}),
+            ("GET", "/api/commerce/quotes", {}),
+            ("POST", "/api/commerce/quotes", {"json": {"customer_id": cust_id, "items": [{"description": "Test", "quantity": 1, "unit_price": 100.0}]}}),
+            ("PATCH", "/api/commerce/quotes/1", {"json": {"status": "closed_lost"}}),
             # Dashboard & conversations / assistant (6)
             ("GET", "/api/dashboard/summary", {}),
             ("GET", "/api/conversations", {}),
@@ -435,7 +445,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("DELETE", f"/api/conversations/{conv_id}", {}),
             ("POST", "/chat-ejecutivo", {"json": {"mensaje": "Hola"}}),
         ]
-        assert len(commercial_calls) == 57
+        assert len(commercial_calls) == 66
 
         for method, path, kwargs in commercial_calls:
             req_kwargs = dict(kwargs)
@@ -606,6 +616,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("GET", "/api/leads"),
         ("GET", "/api/leads/calendar"),
         ("POST", "/api/leads/calendar"),
+        ("POST", "/api/leads/calendar/disposition"),
         ("POST", "/api/leads"),
         ("GET", "/api/leads/{lead_id}"),
         ("PATCH", "/api/leads/{lead_id}"),
@@ -640,6 +651,14 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("POST", "/api/broker/cases/{case_id}/fund"),
         ("GET", "/api/broker/commissions"),
         ("PATCH", "/api/broker/commissions/{commission_id}"),
+        ("GET", "/api/commerce/summary"),
+        ("GET", "/api/commerce/items"),
+        ("POST", "/api/commerce/items"),
+        ("PATCH", "/api/commerce/items/{item_id}"),
+        ("DELETE", "/api/commerce/items/{item_id}"),
+        ("GET", "/api/commerce/quotes"),
+        ("POST", "/api/commerce/quotes"),
+        ("PATCH", "/api/commerce/quotes/{quote_id}"),
         ("GET", "/api/dashboard/summary"),
         ("GET", "/api/daily-queue"),
         ("POST", "/api/daily-queue/{entity_type}/{entity_id}/nudge"),

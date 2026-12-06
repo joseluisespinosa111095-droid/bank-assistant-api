@@ -30,6 +30,7 @@
                     "section.loans": "Loans & Servicing",
                     "section.simulator": "Loan Simulator",
                     "section.broker": "Credit Broker",
+                    "section.commerce": "Quotes",
                     "section.perfil": "Profile & Team",
                     "section.ia": "NURA Assistant",
                     "section.platform-orgs": "Organizations",
@@ -665,6 +666,7 @@
                     "section.loans": "Préstamos y Cartera",
                     "section.simulator": "Simulador de Crédito",
                     "section.broker": "Broker de Crédito",
+                    "section.commerce": "Cotizaciones",
                     "section.perfil": "Perfil y Equipo",
                     "section.ia": "Asistente NURA",
                     "section.platform-orgs": "Organizaciones",
@@ -2395,6 +2397,9 @@
                 }
                 if (typeof window.rerenderDailyQueueOnLangChange === 'function') {
                     window.rerenderDailyQueueOnLangChange();
+                }
+                if (typeof window.rerenderCommerceViewsOnLangChange === 'function') {
+                    window.rerenderCommerceViewsOnLangChange();
                 }
                 const iaWelcomeEl = document.querySelector('#chat-messages [data-ia-welcome="true"]');
                 if (iaWelcomeEl && typeof getAssistantWelcomeMessage === 'function') {

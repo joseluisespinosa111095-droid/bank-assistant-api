@@ -15,6 +15,11 @@
         counts: { total: 0, calls: 0, meetings: 0 },
         mountedRoots: new Set(),
         loading: false,
+        todayEvents: [],
+        todayLoaded: false,
+        eventsByKey: new Map(),
+        dispositionTarget: null,
+        dispositionOutcome: 'attended',
         scheduleContactKind: 'lead', // 'lead' | 'customer'
         contactLoadSeq: 0,
     };
@@ -53,6 +58,185 @@
         return `${d.getFullYear()}-${_pad2(d.getMonth() + 1)}-${_pad2(d.getDate())}`;
     }
 
+    const CALENDAR_ALLOWED_ROLES = new Set(['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR', 'OPERATIONS_OFFICER']);
+
+    function _canAccessCalendar() {
+        if (typeof currentUser === 'undefined' || !currentUser || !currentUser.role) return true;
+        return CALENDAR_ALLOWED_ROLES.has(currentUser.role);
+    }
+
+    function _formatTime12h(timeHm, isEs) {
+        const parts = String(timeHm || '').split(':');
+        if (parts.length < 2) return String(timeHm || '—');
+        const h24 = Number(parts[0]);
+        const mins = Number(parts[1]);
+        if (!Number.isFinite(h24) || !Number.isFinite(mins)) return String(timeHm || '—');
+        const isPm = h24 >= 12;
+        const h12 = (h24 % 12) || 12;
+        const suffix = isEs ? (isPm ? 'p.m.' : 'a.m.') : (isPm ? 'PM' : 'AM');
+        return `${h12}:${_pad2(mins)} ${suffix}`;
+    }
+
+    function _normalizeWaDigits(rawPhone) {
+        const digits = String(rawPhone || '').replace(/\D/g, '');
+        if (digits.length < 10 || digits.length > 15) return null;
+        if (digits.length === 10) return `52${digits}`;
+        return digits;
+    }
+
+    function _buildTodayApptWhatsAppUrl(ev, timeLabel, isEs) {
+        const digits = _normalizeWaDigits(ev.phone_primary);
+        if (!digits) return null;
+        const name = (ev.person_name || '').trim() || (isEs ? 'cliente' : 'client');
+        const isMeeting = ev.activity_type === 'MEETING';
+        const msg = isEs
+            ? (isMeeting
+                ? `Hola ${name}, te confirmo nuestra cita de hoy a las ${timeLabel}. ¡Nos vemos pronto!`
+                : `Hola ${name}, te recuerdo nuestra llamada programada para hoy a las ${timeLabel}.`)
+            : (isMeeting
+                ? `Hi ${name}, confirming our in-person appointment today at ${timeLabel}. See you soon!`
+                : `Hi ${name}, friendly reminder of our scheduled call today at ${timeLabel}.`);
+        return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+    }
+
+    function _registerCalEvent(ev) {
+        const contactType = (ev.contact_type === 'customer' || ev.entity_kind === 'CUSTOMER') ? 'customer' : 'lead';
+        const contactId = contactType === 'customer' ? Number(ev.customer_id || 0) : Number(ev.lead_id || 0);
+        const key = `${ev.id || 'ev'}|${contactType}|${contactId}|${ev.date || ''}|${ev.time || ''}`;
+        calState.eventsByKey.set(key, ev);
+        return key;
+    }
+
+    function _tomorrowLocalDateTime(hour = 10) {
+        const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        d.setHours(hour, 0, 0, 0);
+        return `${d.getFullYear()}-${_pad2(d.getMonth() + 1)}-${_pad2(d.getDate())}T${_pad2(d.getHours())}:${_pad2(d.getMinutes())}`;
+    }
+
+    function _filterTodayEvents(events) {
+        const todayIso = _todayLocalIso();
+        return (Array.isArray(events) ? events : [])
+            .filter(ev => ev && ev.date === todayIso)
+            .sort((a, b) => {
+                const ta = String(a.time || '99:99');
+                const tb = String(b.time || '99:99');
+                if (ta !== tb) return ta.localeCompare(tb);
+                return String(a.person_name || '').localeCompare(String(b.person_name || ''));
+            });
+    }
+
+    function renderDashboardTodayAppointments() {
+        const listEl = document.getElementById('dash-today-appts-list');
+        if (!listEl) return;
+
+        const isEs = _isEs();
+        const titleEl = document.getElementById('dash-today-appts-title');
+        const countEl = document.getElementById('dash-today-appts-count');
+        const addBtn = document.getElementById('dash-btn-schedule-appt');
+        const agendaLink = document.getElementById('dash-link-view-agenda');
+
+        if (titleEl) titleEl.innerText = isEs ? 'Citas de Hoy' : "Today's Appointments";
+        if (addBtn) {
+            const canSched = _canAccessCalendar();
+            addBtn.classList.toggle('hidden', !canSched);
+            const sp = addBtn.querySelector('span');
+            if (sp) sp.innerText = isEs ? '+ Agendar' : '+ Schedule';
+        }
+        if (agendaLink) agendaLink.innerText = isEs ? 'Ver Agenda →' : 'View Agenda →';
+
+        const items = _filterTodayEvents(calState.todayEvents);
+        if (countEl) {
+            countEl.innerText = String(items.length);
+            countEl.className = items.length > 0
+                ? 'inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70 text-[11px] font-bold tabular-nums'
+                : 'inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold tabular-nums';
+        }
+
+        if (items.length === 0) {
+            listEl.innerHTML = `<p class="text-xs text-slate-500 py-1">${isEs ? 'Sin citas programadas para hoy.' : 'No appointments scheduled for today.'}</p>`;
+            return;
+        }
+
+        listEl.innerHTML = items.map(ev => {
+            const isMeeting = ev.activity_type === 'MEETING';
+            const isCustomer = (ev.contact_type === 'customer' || ev.entity_kind === 'CUSTOMER');
+            const timeLabel = _formatTime12h(ev.time, isEs);
+            const typeLabel = isMeeting
+                ? (isEs ? 'Cita en Persona' : 'In-Person')
+                : (isEs ? 'Llamada' : 'Call');
+            const typeCls = isMeeting
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                : 'bg-blue-50 text-blue-700 border-blue-200/80';
+            const contactLabel = isCustomer
+                ? (isEs ? 'Cliente' : 'Client')
+                : (isEs ? 'Prospecto' : 'Lead');
+            const contactBadgeCls = isCustomer
+                ? 'bg-violet-50 text-violet-700 border border-violet-200/70'
+                : 'bg-slate-100 text-slate-600 border border-slate-200/70';
+            const notesClean = String(ev.notes || '').trim();
+            const clickHandler = !isCustomer && ev.lead_id
+                ? `openCalendarEventTarget('LEAD', ${Number(ev.lead_id)})`
+                : (ev.customer_id ? `openCalendarEventTarget('CUSTOMER', ${Number(ev.customer_id)})` : '');
+            const waUrl = _buildTodayApptWhatsAppUrl(ev, timeLabel, isEs);
+            const evKey = _registerCalEvent(ev);
+            const canDisp = _canAccessCalendar();
+
+            return `
+                <div data-today-appt-row="true" data-contact-type="${isCustomer ? 'customer' : 'lead'}" data-activity-type="${_esc(ev.activity_type || 'CALL')}" class="py-2.5 first:pt-1 last:pb-0.5 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 text-xs">
+                    <span class="font-semibold text-slate-900 tabular-nums min-w-[76px] shrink-0">${_esc(timeLabel)}</span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold shrink-0 ${typeCls}">${_esc(typeLabel)}</span>
+                    <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap sm:flex-nowrap">
+                        <button type="button" ${clickHandler ? `onclick="${clickHandler}"` : ''} class="font-semibold text-slate-900 hover:text-brand-600 transition truncate text-left">${_esc(ev.person_name || '')}</button>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${contactBadgeCls}">${_esc(contactLabel)}</span>
+                        ${notesClean ? `<span class="text-slate-300 hidden sm:inline shrink-0">·</span><span class="text-slate-500 truncate min-w-0" title="${_esc(notesClean)}">${_esc(notesClean)}</span>` : ''}
+                    </div>
+                    <div class="ml-auto flex items-center gap-1.5 shrink-0">
+                        ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-[11px] font-semibold transition shrink-0" title="${isEs ? 'Enviar WhatsApp' : 'Send WhatsApp'}"><svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.03 2C6.5 2 2 6.49 2 12c0 1.77.46 3.49 1.34 5.01L2 22l5.13-1.34A9.97 9.97 0 0 0 12.03 22C17.56 22 22 17.51 22 12S17.56 2 12.03 2Zm5.82 14.18c-.25.7-1.45 1.33-2.01 1.42-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5-4.38-5.15-4.58-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.52.28-.3.61-.38.81-.38.2 0 .41 0 .59.01.19.01.44-.07.69.53.25.6.86 2.09.93 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.53-.15.15-.31.31-.13.61.18.3.79 1.3 1.7 2.1 1.17 1.04 2.15 1.37 2.45 1.52.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.41-.25.68-.15.28.1 1.77.83 2.07.98.3.15.5.23.58.35.07.13.07.73-.18 1.43Z"/></svg><span>WhatsApp</span></a>` : ''}
+                        ${canDisp ? `<button type="button" data-today-registrar-btn="true" onclick="openCalendarDispositionModal('${_esc(evKey)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200/80 text-[11px] font-semibold transition shrink-0" title="${isEs ? 'Registrar resultado de cita' : 'Record appointment outcome'}"><span>✓</span><span>${isEs ? 'Registrar' : 'Record'}</span></button>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function loadDashboardTodayAppointments() {
+        const listEl = document.getElementById('dash-today-appts-list');
+        if (!listEl) return;
+        if (!_canAccessCalendar()) {
+            calState.todayEvents = [];
+            calState.todayLoaded = true;
+            renderDashboardTodayAppointments();
+            return;
+        }
+        try {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth() + 1;
+            const res = await fetch(`/api/leads/calendar?year=${year}&month=${month}`);
+            if (res.status === 401) {
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                return;
+            }
+            if (res.status === 403) {
+                calState.todayEvents = [];
+                calState.todayLoaded = true;
+                renderDashboardTodayAppointments();
+                return;
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const evs = Array.isArray(data?.events) ? data.events : [];
+            calState.todayEvents = _filterTodayEvents(evs);
+            calState.todayLoaded = true;
+            renderDashboardTodayAppointments();
+        } catch (err) {
+            console.error('Today appointments load error:', err);
+            calState.todayEvents = [];
+            calState.todayLoaded = true;
+            renderDashboardTodayAppointments();
+        }
+    }
+
     async function loadCrmCalendar(targetRootId = null) {
         if (targetRootId) calState.mountedRoots.add(targetRootId);
         calState.loading = true;
@@ -68,6 +252,12 @@
             const data = await res.json();
             calState.events = Array.isArray(data.events) ? data.events : [];
             calState.counts = data.counts || { total: calState.events.length, calls: 0, meetings: 0 };
+            const nowToday = new Date();
+            if (calState.year === nowToday.getFullYear() && calState.month === nowToday.getMonth() + 1) {
+                calState.todayEvents = _filterTodayEvents(calState.events);
+                calState.todayLoaded = true;
+                renderDashboardTodayAppointments();
+            }
         } catch (err) {
             console.error('Calendar load error:', err);
             calState.events = [];
@@ -145,19 +335,21 @@
                 const clickHandler = !isCustomer && ev.lead_id
                     ? `openCalendarEventTarget('LEAD', ${Number(ev.lead_id)})`
                     : (ev.customer_id ? `openCalendarEventTarget('CUSTOMER', ${Number(ev.customer_id)})` : '');
+                const evKey = _registerCalEvent(ev);
+                const canDisp = _canAccessCalendar();
                 return `
-                    <button type="button" onclick="${clickHandler}" data-cal-activity-type="${_esc(ev.activity_type)}" data-cal-contact-type="${isCustomer ? 'customer' : 'lead'}" title="${_esc(contactLabel)} • ${_esc(typeLabel)} • ${_esc(ev.time)} — ${_esc(ev.person_name)} (${_esc(ev.record_number || '')})"
-                        class="w-full text-left px-1.5 py-1 rounded-lg border text-[10px] leading-tight transition flex flex-col gap-0.5 ${pillCls}">
-                        <div class="flex items-center gap-1 min-w-0">
+                    <div data-cal-activity-type="${_esc(ev.activity_type)}" data-cal-contact-type="${isCustomer ? 'customer' : 'lead'}" title="${_esc(contactLabel)} • ${_esc(typeLabel)} • ${_esc(ev.time)} — ${_esc(ev.person_name)} (${_esc(ev.record_number || '')})"
+                        class="w-full text-left px-1.5 py-1 rounded-lg border text-[10px] leading-tight transition flex flex-col gap-1 ${pillCls}">
+                        <button type="button" ${clickHandler ? `onclick="${clickHandler}"` : ''} class="w-full text-left flex items-center gap-1 min-w-0 hover:underline">
                             <span class="shrink-0">${icon}</span>
                             <span class="font-bold truncate">${_esc(ev.person_name)}</span>
                             <span class="ml-auto font-mono text-[10px] opacity-75 shrink-0">${_esc(ev.time)}</span>
-                        </div>
-                        <div class="flex items-center gap-1 min-w-0">
+                        </button>
+                        <div class="flex items-center justify-between gap-1 min-w-0">
                             <span class="text-[9px] font-semibold px-1.5 py-px rounded shrink-0 ${contactBadgeCls}">${_esc(contactLabel)}</span>
-                            ${ev.record_number ? `<span class="font-mono text-[9px] opacity-65 truncate">${_esc(ev.record_number)}</span>` : ''}
+                            ${canDisp ? `<button type="button" data-cal-registrar-btn="true" onclick="openCalendarDispositionModal('${_esc(evKey)}')" class="text-[9px] font-semibold px-1.5 py-px rounded bg-white/85 hover:bg-white text-slate-700 border border-slate-300/70 transition shrink-0" title="${isEs ? 'Registrar resultado de cita' : 'Record outcome'}">✓ ${isEs ? 'Registrar' : 'Record'}</button>` : (ev.record_number ? `<span class="font-mono text-[9px] opacity-65 truncate">${_esc(ev.record_number)}</span>` : '')}
                         </div>
-                    </button>
+                    </div>
                 `;
             }).join('');
 
@@ -167,7 +359,7 @@
                         <span class="text-[11px] font-extrabold ${isToday ? 'inline-flex items-center justify-center h-5 w-5 rounded-full bg-indigo-600 text-white' : 'text-slate-700'}">${dayNum}</span>
                         <button type="button" onclick="openCalendarScheduleModal('${dateIso}')" title="${isEs ? 'Programar actividad este día' : 'Schedule activity on this day'}" class="text-[10px] font-bold text-slate-400 hover:text-indigo-600 px-1 rounded">+</button>
                     </div>
-                    <div class="space-y-1 overflow-y-auto max-h-[82px] pr-0.5">
+                    <div class="space-y-1 overflow-y-auto max-h-[104px] pr-0.5">
                         ${itemsHtml}
                     </div>
                 </div>
@@ -385,6 +577,7 @@
                     calState.month = Number(dtVal.slice(5, 7));
                 }
                 await loadCrmCalendar();
+                await loadDashboardTodayAppointments();
                 if (typeof loadDailyQueue === 'function') loadDailyQueue();
                 if (contactKind === 'lead' && typeof loadLeads === 'function') loadLeads(currentLeadsPage || 1);
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
@@ -395,11 +588,256 @@
         });
     }
 
+    function selectCalendarDispositionOutcome(outcome) {
+        const valid = ['attended', 'no_show', 'rescheduled', 'cancelled'];
+        const chosen = valid.includes(outcome) ? outcome : 'attended';
+        calState.dispositionOutcome = chosen;
+
+        const styles = {
+            attended: 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500/30',
+            no_show: 'border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500/30',
+            rescheduled: 'border-brand-600 bg-blue-50 text-blue-900 ring-1 ring-brand-600/30',
+            cancelled: 'border-slate-500 bg-slate-100 text-slate-900 ring-1 ring-slate-400/40',
+        };
+        const inactive = 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700';
+
+        valid.forEach(opt => {
+            const btn = document.getElementById(`cdm-opt-${opt}`);
+            if (!btn) return;
+            const isSel = opt === chosen;
+            btn.className = `p-3 rounded-xl border text-left transition flex items-center gap-2 font-semibold ${isSel ? styles[opt] : inactive}`;
+            btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
+        });
+
+        const resWrap = document.getElementById('cdm-reschedule-wrap');
+        const resInput = document.getElementById('cdm-next-action-at');
+        const isResched = chosen === 'rescheduled';
+        if (resWrap) resWrap.classList.toggle('hidden', !isResched);
+        if (resInput) {
+            resInput.required = isResched;
+            if (isResched && !resInput.value) {
+                resInput.value = _tomorrowLocalDateTime(10);
+            }
+        }
+    }
+
+    function openCalendarDispositionModal(eventKey) {
+        const ev = calState.eventsByKey.get(eventKey);
+        const modal = document.getElementById('calendar-disposition-modal');
+        if (!ev || !modal) return;
+
+        const isEs = _isEs();
+        const isCustomer = (ev.contact_type === 'customer' || ev.entity_kind === 'CUSTOMER');
+        const contactType = isCustomer ? 'customer' : 'lead';
+        const contactId = isCustomer ? Number(ev.customer_id) : Number(ev.lead_id);
+        if (!Number.isSafeInteger(contactId) || contactId <= 0) return;
+
+        calState.dispositionTarget = {
+            contact_type: contactType,
+            contact_id: contactId,
+            interaction_id: ev.interaction_id ? Number(ev.interaction_id) : null,
+            activity_type: ev.activity_type || 'CALL',
+            person_name: ev.person_name || '',
+            date: ev.date || '',
+            time: ev.time || '',
+            phone_primary: ev.phone_primary || '',
+        };
+
+        const nameEl = document.getElementById('cdm-contact-name');
+        const badgeEl = document.getElementById('cdm-contact-badge');
+        const metaEl = document.getElementById('cdm-meta-line');
+        const noteEl = document.getElementById('cdm-note');
+        const resInput = document.getElementById('cdm-next-action-at');
+        const errBox = document.getElementById('cdm-error');
+
+        if (nameEl) nameEl.innerText = ev.person_name || '—';
+        if (badgeEl) {
+            badgeEl.innerText = isCustomer ? (isEs ? 'Cliente' : 'Client') : (isEs ? 'Prospecto' : 'Lead');
+            badgeEl.className = isCustomer
+                ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/70 shrink-0'
+                : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 shrink-0';
+        }
+        if (metaEl) {
+            const typeLbl = ev.activity_type === 'MEETING'
+                ? (isEs ? 'Cita en Persona' : 'In-Person')
+                : (isEs ? 'Llamada' : 'Call');
+            const timeLbl = _formatTime12h(ev.time, isEs);
+            metaEl.innerText = `${typeLbl} · ${timeLbl}${ev.date ? ` · ${ev.date}` : ''}`;
+        }
+
+        if (noteEl) noteEl.value = '';
+        if (resInput) resInput.value = _tomorrowLocalDateTime(10);
+        if (errBox) errBox.classList.add('hidden');
+
+        document.getElementById('cdm-form-view')?.classList.remove('hidden');
+        document.getElementById('cdm-post-view')?.classList.add('hidden');
+
+        selectCalendarDispositionOutcome('attended');
+        modal.classList.remove('hidden');
+    }
+
+    function closeCalendarDispositionModal() {
+        document.getElementById('calendar-disposition-modal')?.classList.add('hidden');
+        calState.dispositionTarget = null;
+    }
+
+    function launchCommerceQuoteFromDisposition() {
+        const target = calState.dispositionTarget;
+        closeCalendarDispositionModal();
+        if (!target || typeof openCommerceQuoteModal !== 'function') return;
+        openCommerceQuoteModal(target.contact_type, target.contact_id);
+    }
+
+    async function handleCalendarDispositionSubmit(e) {
+        e.preventDefault();
+        const target = calState.dispositionTarget;
+        if (!target) return;
+
+        const errBox = document.getElementById('cdm-error');
+        const btn = document.getElementById('cdm-submit-btn');
+        errBox?.classList.add('hidden');
+
+        const outcome = calState.dispositionOutcome || 'attended';
+        const note = (document.getElementById('cdm-note')?.value || '').trim();
+        const nextActionAt = (document.getElementById('cdm-next-action-at')?.value || '').trim();
+
+        if (outcome === 'rescheduled' && !nextActionAt) {
+            if (errBox) {
+                errBox.innerText = 'Selecciona la nueva fecha y hora para reprogramar.';
+                errBox.classList.remove('hidden');
+            }
+            return;
+        }
+
+        const payload = {
+            contact_type: target.contact_type,
+            contact_id: target.contact_id,
+            outcome,
+            note: note || null,
+            next_action_at: outcome === 'rescheduled' ? nextActionAt : null,
+            interaction_id: target.interaction_id || null,
+            activity_type: target.activity_type || null,
+        };
+
+        await NuraUI.withButtonLoading(btn, 'Guardando...', async () => {
+            try {
+                const res = await fetch('/api/leads/calendar/disposition', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': typeof getCookie === 'function' ? getCookie('csrf_token') : '',
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo registrar el resultado.');
+                }
+
+                // Refresh Today's Appointments, Agenda, Dashboard Recent Activity, and Daily Queue live
+                await Promise.all([
+                    loadDashboardTodayAppointments(),
+                    loadCrmCalendar(),
+                    typeof loadDashboardSummary === 'function' ? loadDashboardSummary() : Promise.resolve(),
+                    typeof loadDailyQueue === 'function' ? loadDailyQueue() : Promise.resolve(),
+                ]);
+                if (target.contact_type === 'lead' && typeof loadLeads === 'function') {
+                    loadLeads(typeof currentLeadsPage !== 'undefined' ? (currentLeadsPage || 1) : 1);
+                }
+
+                const hasCommerce = typeof hasModule === 'function' && hasModule('COMMERCE') && typeof openCommerceQuoteModal === 'function';
+
+                if (outcome === 'attended' && hasCommerce) {
+                    _showDispositionPostActions({
+                        tone: 'emerald',
+                        title: 'Resultado registrado: Asistió',
+                        subtitle: `La actividad de ${target.person_name} se guardó en el historial. ¿Deseas crearle una cotización ahora?`,
+                        showCreateQuote: true,
+                        waUrl: null,
+                        waPreview: null,
+                    });
+                    NuraUI.toast('Cita marcada como completada', { type: 'success' });
+                    return;
+                }
+
+                if (outcome === 'no_show') {
+                    _showDispositionPostActions({
+                        tone: 'amber',
+                        title: 'Resultado registrado: No asistió',
+                        subtitle: data.whatsapp_url
+                            ? `La inasistencia de ${target.person_name} quedó en el historial. Puedes enviarle un WhatsApp para reagendar:`
+                            : `La inasistencia de ${target.person_name} quedó en el historial. Este contacto no tiene teléfono registrado para WhatsApp.`,
+                        showCreateQuote: false,
+                        waUrl: data.whatsapp_url || null,
+                        waPreview: data.whatsapp_message || null,
+                    });
+                    NuraUI.toast('Inasistencia registrada en el historial', { type: 'info' });
+                    return;
+                }
+
+                closeCalendarDispositionModal();
+                const toastMsg = outcome === 'attended'
+                    ? 'Cita marcada como completada'
+                    : (outcome === 'rescheduled'
+                        ? 'Cita reprogramada correctamente'
+                        : 'Cita cancelada y registrada en el historial');
+                NuraUI.toast(toastMsg, { type: 'success' });
+            } catch (err) {
+                if (errBox) {
+                    errBox.innerText = err.message || 'Error al guardar el resultado.';
+                    errBox.classList.remove('hidden');
+                }
+            }
+        });
+    }
+
+    function _showDispositionPostActions({ tone, title, subtitle, showCreateQuote, waUrl, waPreview }) {
+        document.getElementById('cdm-form-view')?.classList.add('hidden');
+        document.getElementById('cdm-post-view')?.classList.remove('hidden');
+
+        const banner = document.getElementById('cdm-post-banner');
+        const titleEl = document.getElementById('cdm-post-title');
+        const subEl = document.getElementById('cdm-post-subtitle');
+        const waBox = document.getElementById('cdm-post-wa-preview');
+        const quoteBtn = document.getElementById('cdm-post-create-quote-btn');
+        const waLink = document.getElementById('cdm-post-wa-link');
+
+        if (banner) {
+            banner.className = tone === 'amber'
+                ? 'rounded-2xl p-3.5 border bg-amber-50/70 border-amber-200 space-y-1'
+                : 'rounded-2xl p-3.5 border bg-emerald-50/70 border-emerald-200 space-y-1';
+        }
+        if (titleEl) titleEl.innerText = title || 'Resultado registrado';
+        if (subEl) subEl.innerText = subtitle || '';
+
+        if (waBox) {
+            if (waPreview) {
+                waBox.innerText = `“${waPreview}”`;
+                waBox.classList.remove('hidden');
+            } else {
+                waBox.classList.add('hidden');
+            }
+        }
+        if (quoteBtn) quoteBtn.classList.toggle('hidden', !showCreateQuote);
+        if (waLink) {
+            if (waUrl) {
+                waLink.href = waUrl;
+                waLink.classList.remove('hidden');
+            } else {
+                waLink.href = '#';
+                waLink.classList.add('hidden');
+            }
+        }
+    }
+
     function rerenderCalendarOnLangChange() {
         renderAllMountedCalendars();
+        renderDashboardTodayAppointments();
     }
 
     window.loadCrmCalendar = loadCrmCalendar;
+    window.loadDashboardTodayAppointments = loadDashboardTodayAppointments;
+    window.renderDashboardTodayAppointments = renderDashboardTodayAppointments;
     window.changeCrmCalendarMonth = changeCrmCalendarMonth;
     window.goCrmCalendarToday = goCrmCalendarToday;
     window.setCrmCalendarFilter = setCrmCalendarFilter;
@@ -408,5 +846,10 @@
     window.openCalendarScheduleModal = openCalendarScheduleModal;
     window.closeCalendarScheduleModal = closeCalendarScheduleModal;
     window.handleCalendarScheduleSubmit = handleCalendarScheduleSubmit;
+    window.openCalendarDispositionModal = openCalendarDispositionModal;
+    window.closeCalendarDispositionModal = closeCalendarDispositionModal;
+    window.selectCalendarDispositionOutcome = selectCalendarDispositionOutcome;
+    window.handleCalendarDispositionSubmit = handleCalendarDispositionSubmit;
+    window.launchCommerceQuoteFromDisposition = launchCommerceQuoteFromDisposition;
     window.rerenderCalendarOnLangChange = rerenderCalendarOnLangChange;
 })();

@@ -593,9 +593,13 @@
         'broker-lender-modal': 'closeBrokerLenderModal',
         'broker-case-modal': 'closeBrokerCaseModal',
         'broker-submission-modal': 'closeBrokerSubmissionModal',
+        'commerce-quote-modal': 'closeCommerceQuoteModal',
+        'commerce-status-modal': 'closeCommerceStatusModal',
+        'commerce-catalog-modal': 'closeCommerceCatalogModal',
         'broker-fund-modal': 'closeBrokerFundModal',
         'broker-commission-modal': 'closeBrokerCommissionModal',
-        'calendar-schedule-modal': 'closeCalendarScheduleModal'
+        'calendar-schedule-modal': 'closeCalendarScheduleModal',
+        'calendar-disposition-modal': 'closeCalendarDispositionModal'
     });
 
     function getEffectiveModalZIndex(el) {

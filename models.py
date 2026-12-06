@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy import (
-    Column, Integer, BigInteger, String, Text,
+    Column, Integer, BigInteger, Numeric, String, Text,
     DateTime, Date, Boolean, JSON, ForeignKey, ForeignKeyConstraint,
     PrimaryKeyConstraint, UniqueConstraint, CheckConstraint, Index,
     event, text, inspect, LargeBinary, true, false
@@ -1366,3 +1367,135 @@ class FollowUpLogModel(Base):
         primaryjoin="and_(FollowUpLogModel.tenant_id==UserModel.tenant_id, FollowUpLogModel.user_id==UserModel.id)",
         overlaps="tenant",
     )
+
+
+# =========================================================================
+# NURA COMMERCE MODULE (ENTREGA 1: CATALOGO LIGERO + COTIZADOR WHATSAPP)
+# =========================================================================
+class CommerceItemModel(Base):
+    __tablename__ = "commerce_items"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    name = Column(String(180), nullable=False)
+    item_type = Column(String(20), default="service", server_default="service", nullable=False)
+    unit_price = Column(Numeric(12, 2), nullable=False)
+    description = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True, server_default=true(), nullable=False, index=True)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_commerce_items_tenant_id_id"),
+        CheckConstraint("length(trim(name)) >= 1", name="ck_commerce_items_name_non_empty"),
+        CheckConstraint("item_type IN ('service', 'product')", name="ck_commerce_items_type_valid"),
+        CheckConstraint("unit_price >= 0", name="ck_commerce_items_unit_price_non_negative"),
+    )
+
+    tenant = relationship("TenantModel")
+
+
+class CommerceQuoteModel(Base):
+    __tablename__ = "commerce_quotes"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    quote_number = Column(String(24), index=True, nullable=False)
+    lead_id = Column(Integer, index=True, nullable=True)
+    customer_id = Column(Integer, index=True, nullable=True)
+    status = Column(String(20), default="quoted", server_default="quoted", index=True, nullable=False)
+    total_amount = Column(Numeric(12, 2), default=Decimal("0.00"), server_default="0.00", nullable=False)
+    next_action_at = Column(DateTime(timezone=True), index=True, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_commerce_quotes_tenant_id_id"),
+        UniqueConstraint("tenant_id", "quote_number", name="uq_commerce_quotes_tenant_quote_number"),
+        ForeignKeyConstraint(
+            ["tenant_id", "lead_id"],
+            ["leads.tenant_id", "leads.id"],
+            ondelete="RESTRICT",
+            name="fk_commerce_quotes_tenant_lead",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "customer_id"],
+            ["customers.tenant_id", "customers.id"],
+            ondelete="RESTRICT",
+            name="fk_commerce_quotes_tenant_customer",
+        ),
+        CheckConstraint(
+            "(lead_id IS NOT NULL AND customer_id IS NULL) OR (lead_id IS NULL AND customer_id IS NOT NULL)",
+            name="ck_commerce_quotes_single_contact",
+        ),
+        CheckConstraint(
+            "status IN ('quoted', 'follow_up', 'closed_won', 'closed_lost')",
+            name="ck_commerce_quotes_status_valid",
+        ),
+        CheckConstraint("total_amount >= 0", name="ck_commerce_quotes_total_non_negative"),
+        CheckConstraint(
+            "status NOT IN ('quoted', 'follow_up') OR next_action_at IS NOT NULL",
+            name="ck_commerce_quotes_open_requires_next_action",
+        ),
+    )
+
+    tenant = relationship("TenantModel")
+    items = relationship(
+        "CommerceQuoteItemModel",
+        back_populates="quote",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="CommerceQuoteItemModel.id.asc()",
+    )
+
+
+class CommerceQuoteItemModel(Base):
+    __tablename__ = "commerce_quote_items"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    quote_id = Column(
+        Integer,
+        ForeignKey("commerce_quotes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    item_id = Column(
+        Integer,
+        ForeignKey("commerce_items.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    description = Column(String(255), nullable=False)
+    quantity = Column(Numeric(12, 2), default=Decimal("1.00"), server_default="1", nullable=False)
+    unit_price = Column(Numeric(12, 2), nullable=False)
+    subtotal = Column(Numeric(12, 2), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("length(trim(description)) >= 1", name="ck_commerce_quote_items_desc_non_empty"),
+        CheckConstraint("quantity > 0", name="ck_commerce_quote_items_qty_positive"),
+        CheckConstraint("unit_price >= 0", name="ck_commerce_quote_items_unit_price_non_negative"),
+        CheckConstraint("subtotal >= 0", name="ck_commerce_quote_items_subtotal_non_negative"),
+    )
+
+    quote = relationship("CommerceQuoteModel", back_populates="items")
+    catalog_item = relationship("CommerceItemModel")
