@@ -73,7 +73,7 @@
                     const isOrigOpen = origModal && !origModal.classList.contains('hidden');
                     resolvedMethod = isOrigOpen
                         ? (document.getElementById('lo-interest-method')?.value || 'FLAT_ORIGINAL_PRINCIPAL')
-                        : (document.getElementById('sim-interest-method')?.value || 'FLAT_ORIGINAL_PRINCIPAL');
+                        : (document.getElementById('sim-interest-method')?.value || 'DECLINING_BALANCE');
                 }
                 const method = String(resolvedMethod).trim().toUpperCase() === 'DECLINING_BALANCE'
                     ? 'DECLINING_BALANCE'

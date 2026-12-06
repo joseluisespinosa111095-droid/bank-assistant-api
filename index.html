@@ -24,7 +24,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261206-wl1">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261206-sim3">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -341,9 +341,6 @@
                                 </button>
                                 <button type="button" id="top-btn-new-customer" data-responsive-display="true" onclick="openCustomerFormModal('create')" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
                                     <span>+ New Customer</span>
-                                </button>
-                                <button type="button" id="top-btn-simulator" data-responsive-display="true" onclick="switchTab('simulator')" class="lending-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
-                                    <span id="top-btn-simulator-label">Loan Simulator</span>
                                 </button>
                                 <button type="button" id="top-btn-new-broker-case" data-responsive-display="true" onclick="openBrokerCaseModal()" class="broker-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">
                                     <span>+ Broker Case</span>
@@ -2074,11 +2071,50 @@
                         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                             <div class="lg:col-span-5 fintech-card p-5 bg-white space-y-4 no-print">
                                 <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
-                                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Editable Simulation Parameters</h3>
-                                    <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">MXN Exact Cents</span>
+                                    <h3 id="sim-params-heading" class="text-xs font-bold text-slate-900 uppercase tracking-wider">Parameters</h3>
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                                    <div class="sm:col-span-2">
+                                        <label id="sim-concept-label" for="sim-concept" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Product or Service</label>
+                                        <input type="text" id="sim-concept" maxlength="140" placeholder="Tratamiento de ortodoncia, juego de llantas..." oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-medium">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label id="sim-client-label" for="sim-client-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Client / Patient</label>
+                                        <input type="text" id="sim-client-name" maxlength="120" placeholder="Nombre del cliente" oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-medium">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label id="sim-principal-label" for="sim-principal" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Amount (MXN)</label>
+                                        <input type="number" id="sim-principal" value="50000" min="100" max="10000000" step="500" oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
+                                    </div>
+                                    <div>
+                                        <label id="sim-months-label" for="sim-interest-months" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Term (Months)</label>
+                                        <select id="sim-interest-months" onchange="handleSimulatorTermChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold border-blue-300 bg-blue-50/30 text-slate-900">
+                                            <option value="3">3 meses</option>
+                                            <option value="6">6 meses</option>
+                                            <option value="9">9 meses</option>
+                                            <option value="12" selected>12 meses</option>
+                                            <option value="18">18 meses</option>
+                                            <option value="24">24 meses</option>
+                                            <option value="36">36 meses</option>
+                                            <option value="48">48 meses</option>
+                                            <option value="60">60 meses</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label id="sim-rate-label" for="sim-monthly-rate" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Monthly Rate (%)</label>
+                                        <select id="sim-monthly-rate" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold text-slate-900">
+                                            <option value="0">0% (Sin intereses)</option>
+                                            <option value="0.5">0.5%</option>
+                                            <option value="1" selected>1%</option>
+                                            <option value="1.5">1.5%</option>
+                                            <option value="2">2%</option>
+                                            <option value="2.5">2.5%</option>
+                                            <option value="3">3%</option>
+                                            <option value="4">4%</option>
+                                            <option value="5">5%</option>
+                                        </select>
+                                    </div>
                                     <div id="sim-frequency-wrap" class="hidden sm:col-span-2">
                                         <label id="sim-frequency-label" for="sim-payment-frequency" class="block text-[11px] font-bold text-brand-700 uppercase mb-1">Frecuencia de Pago</label>
                                         <select id="sim-payment-frequency" onchange="handleSimulatorFrequencyChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold border-brand-300 bg-blue-50/30 text-slate-900">
@@ -2087,102 +2123,77 @@
                                             <option value="weekly">Semanal</option>
                                         </select>
                                     </div>
-                                    <div>
-                                        <label for="sim-product" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Credit Product</label>
-                                        <select id="sim-product" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                            <option value="Personal Loan">Personal Loan</option>
-                                            <option value="Business Loan">Business Loan</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="sim-interest-method" class="block text-[11px] font-bold text-indigo-800 uppercase mb-1">Interest Calculation Method</label>
-                                        <select id="sim-interest-method" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold border-indigo-300 bg-indigo-50/40 text-indigo-950">
-                                            <option value="FLAT_ORIGINAL_PRINCIPAL">Tasa Global / Flat (Capital Original)</option>
-                                            <option value="DECLINING_BALANCE">Saldos Insolutos (Pagos Fijos / Francés)</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="sim-principal" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Loan Amount (MXN)</label>
-                                        <input type="number" id="sim-principal" value="50000" min="1000" max="10000000" step="500" oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
-                                    </div>
-                                    <div>
-                                        <label for="sim-monthly-rate" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Monthly Rate (%)</label>
-                                        <input type="number" id="sim-monthly-rate" value="10" min="0" max="100" step="0.5" oninput="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
-                                    </div>
-                                    <div>
-                                        <label for="sim-interest-months" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Loan Term (Months)</label>
-                                        <input type="number" id="sim-interest-months" value="4" min="1" max="60" step="1" oninput="handleSimulatorTermChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold border-blue-300 bg-blue-50/30">
-                                    </div>
-                                    <div>
-                                        <label id="sim-term-count-label" for="sim-term-weeks" class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Weekly Payments (Auto Calendar)</label>
-                                        <input type="number" id="sim-term-weeks" value="16" min="1" max="120" step="1" readonly tabindex="-1" class="w-full rounded-xl p-2.5 text-xs font-bold font-mono bg-slate-100 border border-slate-200 text-slate-600 cursor-not-allowed select-none">
-                                    </div>
-                                    <div>
-                                        <label for="sim-start-date" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Start Date</label>
-                                        <input type="date" id="sim-start-date" onchange="handleStartDateChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs">
-                                    </div>
-                                    <div>
-                                        <label for="sim-first-payment-date" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">First Payment Date</label>
-                                        <input type="date" id="sim-first-payment-date" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs">
+                                    <input type="hidden" id="sim-term-weeks" value="12">
+                                </div>
+
+                                <div class="border-t border-slate-100 pt-3">
+                                    <button type="button" id="sim-advanced-toggle" onclick="toggleSimulatorAdvanced()" aria-expanded="false" aria-controls="sim-advanced-panel" class="w-full flex items-center justify-between py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+                                        <span id="sim-advanced-toggle-label">Opciones avanzadas</span>
+                                        <span id="sim-advanced-toggle-chevron" class="text-[11px] font-bold text-slate-400">▾</span>
+                                    </button>
+                                    <div id="sim-advanced-panel" class="hidden pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                                        <div>
+                                            <label for="sim-product" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Credit Product</label>
+                                            <select id="sim-product" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
+                                                <option value="Personal Loan">Personal Loan</option>
+                                                <option value="Business Loan">Business Loan</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="sim-interest-method" class="block text-[11px] font-bold text-indigo-800 uppercase mb-1">Interest Calculation Method</label>
+                                            <select id="sim-interest-method" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold border-indigo-300 bg-indigo-50/40 text-indigo-950">
+                                                <option value="DECLINING_BALANCE" selected>Saldos Insolutos (Pagos Fijos / Francés)</option>
+                                                <option value="FLAT_ORIGINAL_PRINCIPAL">Tasa Global / Flat (Capital Original)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="sim-start-date" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Start Date</label>
+                                            <input type="date" id="sim-start-date" onchange="handleStartDateChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs">
+                                        </div>
+                                        <div>
+                                            <label for="sim-first-payment-date" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">First Payment Date</label>
+                                            <input type="date" id="sim-first-payment-date" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="lg:col-span-7 space-y-4">
                                 <div class="fintech-card p-5 bg-white space-y-4">
-                                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                                        <div>
+                                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                                        <div class="min-w-0">
                                             <h3 id="sim-summary-heading" class="text-sm font-bold text-slate-900">Simulation Financial Summary</h3>
-                                            <p class="text-[11px] text-slate-500" id="sim-summary-subtitle">Personal Loan • Flat Interest on Original Principal</p>
+                                            <p class="text-[11px] text-slate-500 mt-0.5 truncate" id="sim-summary-subtitle">Personal Loan • Declining Balance / French Amortization (MXN)</p>
                                         </div>
-                                        <span class="text-xs font-extrabold text-blue-700 bg-blue-50 px-3 py-1 rounded-xl" id="sim-regular-payment-pill">$4,375.00 MXN / week</span>
+                                        <span class="shrink-0 text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-full" id="sim-rate-pill">1% mensual</span>
                                     </div>
 
-                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Original Principal</p>
-                                            <p id="sum-principal" class="text-sm font-extrabold text-slate-900 mt-0.5">$50,000.00 MXN</p>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                        <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200">
+                                            <p id="sum-regular-payment-label" class="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Regular Monthly Payment</p>
+                                            <p id="sum-regular-payment" class="text-lg font-extrabold text-blue-900 mt-1 tabular-nums">$4,442.44 MXN</p>
+                                            <p id="sim-regular-payment-sub" class="text-[11px] text-blue-700/80 mt-0.5 font-medium">/ mes</p>
                                         </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Monthly Flat Rate</p>
-                                            <p id="sum-rate" class="text-sm font-extrabold text-slate-900 mt-0.5">10.00% ($5,000.00/mo)</p>
+                                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+                                            <p id="sum-total-repay-label" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total to Pay</p>
+                                            <p id="sum-total-repayment" class="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">$53,309.25 MXN</p>
+                                            <p id="sum-total-repay-sub" class="text-[11px] text-slate-500 mt-0.5">12 pagos mensuales</p>
                                         </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Total Interest (<span id="sum-months-count">4</span> Periods)</p>
-                                            <p id="sum-total-interest" class="text-sm font-extrabold text-amber-700 mt-0.5">$20,000.00 MXN</p>
-                                        </div>
-                                        <div class="p-3 rounded-xl bg-blue-50/60 border border-blue-200">
-                                            <p class="text-[10px] font-bold text-blue-700 uppercase">Total Repayment</p>
-                                            <p id="sum-total-repayment" class="text-sm font-extrabold text-blue-900 mt-0.5">$70,000.00 MXN</p>
-                                        </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p id="sum-regular-payment-label" class="text-[10px] font-bold text-slate-400 uppercase">Regular Weekly Payment</p>
-                                            <p id="sum-regular-payment" class="text-sm font-extrabold text-slate-900 mt-0.5">$4,375.00 MXN</p>
-                                        </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Final Installment (#<span id="sum-inst-count">16</span>)</p>
-                                            <p id="sum-final-payment" class="text-sm font-extrabold text-slate-900 mt-0.5">$4,375.00 MXN</p>
-                                        </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Installments</p>
-                                            <p id="sum-term-freq" class="font-bold text-slate-800 mt-0.5">16 Weekly Installments</p>
-                                        </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">First Payment Date</p>
-                                            <p id="sum-first-date" class="font-bold text-slate-800 mt-0.5">—</p>
-                                        </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Estimated Payoff Date</p>
-                                            <p id="sum-payoff-date" class="font-bold text-emerald-700 mt-0.5">—</p>
+                                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+                                            <p id="sum-total-interest-label" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Interest</p>
+                                            <p id="sum-total-interest" class="text-lg font-extrabold text-slate-800 mt-1 tabular-nums">$3,309.25 MXN</p>
+                                            <p id="sum-total-interest-sub" class="text-[11px] text-slate-500 mt-0.5">Tasa 1% mensual</p>
                                         </div>
                                     </div>
 
-                                    <div id="sim-disclosure-box" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 space-y-1 leading-relaxed">
-                                        <p class="font-bold">Calculation Method & Calendar Assumption Disclosure:</p>
-                                        <p>
-                                            <span id="sim-disclosure-interest-line">• <strong>Flat Interest on Original Principal:</strong> Monthly interest is calculated strictly on the original principal (Original Principal × Monthly Rate) and does not decrease as principal is amortized.<br></span>
-                                            <span id="sim-disclosure-calendar-line">• <strong>Weeks vs. Calendar Months Notice:</strong> This scenario models <span id="disc-months">4</span> full contractual monthly interest periods distributed across <span id="disc-weeks">16</span> weekly installments.</span>
-                                        </p>
+                                    <div id="sim-meta-bar" class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+                                        <span><span id="sim-meta-capital-lbl">Capital:</span> <strong id="sum-principal" class="text-slate-700 font-semibold">$50,000.00 MXN</strong></span>
+                                        <span class="text-slate-300" aria-hidden="true">·</span>
+                                        <strong id="sum-term-freq" class="text-slate-700 font-semibold">12 pagos mensuales</strong>
+                                        <span class="text-slate-300" aria-hidden="true">·</span>
+                                        <span><span id="sim-meta-first-lbl">Primer pago:</span> <strong id="sum-first-date" class="text-slate-700 font-semibold">—</strong></span>
+                                        <span class="text-slate-300" aria-hidden="true">·</span>
+                                        <span><span id="sim-meta-payoff-lbl">Liquidación:</span> <strong id="sum-payoff-date" class="text-emerald-700 font-semibold">—</strong></span>
                                     </div>
                                 </div>
 
@@ -2199,7 +2210,7 @@
                                                     <th class="py-2 px-3 text-right">Principal</th>
                                                     <th class="py-2 px-3 text-right">Monthly Rate</th>
                                                     <th class="py-2 px-3 text-center">Term / Periods</th>
-                                                    <th id="sim-comp-pay-col" class="py-2 px-3 text-right">Weekly Payment</th>
+                                                    <th id="sim-comp-pay-col" class="py-2 px-3 text-right">Monthly Payment</th>
                                                     <th class="py-2 px-3 text-right">Total Interest</th>
                                                     <th class="py-2 px-3 text-right">Total Repayment</th>
                                                 </tr>
@@ -2212,11 +2223,11 @@
                         </div>
 
                         <div class="fintech-card bg-white overflow-hidden">
-                            <div class="p-4 sm:px-5 border-b border-slate-100 flex items-center justify-between">
-                                <h3 id="sim-table-heading" class="text-sm font-bold text-slate-900">Amortization Schedule Table</h3>
-                                <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-1 rounded-full">✓ Cent-Exact Invariant Verified</span>
-                            </div>
-                            <div class="overflow-x-auto">
+                            <button type="button" id="sim-schedule-toggle" onclick="toggleSimulatorSchedule()" aria-expanded="false" aria-controls="sim-schedule-collapse-body" class="w-full p-4 sm:px-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition text-left">
+                                <h3 id="sim-table-heading" class="text-sm font-bold text-slate-900">Payment Schedule</h3>
+                                <span id="sim-schedule-toggle-label" class="text-xs font-semibold text-brand-700 shrink-0 no-print">Ver calendario de pagos (12 cuotas) ▾</span>
+                            </button>
+                            <div id="sim-schedule-collapse-body" class="hidden border-t border-slate-100 overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs">
                                     <thead>
                                         <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -5085,15 +5096,15 @@
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
     <script src="/static/js/00-ui-kit.js?v=20261206-disp1"></script>
-    <script src="/static/js/01-financial-engine.js?v=20261206-sim1"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261206-sim1"></script>
+    <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261206-sim2"></script>
     <script src="/static/js/03-core-auth.js?v=20261206-sim1"></script>
-    <script src="/static/js/04-platform.js?v=20261206-wl1"></script>
+    <script src="/static/js/04-platform.js?v=20261206-sim3"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261206-hyb1"></script>
     <script src="/static/js/06-leads.js?v=20261128-uxd"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261206-wl1"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261206-sim2"></script>
     <script src="/static/js/08-team-assistant.js?v=20261128-uxa"></script>
-    <script src="/static/js/09-extensions.js?v=20261206-wl1"></script>
+    <script src="/static/js/09-extensions.js?v=20261206-sim2"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261206-disp1"></script>

@@ -246,7 +246,6 @@ def test_02_headless_chrome_visibility_matrix_and_zero_network_leakage():
         document.getElementById('customer-detail-view')?.classList.remove('hidden');
 
         const lendingIds = [
-            'top-btn-simulator',
             'cd-qs-balance-sep',
             'cd-qs-balance-wrap',
             'side-btn-loans',

@@ -2247,9 +2247,55 @@
         }
 
         let simulatorFrequencyInitializedForHybrid = false;
+        let simulatorAdvancedOpen = false;
+        let simulatorScheduleOpen = false;
+
+        function formatSimulatorRatePercent(rate) {
+            const num = Number(rate);
+            if (!Number.isFinite(num) || num <= 0) return '0';
+            return Number.isInteger(num) ? String(num) : String(parseFloat(num.toFixed(2)));
+        }
+
+        function syncSimulatorCollapsibleUI(installmentsCount = null) {
+            const advPanel = document.getElementById('sim-advanced-panel');
+            const advToggle = document.getElementById('sim-advanced-toggle');
+            const advLabel = document.getElementById('sim-advanced-toggle-label');
+            const advChevron = document.getElementById('sim-advanced-toggle-chevron');
+            if (advPanel) advPanel.classList.toggle('hidden', !simulatorAdvancedOpen);
+            if (advToggle) advToggle.setAttribute('aria-expanded', simulatorAdvancedOpen ? 'true' : 'false');
+            if (advLabel && typeof t === 'function') advLabel.innerText = t('sim.params.advanced');
+            if (advChevron) advChevron.innerText = simulatorAdvancedOpen ? '▴' : '▾';
+
+            const schedBody = document.getElementById('sim-schedule-collapse-body');
+            const schedToggle = document.getElementById('sim-schedule-toggle');
+            const schedLabel = document.getElementById('sim-schedule-toggle-label');
+            const count = installmentsCount !== null
+                ? installmentsCount
+                : (currentSimulationResult ? currentSimulationResult.installmentsCount : (parseInt(document.getElementById('sim-term-weeks')?.value || '12', 10) || 12));
+            if (schedBody) schedBody.classList.toggle('hidden', !simulatorScheduleOpen);
+            if (schedToggle) schedToggle.setAttribute('aria-expanded', simulatorScheduleOpen ? 'true' : 'false');
+            if (schedLabel && typeof t === 'function') {
+                schedLabel.innerText = simulatorScheduleOpen
+                    ? t('sim.sched.hide')
+                    : t('sim.sched.show', { count });
+            }
+        }
+
+        function toggleSimulatorAdvanced() {
+            simulatorAdvancedOpen = !simulatorAdvancedOpen;
+            syncSimulatorCollapsibleUI();
+        }
+
+        function toggleSimulatorSchedule() {
+            simulatorScheduleOpen = !simulatorScheduleOpen;
+            syncSimulatorCollapsibleUI();
+        }
 
         function resetSimulatorProfileState() {
             simulatorFrequencyInitializedForHybrid = false;
+            simulatorAdvancedOpen = false;
+            simulatorScheduleOpen = false;
+            syncSimulatorCollapsibleUI();
         }
 
         function isHybridSimulatorMode() {
@@ -2266,6 +2312,32 @@
             return NuraFinancialEngine.normalizePaymentFrequency(sel ? sel.value : 'monthly');
         }
 
+        function syncSimulatorSelectOptions(freq) {
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+            const monthsEl = document.getElementById('sim-interest-months');
+            if (monthsEl && monthsEl.tagName === 'SELECT') {
+                let currentVal = parseInt(monthsEl.value || '12', 10) || 12;
+                Array.from(monthsEl.options).forEach(opt => {
+                    const v = parseInt(opt.value, 10);
+                    if (!Number.isFinite(v)) return;
+                    const blocked = (freq === 'weekly' && v > 24);
+                    opt.disabled = blocked;
+                    opt.hidden = blocked;
+                    opt.text = isEs ? `${v} meses` : `${v} months`;
+                });
+                if (freq === 'weekly' && currentVal > 24) {
+                    monthsEl.value = '24';
+                }
+            }
+            const rateEl = document.getElementById('sim-monthly-rate');
+            if (rateEl && rateEl.tagName === 'SELECT') {
+                const zeroOpt = rateEl.querySelector('option[value="0"]');
+                if (zeroOpt && typeof t === 'function') {
+                    zeroOpt.text = t('sim.params.rate_zero');
+                }
+            }
+        }
+
         function syncSimulatorForProfileMode(forceHybrid = null) {
             const isHybrid = forceHybrid !== null ? Boolean(forceHybrid) : isHybridSimulatorMode();
             const freqWrap = document.getElementById('sim-frequency-wrap');
@@ -2273,20 +2345,32 @@
             const freqLbl = document.getElementById('sim-frequency-label');
             const titleEl = document.getElementById('sim-main-title');
             const subEl = document.getElementById('sim-main-subtitle');
+            const paramsHeadEl = document.getElementById('sim-params-heading');
+            const conceptLbl = document.getElementById('sim-concept-label');
+            const conceptEl = document.getElementById('sim-concept');
+            const clientLbl = document.getElementById('sim-client-label');
+            const clientEl = document.getElementById('sim-client-name');
+            const principalLbl = document.getElementById('sim-principal-label');
+            const monthsLbl = document.getElementById('sim-months-label');
+            const rateLbl = document.getElementById('sim-rate-label');
             const monthsEl = document.getElementById('sim-interest-months');
             const termEl = document.getElementById('sim-term-weeks');
             const startEl = document.getElementById('sim-start-date');
             const firstEl = document.getElementById('sim-first-payment-date');
 
             if (freqWrap) freqWrap.classList.toggle('hidden', !isHybrid);
-            if (titleEl && typeof t === 'function') {
-                titleEl.innerText = isHybrid ? t('sim.title.hybrid') : t('sim.title');
-            }
-            if (subEl && typeof t === 'function') {
-                subEl.innerText = isHybrid ? t('sim.subtitle.hybrid') : t('sim.subtitle');
-            }
-            if (freqLbl && typeof t === 'function') {
-                freqLbl.innerText = t('sim.freq.label');
+            if (typeof t === 'function') {
+                if (titleEl) titleEl.innerText = isHybrid ? t('sim.title.hybrid') : t('sim.title');
+                if (subEl) subEl.innerText = isHybrid ? t('sim.subtitle.hybrid') : t('sim.subtitle');
+                if (paramsHeadEl) paramsHeadEl.innerText = t('sim.params.simple_heading');
+                if (conceptLbl) conceptLbl.innerText = t('sim.params.concept');
+                if (conceptEl) conceptEl.placeholder = t('sim.params.concept_placeholder');
+                if (clientLbl) clientLbl.innerText = t('sim.params.client');
+                if (clientEl) clientEl.placeholder = t('sim.params.client_placeholder');
+                if (principalLbl) principalLbl.innerText = t('sim.params.amount_simple');
+                if (monthsLbl) monthsLbl.innerText = t('sim.params.months_simple');
+                if (rateLbl) rateLbl.innerText = t('sim.params.rate');
+                if (freqLbl) freqLbl.innerText = t('sim.freq.label');
             }
             if (freqSel && typeof t === 'function') {
                 const optMap = {
@@ -2300,21 +2384,23 @@
             }
 
             if (isHybrid) {
-                if (monthsEl) monthsEl.max = '60';
                 if (!simulatorFrequencyInitializedForHybrid) {
                     simulatorFrequencyInitializedForHybrid = true;
                     if (freqSel) freqSel.value = 'monthly';
-                    const m = Math.max(1, Math.min(60, parseInt(monthsEl?.value || '4', 10) || 4));
+                    syncSimulatorSelectOptions('monthly');
+                    const m = Math.max(1, Math.min(60, parseInt(monthsEl?.value || '12', 10) || 12));
                     if (termEl) termEl.value = String(NuraFinancialEngine.monthsToInstallments(m, 'monthly'));
                     const startISO = startEl?.value || new Date().toISOString().split('T')[0];
                     if (startEl && !startEl.value) startEl.value = startISO;
                     if (firstEl) firstEl.value = NuraFinancialEngine.defaultFirstPaymentDateISO(startISO, 'monthly');
+                } else {
+                    syncSimulatorSelectOptions(getActiveSimulatorFrequency());
                 }
             } else {
                 simulatorFrequencyInitializedForHybrid = false;
+                syncSimulatorSelectOptions('weekly');
                 if (monthsEl) {
-                    monthsEl.max = '24';
-                    const clampedM = Math.max(1, Math.min(24, parseInt(monthsEl.value || '4', 10) || 4));
+                    const clampedM = Math.max(1, Math.min(24, parseInt(monthsEl.value || '12', 10) || 12));
                     monthsEl.value = String(clampedM);
                     if (termEl) termEl.value = String(NuraFinancialEngine.monthsToWeeks(clampedM));
                 }
@@ -2331,7 +2417,7 @@
             const monthsEl = document.getElementById('sim-interest-months');
             const termEl = document.getElementById('sim-term-weeks');
             const maxMonths = freq === 'weekly' ? 24 : 60;
-            const m = Math.max(1, Math.min(maxMonths, parseInt(monthsEl?.value || '1', 10) || 1));
+            const m = Math.max(1, Math.min(maxMonths, parseInt(monthsEl?.value || '12', 10) || 12));
             if (termEl) {
                 termEl.value = String(NuraFinancialEngine.monthsToInstallments(m, freq));
             }
@@ -2345,10 +2431,10 @@
             const startEl = document.getElementById('sim-start-date');
             const firstEl = document.getElementById('sim-first-payment-date');
 
+            syncSimulatorSelectOptions(freq);
             const maxMonths = freq === 'weekly' ? 24 : 60;
             if (monthsEl) {
-                monthsEl.max = String(maxMonths);
-                const clampedM = Math.max(1, Math.min(maxMonths, parseInt(monthsEl.value || '4', 10) || 4));
+                const clampedM = Math.max(1, Math.min(maxMonths, parseInt(monthsEl.value || '12', 10) || 12));
                 monthsEl.value = String(clampedM);
                 if (termEl) termEl.value = String(NuraFinancialEngine.monthsToInstallments(clampedM, freq));
             }
@@ -2406,10 +2492,11 @@
                         ? `${s.installmentsCount} sem / ${s.monthsCount} mes`
                         : `${s.installmentsCount} wks / ${s.monthsCount} mo`;
                 }
+                const labelSuffix = s.concept ? s.concept : tEnum(s.product);
                 tr.innerHTML = `
-                    <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(s.simulationId)} (${escapeHtml(tEnum(s.product))})</td>
+                    <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(s.simulationId)} (${escapeHtml(labelSuffix)})</td>
                     <td class="py-2 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(s.principalCents)}</td>
-                    <td class="py-2 px-3 text-right font-mono">${s.monthlyRatePercent.toFixed(2)}%</td>
+                    <td class="py-2 px-3 text-right font-mono">${formatSimulatorRatePercent(s.monthlyRatePercent)}%</td>
                     <td class="py-2 px-3 text-center">${escapeHtml(termLabel)}</td>
                     <td class="py-2 px-3 text-right font-mono font-bold text-blue-700">${NuraFinancialEngine.formatMXNFromCents(s.regularPaymentCents)}</td>
                     <td class="py-2 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(s.totalInterestCents)}</td>
@@ -2421,20 +2508,23 @@
 
         function runLoanSimulation() {
             const product = document.getElementById('sim-product')?.value || 'Personal Loan';
+            const concept = String(document.getElementById('sim-concept')?.value || '').trim();
+            const clientName = String(document.getElementById('sim-client-name')?.value || '').trim();
             const rawPrincipal = parseFloat(document.getElementById('sim-principal')?.value);
             const principalPesos = Number.isFinite(rawPrincipal) && rawPrincipal >= 0 ? rawPrincipal : 50000;
             const rawRate = parseFloat(document.getElementById('sim-monthly-rate')?.value);
             const monthlyRatePercent = Number.isFinite(rawRate) && rawRate >= 0 ? rawRate : 0;
             const freq = getActiveSimulatorFrequency();
+            syncSimulatorSelectOptions(freq);
             const maxMonths = freq === 'weekly' ? 24 : 60;
-            const assumedInterestMonths = Math.max(1, Math.min(maxMonths, parseInt(document.getElementById('sim-interest-months')?.value || '4', 10) || 4));
+            const assumedInterestMonths = Math.max(1, Math.min(maxMonths, parseInt(document.getElementById('sim-interest-months')?.value || '12', 10) || 12));
             const expectedInst = NuraFinancialEngine.monthsToInstallments(assumedInterestMonths, freq);
             const termEl = document.getElementById('sim-term-weeks');
             if (termEl) termEl.value = String(expectedInst);
             const termWeeks = expectedInst;
             const firstPaymentDateISO = document.getElementById('sim-first-payment-date')?.value
                 || NuraFinancialEngine.defaultFirstPaymentDateISO(new Date().toISOString().split('T')[0], freq);
-            const methodVal = document.getElementById('sim-interest-method')?.value || 'FLAT_ORIGINAL_PRINCIPAL';
+            const methodVal = document.getElementById('sim-interest-method')?.value || 'DECLINING_BALANCE';
 
             const res = NuraFinancialEngine.calculateFlatSchedule({
                 principalPesos,
@@ -2446,28 +2536,34 @@
                 paymentFrequency: freq
             });
             res.product = product;
+            res.concept = concept;
+            res.clientName = clientName;
             res.simulationId = currentSimulationId;
             currentSimulationResult = res;
 
             const isHybrid = isHybridSimulatorMode();
             const isEs = (NuraI18n.currentLang === 'es');
-            const perMoSuffix = isEs ? '/mes' : '/mo';
-            const subtitleKey = (res.interestCalculationMethod === 'DECLINING_BALANCE')
-                ? 'sim.sum.subtitle_declining'
-                : 'sim.sum.subtitle_flat';
+            const rateDisplay = formatSimulatorRatePercent(res.monthlyRatePercent);
+            const isZeroInterest = res.monthlyRatePercent <= 0;
 
-            // White-label Simulator Print & Summary Headings (Hybrid vs Pure LENDING)
             if (typeof syncTenantBrandingUI === 'function') {
                 syncTenantBrandingUI();
             }
+
+            // Sync static-like labels on language switches cleanly
+            const conceptEl = document.getElementById('sim-concept');
+            const clientEl = document.getElementById('sim-client-name');
+            if (conceptEl && typeof t === 'function') conceptEl.placeholder = t('sim.params.concept_placeholder');
+            if (clientEl && typeof t === 'function') clientEl.placeholder = t('sim.params.client_placeholder');
+
             const printDocTitleEl = document.getElementById('print-sim-doc-title');
             const printDocSubEl = document.getElementById('print-sim-doc-subtitle');
             const sumHeadingEl = document.getElementById('sim-summary-heading');
             const tableHeadingEl = document.getElementById('sim-table-heading');
             if (isHybrid) {
-                if (printDocTitleEl) printDocTitleEl.innerText = isEs ? 'PROPUESTA DE PLAN DE PAGOS' : 'PAYMENT PLAN PROPOSAL';
-                if (printDocSubEl) printDocSubEl.innerText = isEs ? 'Resumen de Financiamiento y Pagos' : 'Financing & Payment Summary';
-                if (sumHeadingEl) sumHeadingEl.innerText = isEs ? 'Resumen de Financiamiento y Pagos' : 'Financing & Payment Summary';
+                if (printDocTitleEl) printDocTitleEl.innerText = t('sim.pdf.title');
+                if (printDocSubEl) printDocSubEl.innerText = isEs ? 'Resumen del Plan de Pagos' : 'Payment Plan Summary';
+                if (sumHeadingEl) sumHeadingEl.innerText = isEs ? 'Resumen del Plan de Pagos' : 'Payment Plan Summary';
                 if (tableHeadingEl) tableHeadingEl.innerText = isEs ? 'Calendario de Pagos' : 'Payment Schedule';
             } else {
                 if (printDocTitleEl) printDocTitleEl.innerText = isEs ? 'Tabla de Amortización de Préstamo' : 'Loan Amortization Schedule';
@@ -2480,132 +2576,154 @@
 
             const freqLabelMap = {
                 monthly: {
-                    field: 'sim.field.payments_monthly',
-                    pill: 'sim.sum.per_month',
-                    reg: 'sim.sum.reg_monthly',
+                    reg: isHybrid ? (isEs ? 'Pago Mensual' : 'Monthly Payment') : t('sim.sum.reg_monthly'),
+                    sub: isEs ? '/ mes' : '/ month',
                     instFmt: 'sim.sum.monthly_inst_fmt',
                     compCol: 'sim.comp.col_monthly',
                 },
                 biweekly: {
-                    field: 'sim.field.payments_biweekly',
-                    pill: 'sim.sum.per_biweekly',
-                    reg: 'sim.sum.reg_biweekly',
+                    reg: isHybrid ? (isEs ? 'Pago Quincenal' : 'Biweekly Payment') : t('sim.sum.reg_biweekly'),
+                    sub: isEs ? '/ quincena' : '/ biweekly',
                     instFmt: 'sim.sum.biweekly_inst_fmt',
                     compCol: 'sim.comp.col_biweekly',
                 },
                 weekly: {
-                    field: 'sim.field.payments_weekly',
-                    pill: 'sim.sum.per_week',
-                    reg: 'sim.sum.reg_weekly',
+                    reg: isHybrid ? (isEs ? 'Pago Semanal' : 'Weekly Payment') : t('sim.sum.reg_weekly'),
+                    sub: isEs ? '/ semana' : '/ week',
                     instFmt: 'sim.sum.weekly_inst_fmt',
                     compCol: 'sim.comp.col_weekly',
                 },
             }[freq];
 
-            const termCountLabelEl = document.getElementById('sim-term-count-label');
             const regPayLabelEl = document.getElementById('sum-regular-payment-label');
+            const regPaySubEl = document.getElementById('sim-regular-payment-sub');
             const compPayColEl = document.getElementById('sim-comp-pay-col');
-            if (termCountLabelEl) termCountLabelEl.innerText = t(freqLabelMap.field);
-            if (regPayLabelEl) regPayLabelEl.innerText = t(freqLabelMap.reg);
+            if (regPayLabelEl) regPayLabelEl.innerText = freqLabelMap.reg;
+            if (regPaySubEl) regPaySubEl.innerText = freqLabelMap.sub;
             if (compPayColEl) compPayColEl.innerText = t(freqLabelMap.compCol);
 
-            document.getElementById('sim-badge-id').innerText = currentSimulationId;
-            document.getElementById('print-sim-id').innerText = currentSimulationId;
-            document.getElementById('print-sim-date').innerText = new Date().toLocaleString(NuraI18n.getLocale());
-            document.getElementById('sim-summary-subtitle').innerText = t(subtitleKey, { product: tEnum(product) });
-            document.getElementById('sim-regular-payment-pill').innerText = t(freqLabelMap.pill, {
-                amount: NuraFinancialEngine.formatMXNFromCents(res.regularPaymentCents)
-            });
+            const badgeIdEl = document.getElementById('sim-badge-id');
+            const printIdEl = document.getElementById('print-sim-id');
+            const printDateEl = document.getElementById('print-sim-date');
+            if (badgeIdEl) badgeIdEl.innerText = currentSimulationId;
+            if (printIdEl) printIdEl.innerText = currentSimulationId;
+            if (printDateEl) printDateEl.innerText = new Date().toLocaleString(NuraI18n.getLocale());
 
-            document.getElementById('sum-principal').innerText = NuraFinancialEngine.formatMXNFromCents(res.principalCents);
-            document.getElementById('sum-rate').innerText = `${res.monthlyRatePercent.toFixed(2)}% (${NuraFinancialEngine.formatMXNFromCents(res.monthlyInterestCents)}${perMoSuffix})`;
-            document.getElementById('sum-months-count').innerText = String(res.monthsCount);
-            document.getElementById('sum-total-interest').innerText = NuraFinancialEngine.formatMXNFromCents(res.totalInterestCents);
-            document.getElementById('sum-total-repayment').innerText = NuraFinancialEngine.formatMXNFromCents(res.totalRepaymentCents);
-            document.getElementById('sum-regular-payment').innerText = NuraFinancialEngine.formatMXNFromCents(res.regularPaymentCents);
-            document.getElementById('sum-inst-count').innerText = String(res.installmentsCount);
-            document.getElementById('sum-final-payment').innerText = NuraFinancialEngine.formatMXNFromCents(res.finalPaymentCents);
-            document.getElementById('sum-term-freq').innerText = t(freqLabelMap.instFmt, { count: res.installmentsCount });
-            document.getElementById('sum-first-date').innerText = res.firstPaymentDateISO;
-            document.getElementById('sum-payoff-date').innerText = res.estimatedPayoffDate;
-
-            const discInterestEl = document.getElementById('sim-disclosure-interest-line');
-            if (discInterestEl) {
-                if (res.monthlyRatePercent <= 0) {
-                    discInterestEl.classList.add('hidden');
-                } else {
-                    discInterestEl.classList.remove('hidden');
-                    if (res.interestCalculationMethod === 'DECLINING_BALANCE') {
-                        discInterestEl.innerHTML = isEs
-                            ? '• <strong>Saldos Insolutos (Sistema Francés):</strong> El interés de cada periodo se calcula sobre el saldo insoluto pendiente al inicio del periodo.<br>'
-                            : '• <strong>Declining Balance (French Amortization):</strong> Periodic interest is calculated strictly on the remaining unpaid principal at the start of each period.<br>';
+            const sumSubtitleEl = document.getElementById('sim-summary-subtitle');
+            if (sumSubtitleEl) {
+                const contextParts = [];
+                if (clientName) contextParts.push(clientName);
+                if (concept) contextParts.push(concept);
+                if (isHybrid) {
+                    if (contextParts.length > 0) {
+                        sumSubtitleEl.innerText = contextParts.join(' · ');
                     } else {
-                        discInterestEl.innerHTML = isEs
-                            ? '• <strong>Interés Global (Flat) sobre Capital Original:</strong> El interés mensual se calcula estrictamente sobre el capital original (Capital Original × Tasa Mensual) y no disminuye conforme se amortiza el capital.<br>'
-                            : '• <strong>Flat Interest on Original Principal:</strong> Monthly interest is calculated strictly on the original principal (Original Principal × Monthly Rate) and does not decrease as principal is amortized.<br>';
+                        const freqWord = freq === 'monthly'
+                            ? (isEs ? 'Plan mensual' : 'Monthly plan')
+                            : (freq === 'biweekly'
+                                ? (isEs ? 'Plan quincenal' : 'Biweekly plan')
+                                : (isEs ? 'Plan semanal' : 'Weekly plan'));
+                        const rateWord = isZeroInterest
+                            ? t('sim.sum.no_interest')
+                            : t('sim.sum.rate_tag_fmt', { rate: rateDisplay });
+                        sumSubtitleEl.innerText = `${freqWord} · ${rateWord}`;
                     }
+                } else {
+                    const subtitleKey = (res.interestCalculationMethod === 'DECLINING_BALANCE')
+                        ? 'sim.sum.subtitle_declining'
+                        : 'sim.sum.subtitle_flat';
+                    const baseSub = t(subtitleKey, { product: tEnum(product) });
+                    sumSubtitleEl.innerText = contextParts.length > 0
+                        ? `${contextParts.join(' · ')} • ${baseSub}`
+                        : baseSub;
                 }
             }
 
-            const discLineEl = document.getElementById('sim-disclosure-calendar-line');
-            if (discLineEl) {
-                if (freq === 'monthly') {
-                    discLineEl.innerHTML = isEs
-                        ? `• <strong>Calendario Mensual:</strong> Este escenario modela <span id="disc-months">${res.monthsCount}</span> periodos mensuales exactos en <span id="disc-weeks">${res.installmentsCount}</span> pagos mensuales.`
-                        : `• <strong>Monthly Schedule:</strong> This scenario models <span id="disc-months">${res.monthsCount}</span> monthly periods across <span id="disc-weeks">${res.installmentsCount}</span> monthly installments.`;
-                } else if (freq === 'biweekly') {
-                    discLineEl.innerHTML = isEs
-                        ? `• <strong>Calendario Quincenal:</strong> Este escenario modela <span id="disc-months">${res.monthsCount}</span> periodos mensuales distribuidos en <span id="disc-weeks">${res.installmentsCount}</span> pagos quincenales (cada 15 días).`
-                        : `• <strong>Biweekly Schedule:</strong> This scenario models <span id="disc-months">${res.monthsCount}</span> monthly periods across <span id="disc-weeks">${res.installmentsCount}</span> biweekly installments (every 15 days).`;
+            const ratePillEl = document.getElementById('sim-rate-pill');
+            if (ratePillEl) {
+                if (isZeroInterest) {
+                    ratePillEl.innerText = t('sim.sum.no_interest');
+                    ratePillEl.className = 'shrink-0 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full';
                 } else {
-                    discLineEl.innerHTML = isEs
-                        ? `• <strong>Semanas vs. Meses Calendario:</strong> Este escenario modela <span id="disc-months">${res.monthsCount}</span> periodos mensuales contractuales distribuidos en <span id="disc-weeks">${res.installmentsCount}</span> pagos semanales.`
-                        : `• <strong>Weeks vs. Calendar Months Notice:</strong> This scenario models <span id="disc-months">${res.monthsCount}</span> full contractual monthly interest periods distributed across <span id="disc-weeks">${res.installmentsCount}</span> weekly installments.`;
+                    ratePillEl.innerText = t('sim.sum.rate_monthly_fmt', { rate: rateDisplay });
+                    ratePillEl.className = 'shrink-0 text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-2.5 py-1 rounded-full';
                 }
-            } else {
-                const dm = document.getElementById('disc-months');
-                const dw = document.getElementById('disc-weeks');
-                if (dm) dm.innerText = String(res.monthsCount);
-                if (dw) dw.innerText = String(res.installmentsCount);
             }
+
+            const termFreqText = t(freqLabelMap.instFmt, { count: res.installmentsCount });
+            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+
+            setTxt('sum-regular-payment', NuraFinancialEngine.formatMXNFromCents(res.regularPaymentCents));
+            setTxt('sum-total-repay-label', t('sim.sum.total_to_pay'));
+            setTxt('sum-total-repayment', NuraFinancialEngine.formatMXNFromCents(res.totalRepaymentCents));
+            setTxt('sum-total-repay-sub', termFreqText);
+            setTxt('sum-total-interest-label', t('sim.comp.th_interest'));
+            setTxt('sum-total-interest', NuraFinancialEngine.formatMXNFromCents(res.totalInterestCents));
+
+            const totalIntEl = document.getElementById('sum-total-interest');
+            const totalIntSubEl = document.getElementById('sum-total-interest-sub');
+            if (totalIntEl) {
+                totalIntEl.className = isZeroInterest
+                    ? 'text-lg font-extrabold text-emerald-700 mt-1 tabular-nums'
+                    : 'text-lg font-extrabold text-slate-800 mt-1 tabular-nums';
+            }
+            if (totalIntSubEl) {
+                totalIntSubEl.innerText = isZeroInterest
+                    ? t('sim.sum.no_interest')
+                    : t('sim.sum.rate_tag_fmt', { rate: rateDisplay });
+                totalIntSubEl.className = isZeroInterest
+                    ? 'text-[11px] text-emerald-700 font-semibold mt-0.5'
+                    : 'text-[11px] text-slate-500 mt-0.5';
+            }
+
+            setTxt('sim-meta-capital-lbl', t('sim.meta.capital'));
+            setTxt('sum-principal', NuraFinancialEngine.formatMXNFromCents(res.principalCents));
+            setTxt('sum-term-freq', termFreqText);
+            setTxt('sim-meta-first-lbl', t('sim.meta.first'));
+            setTxt('sum-first-date', res.firstPaymentDateISO);
+            setTxt('sim-meta-payoff-lbl', t('sim.meta.payoff'));
+            setTxt('sum-payoff-date', res.estimatedPayoffDate);
 
             const tbody = document.getElementById('sim-schedule-tbody');
             const tfoot = document.getElementById('sim-schedule-tfoot');
-            tbody.innerHTML = '';
+            if (tbody && tfoot) {
+                tbody.innerHTML = '';
 
-            let sumPrincipal = 0;
-            let sumInterest = 0;
-            let sumPayment = 0;
+                let sumPrincipal = 0;
+                let sumInterest = 0;
+                let sumPayment = 0;
 
-            res.schedule.forEach(row => {
-                sumPrincipal += row.principalComponentCents;
-                sumInterest += row.interestComponentCents;
-                sumPayment += row.scheduledPaymentCents;
+                res.schedule.forEach(row => {
+                    sumPrincipal += row.principalComponentCents;
+                    sumInterest += row.interestComponentCents;
+                    sumPayment += row.scheduledPaymentCents;
 
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/80';
-                tr.innerHTML = `
-                    <td class="py-2.5 px-3 font-bold text-slate-900">#${row.installmentNumber}</td>
-                    <td class="py-2.5 px-3 text-slate-600 font-mono">${row.dueDate}</td>
-                    <td class="py-2.5 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(row.beginningPrincipalCents)}</td>
-                    <td class="py-2.5 px-3 text-right font-mono text-slate-800">${NuraFinancialEngine.formatMXNFromCents(row.principalComponentCents)}</td>
-                    <td class="py-2.5 px-3 text-right font-mono text-amber-700">${NuraFinancialEngine.formatMXNFromCents(row.interestComponentCents)}</td>
-                    <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${NuraFinancialEngine.formatMXNFromCents(row.scheduledPaymentCents)}</td>
-                    <td class="py-2.5 px-3 text-right font-mono text-slate-600">${NuraFinancialEngine.formatMXNFromCents(row.endingPrincipalCents)}</td>
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/80';
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-3 font-bold text-slate-900">#${row.installmentNumber}</td>
+                        <td class="py-2.5 px-3 text-slate-600 font-mono">${row.dueDate}</td>
+                        <td class="py-2.5 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(row.beginningPrincipalCents)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono text-slate-800">${NuraFinancialEngine.formatMXNFromCents(row.principalComponentCents)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono text-amber-700">${NuraFinancialEngine.formatMXNFromCents(row.interestComponentCents)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${NuraFinancialEngine.formatMXNFromCents(row.scheduledPaymentCents)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono text-slate-600">${NuraFinancialEngine.formatMXNFromCents(row.endingPrincipalCents)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="3" class="py-3 px-3 text-right uppercase tracking-wider text-xs">${escapeHtml(t('sim.table.tfoot_total', { count: res.installmentsCount }))}</td>
+                        <td class="py-3 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(sumPrincipal)}</td>
+                        <td class="py-3 px-3 text-right font-mono text-amber-300">${NuraFinancialEngine.formatMXNFromCents(sumInterest)}</td>
+                        <td class="py-3 px-3 text-right font-mono text-emerald-300">${NuraFinancialEngine.formatMXNFromCents(sumPayment)}</td>
+                        <td class="py-3 px-3 text-right font-mono">$0.00 MXN</td>
+                    </tr>
                 `;
-                tbody.appendChild(tr);
-            });
+            }
 
-            tfoot.innerHTML = `
-                <tr>
-                    <td colspan="3" class="py-3 px-3 text-right uppercase tracking-wider text-xs">${escapeHtml(t('sim.table.tfoot_total', { count: res.installmentsCount }))}</td>
-                    <td class="py-3 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(sumPrincipal)}</td>
-                    <td class="py-3 px-3 text-right font-mono text-amber-300">${NuraFinancialEngine.formatMXNFromCents(sumInterest)}</td>
-                    <td class="py-3 px-3 text-right font-mono text-emerald-300">${NuraFinancialEngine.formatMXNFromCents(sumPayment)}</td>
-                    <td class="py-3 px-3 text-right font-mono">$0.00 MXN</td>
-                </tr>
-            `;
-
+            syncSimulatorCollapsibleUI(res.installmentsCount);
             renderComparisonScenariosTable();
         }
 
@@ -2614,12 +2732,26 @@
             const freqSel = document.getElementById('sim-payment-frequency');
             if (isHybrid && freqSel) freqSel.value = 'monthly';
             const freq = getActiveSimulatorFrequency();
-            const defaultMonths = isHybrid ? 12 : 4;
-            document.getElementById('sim-product').value = 'Personal Loan';
-            document.getElementById('sim-principal').value = '50000';
-            document.getElementById('sim-monthly-rate').value = isHybrid ? '0' : '10';
-            document.getElementById('sim-interest-months').value = String(defaultMonths);
-            document.getElementById('sim-term-weeks').value = String(NuraFinancialEngine.monthsToInstallments(defaultMonths, freq));
+            const defaultMonths = 12;
+
+            const conceptEl = document.getElementById('sim-concept');
+            const clientEl = document.getElementById('sim-client-name');
+            const productEl = document.getElementById('sim-product');
+            const methodEl = document.getElementById('sim-interest-method');
+            const principalEl = document.getElementById('sim-principal');
+            const rateEl = document.getElementById('sim-monthly-rate');
+            const monthsEl = document.getElementById('sim-interest-months');
+            const termEl = document.getElementById('sim-term-weeks');
+
+            if (conceptEl) conceptEl.value = '';
+            if (clientEl) clientEl.value = '';
+            if (productEl) productEl.value = 'Personal Loan';
+            if (methodEl) methodEl.value = 'DECLINING_BALANCE';
+            if (principalEl) principalEl.value = '50000';
+            if (rateEl) rateEl.value = '1';
+            syncSimulatorSelectOptions(freq);
+            if (monthsEl) monthsEl.value = String(defaultMonths);
+            if (termEl) termEl.value = String(NuraFinancialEngine.monthsToInstallments(defaultMonths, freq));
             initializeSimulatorDates();
             runLoanSimulation();
         }
@@ -2637,9 +2769,121 @@
             document.getElementById('sim-comparison-card').classList.add('hidden');
         }
 
+        function buildSimulatorProposalPrintHtml(res = currentSimulationResult) {
+            if (!res) return '';
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+            const freq = NuraFinancialEngine.normalizePaymentFrequency(res.paymentFrequency);
+            const rateDisplay = formatSimulatorRatePercent(res.monthlyRatePercent);
+            const isZeroInterest = res.monthlyRatePercent <= 0;
+
+            const paymentLabel = freq === 'monthly'
+                ? (isEs ? 'Pago Mensual' : 'Monthly Payment')
+                : (freq === 'biweekly'
+                    ? (isEs ? 'Pago Quincenal' : 'Biweekly Payment')
+                    : (isEs ? 'Pago Semanal' : 'Weekly Payment'));
+
+            const termInstKey = freq === 'monthly'
+                ? 'sim.sum.monthly_inst_fmt'
+                : (freq === 'biweekly' ? 'sim.sum.biweekly_inst_fmt' : 'sim.sum.weekly_inst_fmt');
+            const termText = (typeof t === 'function')
+                ? t(termInstKey, { count: res.installmentsCount })
+                : `${res.installmentsCount} Pagos Mensuales`;
+
+            const rateSubHtml = isZeroInterest
+                ? `<p class="print-proposal-kpi-sub print-proposal-kpi-zero">${escapeHtml(t('sim.sum.no_interest'))}</p>`
+                : `<p class="print-proposal-kpi-sub">${escapeHtml(t('sim.sum.rate_tag_fmt', { rate: rateDisplay }))}</p>`;
+
+            const clientName = String(res.clientName || '').trim();
+            const concept = String(res.concept || '').trim();
+            let quoteStripHtml = '';
+            if (clientName || concept) {
+                const items = [];
+                if (clientName) {
+                    items.push(`
+                        <div class="print-proposal-quote-item">
+                            <span class="print-proposal-quote-lbl">${escapeHtml(t('sim.pdf.prepared_for'))}:</span>
+                            <span class="print-proposal-quote-val">${escapeHtml(clientName)}</span>
+                        </div>
+                    `);
+                }
+                if (concept) {
+                    items.push(`
+                        <div class="print-proposal-quote-item">
+                            <span class="print-proposal-quote-lbl">${escapeHtml(t('sim.pdf.concept'))}:</span>
+                            <span class="print-proposal-quote-val">${escapeHtml(concept)}</span>
+                        </div>
+                    `);
+                }
+                quoteStripHtml = `<div class="print-proposal-quote-strip">${items.join('')}</div>`;
+            }
+
+            const rowsHtml = (res.schedule || []).map(row => `
+                <tr>
+                    <td style="text-align:left; font-weight:600; color:#334155;">${row.installmentNumber}</td>
+                    <td style="text-align:left; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:#334155;">${escapeHtml(row.dueDate)}</td>
+                    <td style="text-align:right; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:700; color:#0F172A;">${NuraFinancialEngine.formatMXNFromCents(row.scheduledPaymentCents)}</td>
+                    <td style="text-align:right; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:#475569;">${NuraFinancialEngine.formatMXNFromCents(row.endingPrincipalCents)}</td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="print-proposal-doc">
+                    ${quoteStripHtml}
+
+                    <div class="print-proposal-summary-grid">
+                        <div class="print-proposal-kpi">
+                            <p class="print-proposal-kpi-label">${escapeHtml(t('sim.pdf.price_amount'))}</p>
+                            <p class="print-proposal-kpi-value">${NuraFinancialEngine.formatMXNFromCents(res.principalCents)}</p>
+                        </div>
+                        <div class="print-proposal-kpi">
+                            <p class="print-proposal-kpi-label">${escapeHtml(t('sim.pdf.term'))}</p>
+                            <p class="print-proposal-kpi-value">${escapeHtml(termText)}</p>
+                        </div>
+                        <div class="print-proposal-kpi print-proposal-kpi-highlight">
+                            <p class="print-proposal-kpi-label">${escapeHtml(paymentLabel)}</p>
+                            <p class="print-proposal-kpi-value">${NuraFinancialEngine.formatMXNFromCents(res.regularPaymentCents)}</p>
+                        </div>
+                        <div class="print-proposal-kpi">
+                            <p class="print-proposal-kpi-label">${escapeHtml(t('sim.pdf.total_to_pay'))}</p>
+                            <p class="print-proposal-kpi-value">${NuraFinancialEngine.formatMXNFromCents(res.totalRepaymentCents)}</p>
+                            ${rateSubHtml}
+                        </div>
+                    </div>
+
+                    <table class="print-proposal-table">
+                        <thead>
+                            <tr>
+                                <th style="width:8%; text-align:left;">#</th>
+                                <th style="width:28%; text-align:left;">${escapeHtml(t('sim.pdf.col_date'))}</th>
+                                <th style="width:32%; text-align:right;">${escapeHtml(t('sim.pdf.col_payment'))}</th>
+                                <th style="width:32%; text-align:right;">${escapeHtml(t('sim.pdf.col_balance'))}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2" style="text-align:left;">${escapeHtml(t('sim.pdf.total_row', { count: res.installmentsCount }))}</td>
+                                <td style="text-align:right; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${NuraFinancialEngine.formatMXNFromCents(res.totalRepaymentCents)}</td>
+                                <td style="text-align:right; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">$0.00 MXN</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <p class="print-proposal-validity">${escapeHtml(t('sim.pdf.validity'))}</p>
+                </div>
+            `;
+        }
+
         function printLoanSimulation() {
-            document.body.classList.remove('printing-custom-doc');
             if (typeof syncTenantBrandingUI === 'function') syncTenantBrandingUI();
             runLoanSimulation();
+            if (isHybridSimulatorMode() && typeof executePrint === 'function') {
+                const title = (typeof t === 'function') ? t('sim.pdf.title') : 'PROPUESTA DE PLAN DE PAGOS';
+                executePrint(title, currentSimulationId, buildSimulatorProposalPrintHtml(currentSimulationResult));
+                return;
+            }
+            document.body.classList.remove('printing-custom-doc');
             window.print();
         }

@@ -522,7 +522,7 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
 
     # 1. Static structural assertions (always run even without browser)
     assert ".module-hidden { display: none !important; }" in app_css
-    assert 'id="top-btn-simulator" data-responsive-display="true"' in index_html
+    assert 'id="top-btn-simulator"' not in index_html
     assert 'id="cd-qs-balance-sep" data-responsive-display="true"' in index_html
     assert "el.classList.toggle('module-hidden', !hasLending)" in plat_js
     assert "document.getElementById('cd-qs-balance-sep')?.classList.toggle('module-hidden', !hasLending)" in dash_js
@@ -684,7 +684,6 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
                 return res;
             };
             const targetIds = [
-                'top-btn-simulator',
                 'cd-qs-balance-sep',
                 'cd-qs-balance-wrap',
                 'side-btn-loans',
@@ -701,7 +700,7 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
             applyShellMode(false, { role: 'OWNER_ADMIN', tenant_name: 'Core Org', tenant_slug: 'core-org', enabled_modules: ['CORE'] });
             const coreOnly = probe(targetIds);
 
-            // Case 2: CORE + LENDING tenant -> top-btn-simulator & cd-qs-balance-sep visible on desktop, keeping responsive hidden class
+            // Case 2: CORE + LENDING tenant -> cd-qs-balance-sep & simulator links visible on desktop, keeping responsive hidden class
             applyShellMode(false, { role: 'OWNER_ADMIN', tenant_name: 'Lend Org', tenant_slug: 'lend-org', enabled_modules: ['CORE', 'LENDING'] });
             const coreAndLending = probe(targetIds);
 
@@ -714,9 +713,8 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
         for elem_id, state in out["coreOnly"].items():
             assert state["display"] == "none", f"CORE-only leak on #{elem_id}: {state}"
 
-        assert out["coreAndLending"]["top-btn-simulator"]["display"] == "flex"
-        assert "hidden" in out["coreAndLending"]["top-btn-simulator"]["classes"].split()
-        assert "module-hidden" not in out["coreAndLending"]["top-btn-simulator"]["classes"].split()
+        assert out["coreAndLending"]["side-btn-simulator"]["display"] != "none"
+        assert out["coreAndLending"]["dash-btn-simulator"]["display"] != "none"
         assert out["coreAndLending"]["cd-qs-balance-sep"]["display"] != "none"
         assert "hidden" in out["coreAndLending"]["cd-qs-balance-sep"]["classes"].split()
         assert "module-hidden" not in out["coreAndLending"]["cd-qs-balance-sep"]["classes"].split()

@@ -296,10 +296,6 @@
                     isHybridCommerceLending ? t('hybrid.nav.simulator') : t('nav.side.simulator')
                 );
                 _setLabelText(
-                    'top-btn-simulator-label',
-                    isHybridCommerceLending ? t('hybrid.nav.simulator') : t('nav.loan_simulator')
-                );
-                _setLabelText(
                     'dash-btn-simulator',
                     isHybridCommerceLending ? t('hybrid.dash.open_simulator') : t('dash.open_simulator')
                 );

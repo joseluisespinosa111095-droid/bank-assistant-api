@@ -246,7 +246,9 @@ function executePrint(title, metaId, contentHtml) {
         syncTenantBrandingUI();
     }
     const appView = document.getElementById('app-view');
+    const isCompactProposal = typeof contentHtml === 'string' && contentHtml.includes('print-proposal-doc');
     document.body.classList.add('printing-custom-doc');
+    document.body.classList.toggle('printing-proposal-compact', isCompactProposal);
     if (appView) appView.classList.add('no-print');
 
     const subtitleEl = document.getElementById('print-global-doc-subtitle');
@@ -264,6 +266,7 @@ function executePrint(title, metaId, contentHtml) {
 
     const cleanup = () => {
         document.body.classList.remove('printing-custom-doc');
+        document.body.classList.remove('printing-proposal-compact');
         if (appView) appView.classList.remove('no-print');
         window.removeEventListener('afterprint', cleanup);
     };

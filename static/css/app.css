@@ -54,24 +54,62 @@
         .module-hidden { display: none !important; }
 
         @media print {
-            @page { size: letter portrait; margin: 14mm; }
-            body { background: #FFFFFF !important; color: #0F172A !important; }
+            @page { size: letter portrait; margin: 11mm 12mm; }
+            body { background: #FFFFFF !important; color: #0F172A !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             aside, header, nav, #floating-executive-btn, .no-print, #auth-view { display: none !important; }
             body:not(.printing-custom-doc) #print-view-container { display: none !important; }
             body.printing-custom-doc #app-view { display: none !important; }
-            body.printing-custom-doc #print-view-container { display: block !important; }
+            body.printing-custom-doc #print-view-container { display: block !important; padding: 0 !important; }
+            body.printing-proposal-compact #print-view-container > div:first-child { padding-bottom: 10px !important; margin-bottom: 12px !important; }
+            body.printing-proposal-compact #print-view-container > div:last-child { margin-top: 12px !important; padding-top: 8px !important; }
+            body.printing-proposal-compact #print-view-content { gap: 10px !important; }
             #app-view, .lg\:pl-64, main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; display: block !important; }
             .tab-content { display: none !important; }
             body:not(.printing-custom-doc) #tab-simulator { display: block !important; }
+            body:not(.printing-custom-doc) #sim-schedule-collapse-body { display: block !important; }
             body:not(.printing-custom-doc) #print-document-header,
             body:not(.printing-custom-doc) #print-document-footer { display: block !important; }
             .fintech-card { border: 1px solid #CBD5E1 !important; box-shadow: none !important; border-radius: 8px !important; break-inside: avoid; }
-            table { width: 100% !important; border-collapse: collapse !important; font-size: 10pt !important; }
+            table { width: 100% !important; border-collapse: collapse !important; font-size: 9.5pt !important; }
             thead { display: table-header-group !important; }
             tfoot { display: table-footer-group !important; }
             tr { page-break-inside: avoid !important; }
-            th, td { border: 1px solid #CBD5E1 !important; padding: 6px 8px !important; }
+            th, td { border: 1px solid #CBD5E1 !important; padding: 5px 7px !important; }
+            /* Compact 4-column executive Proposal PDF layout (fits 12-36 installments on 1 page, up to 60 on 2 pages) */
+            .print-proposal-doc { font-size: 8.5pt !important; line-height: 1.2 !important; }
+            .print-proposal-quote-strip { padding: 6px 12px !important; margin-bottom: 8px !important; }
+            .print-proposal-summary-grid { gap: 8px !important; margin-bottom: 9px !important; }
+            .print-proposal-kpi { padding: 6px 9px !important; }
+            .print-proposal-kpi-value { font-size: 9.8pt !important; white-space: nowrap !important; }
+            .print-proposal-table { font-size: 8pt !important; line-height: 1.15 !important; }
+            .print-proposal-table th { padding: 3.5px 8px !important; font-size: 7.2pt !important; background: #F1F5F9 !important; color: #334155 !important; border: 1px solid #CBD5E1 !important; }
+            .print-proposal-table td { padding: 2px 8px !important; border: 1px solid #E2E8F0 !important; }
+            .print-proposal-table tfoot { display: table-row-group !important; }
+            .print-proposal-table tfoot td { padding: 4px 8px !important; font-weight: 700 !important; background: #0F172A !important; color: #FFFFFF !important; border-color: #0F172A !important; }
+            .print-proposal-validity { margin-top: 6px !important; font-size: 7.5pt !important; }
         }
+
+/* EXECUTIVE PAYMENT PLAN PROPOSAL PRINT COMPONENT */
+        .print-proposal-doc { display: block; color: #0F172A; }
+        .print-proposal-quote-strip { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 9px 14px; margin-bottom: 12px; border: 1px solid #E2E8F0; background: #F8FAFC; border-radius: 10px; font-size: 11px; }
+        .print-proposal-quote-item { display: inline-flex; align-items: baseline; gap: 6px; }
+        .print-proposal-quote-lbl { font-weight: 700; color: #64748B; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.04em; }
+        .print-proposal-quote-val { font-weight: 700; color: #0F172A; font-size: 12px; }
+        .print-proposal-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .print-proposal-kpi { border: 1px solid #CBD5E1; background: #F8FAFC; border-radius: 10px; padding: 9px 11px; }
+        .print-proposal-kpi-highlight { border-color: #93C5FD; background: #EFF6FF; }
+        .print-proposal-kpi-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748B; margin: 0 0 3px 0; }
+        .print-proposal-kpi-highlight .print-proposal-kpi-label { color: #1D4ED8; }
+        .print-proposal-kpi-value { font-size: 13px; font-weight: 800; color: #0F172A; margin: 0; font-variant-numeric: tabular-nums; }
+        .print-proposal-kpi-highlight .print-proposal-kpi-value { color: #1E3A8A; }
+        .print-proposal-kpi-sub { font-size: 9.5px; color: #64748B; margin: 2px 0 0 0; font-weight: 600; }
+        .print-proposal-kpi-zero { color: #047857; }
+        .print-proposal-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+        .print-proposal-table th { background: #F1F5F9; color: #334155; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 8px; border: 1px solid #CBD5E1; }
+        .print-proposal-table td { padding: 4px 8px; border: 1px solid #E2E8F0; }
+        .print-proposal-table tbody tr:nth-child(even) { background: #FAFBFD; }
+        .print-proposal-table tfoot td { background: #0F172A; color: #FFFFFF; font-weight: 700; padding: 6px 8px; border: 1px solid #0F172A; }
+        .print-proposal-validity { margin-top: 10px; font-size: 10px; color: #64748B; font-style: italic; }
 
 /* PRINT VIEWS (BLOQUE I) */
         .print-only { display: none; }
@@ -182,6 +220,9 @@
             #loan-status-filter,
             #broker-case-search-input,
             #broker-case-status-filter,
+            #sim-concept,
+            #sim-client-name,
+            #sim-payment-frequency,
             #sim-product,
             #sim-interest-method,
             #sim-principal,
