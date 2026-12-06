@@ -60,3 +60,14 @@ class LoanCollectionLogRequest(BaseModel):
     promised_amount_pesos: Optional[float] = Field(default=None, ge=0)
     next_follow_up_at: Optional[str] = None
     notes: str = Field(..., min_length=3, max_length=2000)
+
+
+class LoanSimulateRequest(BaseModel):
+    principal_pesos: float = Field(default=50000.0, gt=0, le=10000000)
+    monthly_interest_rate_percent: float = Field(default=10.0, ge=0, le=100.0)
+    assumed_interest_months: int = Field(default=4, ge=1, le=60)
+    term_installments_count: Optional[int] = Field(default=None, ge=1, le=260)
+    payment_frequency: str = Field(default="weekly", max_length=20)
+    start_date: Optional[str] = Field(default=None, max_length=16)
+    first_payment_date: Optional[str] = Field(default=None, max_length=16)
+    interest_calculation_method: str = Field(default="FLAT_ORIGINAL_PRINCIPAL", max_length=40)

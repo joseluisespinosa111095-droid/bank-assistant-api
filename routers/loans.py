@@ -46,6 +46,7 @@ from schemas.lending import (
     LoanDefaultRequest,
     LoanPaymentCreateRequest,
     LoanPaymentReverseRequest,
+    LoanSimulateRequest,
 )
 from services.audit import record_audit_event
 from services.financial_engine import LoanFinancialEngine, LoanPaymentEngine
@@ -61,6 +62,90 @@ require_lending_module = require_module("LENDING")
 
 
 # --- STAGE 3 & BLOCK J: LOANS, AMORTIZATION SCHEDULES & DELINQUENCY METRICS ---
+@router.post("/api/loans/simulate", dependencies=[Depends(verify_csrf), Depends(require_lending_module)])
+def simulate_loan_schedule(
+    payload: LoanSimulateRequest,
+    current_user: UserModel = Depends(
+        require_roles(
+            "OWNER_ADMIN",
+            "CREDIT_ADVISOR",
+            "SALES_AGENT",
+            "OPERATIONS_OFFICER",
+            "COLLECTIONS_AGENT",
+            "READ_ONLY",
+        )
+    ),
+):
+    """Non-binding deterministic schedule simulator supporting weekly (default), biweekly, and monthly frequencies."""
+    try:
+        freq = LoanFinancialEngine.normalize_payment_frequency(payload.payment_frequency)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    calc_method = (payload.interest_calculation_method or "FLAT_ORIGINAL_PRINCIPAL").strip().upper()
+    if calc_method not in ("FLAT_ORIGINAL_PRINCIPAL", "DECLINING_BALANCE"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid interest_calculation_method. Allowed: FLAT_ORIGINAL_PRINCIPAL, DECLINING_BALANCE.",
+        )
+
+    _, _, _, today_local = get_local_day_bounds_utc()
+    start_iso = (payload.start_date or "").strip() or today_local.isoformat()
+    try:
+        date.fromisoformat(start_iso)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="start_date must be a valid YYYY-MM-DD date.")
+
+    if payload.first_payment_date and payload.first_payment_date.strip():
+        first_iso = payload.first_payment_date.strip()
+        try:
+            date.fromisoformat(first_iso)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="first_payment_date must be a valid YYYY-MM-DD date.")
+    else:
+        first_iso = LoanFinancialEngine.default_first_payment_date_iso(start_iso, freq)
+
+    calc = LoanFinancialEngine.calculate_flat_schedule(
+        principal_pesos=payload.principal_pesos,
+        monthly_rate_percent=payload.monthly_interest_rate_percent,
+        assumed_interest_months=payload.assumed_interest_months,
+        term_weeks=payload.term_installments_count,
+        first_payment_date_iso=first_iso,
+        interest_calculation_method=calc_method,
+        payment_frequency=freq,
+    )
+
+    return {
+        "interest_calculation_method": calc["interest_calculation_method"],
+        "payment_frequency": calc["payment_frequency"],
+        "principal_cents": calc["principal_cents"],
+        "monthly_rate_percent": calc["monthly_rate_percent"],
+        "monthly_interest_rate_bps": calc["monthly_interest_rate_bps"],
+        "monthly_interest_amount_cents": calc["monthly_interest_amount_cents"],
+        "months_count": calc["months_count"],
+        "installments_count": calc["installments_count"],
+        "total_interest_cents": calc["total_interest_cents"],
+        "total_repayment_cents": calc["total_repayment_cents"],
+        "regular_installment_cents": calc["regular_installment_cents"],
+        "final_installment_cents": calc["final_installment_cents"],
+        "start_date": start_iso,
+        "first_payment_date": calc["first_payment_date"].isoformat(),
+        "maturity_date": calc["maturity_date"].isoformat(),
+        "schedule": [
+            {
+                "installment_number": row["installment_number"],
+                "due_date": row["due_date"].isoformat(),
+                "beginning_principal_cents": row["beginning_principal_cents"],
+                "principal_due_cents": row["principal_due_cents"],
+                "interest_due_cents": row["interest_due_cents"],
+                "scheduled_payment_cents": row["scheduled_payment_cents"],
+                "ending_principal_cents": row["ending_principal_cents"],
+            }
+            for row in calc["schedule"]
+        ],
+    }
+
+
 @router.get("/api/loans", dependencies=[Depends(require_lending_module)])
 def list_loans(
     search: Optional[str] = Query(default=None, max_length=120),

@@ -211,16 +211,16 @@
                         </button>
 
                         <div class="lending-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
-                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Lending</p>
+                            <p id="side-lending-section-label" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Lending</p>
 
                             <button type="button" onclick="switchTab('loans')" id="side-btn-loans" class="lending-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                                <span>Loans</span>
+                                <span id="side-btn-loans-label">Loans</span>
                             </button>
 
                             <button type="button" onclick="switchTab('simulator')" id="side-btn-simulator" class="lending-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
-                                <span>Loan Simulator</span>
+                                <span id="side-btn-simulator-label">Loan Simulator</span>
                             </button>
                         </div>
 
@@ -334,7 +334,7 @@
                                     <span>+ New Customer</span>
                                 </button>
                                 <button type="button" id="top-btn-simulator" data-responsive-display="true" onclick="switchTab('simulator')" class="lending-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
-                                    <span>Loan Simulator</span>
+                                    <span id="top-btn-simulator-label">Loan Simulator</span>
                                 </button>
                                 <button type="button" id="top-btn-new-broker-case" data-responsive-display="true" onclick="openBrokerCaseModal()" class="broker-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">
                                     <span>+ Broker Case</span>
@@ -413,16 +413,28 @@
                             </div>
                         </div>
 
+                        <!-- HYBRID COMMERCE + LENDING COLLAPSIBLE FINANCING BAR (ONLY WHEN COMMERCE + LENDING ARE BOTH ENABLED) -->
+                        <div id="dash-lending-hybrid-bar" class="hidden rounded-2xl bg-white border border-slate-200 px-5 py-3.5 shadow-sm">
+                            <button type="button" id="dash-lending-hybrid-toggle" onclick="toggleHybridLendingSection()" aria-expanded="false" aria-controls="dash-lending-kpis-grid" class="w-full flex items-center justify-between gap-3 text-left group">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="h-2 w-2 rounded-full bg-brand-600 shrink-0"></span>
+                                    <h2 id="dash-lending-hybrid-title" class="text-xs font-extrabold uppercase tracking-wider text-slate-900 truncate">Financiamiento y Cobranza</h2>
+                                    <span id="dash-lending-hybrid-count" class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold tabular-nums shrink-0">(0 activos)</span>
+                                </div>
+                                <span id="dash-lending-hybrid-toggle-label" class="text-xs font-semibold text-brand-600 group-hover:text-brand-700 shrink-0">Ver sección ▾</span>
+                            </button>
+                        </div>
+
                         <!-- LENDING SECTION HEADER + 5 LENDING ACCOUNTING KPI CARDS (A, B, C, D, E) -->
-                        <div class="lending-only-ui flex items-center gap-2 pt-1">
+                        <div id="dash-lending-standard-header" class="lending-only-ui flex items-center gap-2 pt-1">
                             <span class="h-1.5 w-1.5 rounded-full bg-brand-600 shrink-0"></span>
-                            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Direct Lending Portfolio</h2>
+                            <h2 id="dash-lending-section-heading" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Direct Lending Portfolio</h2>
                         </div>
                         <div id="dash-lending-kpis-grid" class="lending-only-ui grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                             <button type="button" onclick="navigateToLoansFilter('active')" class="fintech-card p-4 bg-white hover:border-blue-400 text-left transition flex flex-col justify-between group">
                                 <div>
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">A. Active Loan Portfolio</span>
+                                        <span id="dash-kpi-a-title" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">A. Active Loan Portfolio</span>
                                         <span class="h-2 w-2 rounded-full bg-blue-600"></span>
                                     </div>
                                     <p id="saldo-val" class="privacy-metric text-xl font-extrabold text-slate-900 mt-2" data-real-value="$0.00 MXN">$0.00 MXN</p>
@@ -446,7 +458,7 @@
                             <button type="button" onclick="openCollectionsQueueFromDashboard()" class="fintech-card p-4 bg-white hover:border-red-400 text-left transition flex flex-col justify-between group">
                                 <div>
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-bold uppercase tracking-wider text-red-600">C. Overdue Payments</span>
+                                        <span id="dash-kpi-c-title" class="text-[10px] font-bold uppercase tracking-wider text-red-600">C. Overdue Payments</span>
                                         <span class="h-2 w-2 rounded-full bg-red-600"></span>
                                     </div>
                                     <p id="dash-overdue-val" class="privacy-metric text-xl font-extrabold text-red-600 mt-2" data-real-value="$0.00 MXN">$0.00 MXN</p>
@@ -480,12 +492,12 @@
                             </button>
                         </div>
 
-                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        <div id="dash-core-lending-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                             <div id="dash-lending-distribution-card" class="lending-only-ui lg:col-span-7 fintech-card p-5 bg-white space-y-4">
                                 <div class="border-b border-slate-100 pb-3 space-y-3">
                                     <div class="flex items-center justify-between">
                                         <div>
-                                            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Portfolio Distribution by Loan Status</h3>
+                                            <h3 id="dash-dist-title" class="text-xs font-bold text-slate-900 uppercase tracking-wider">Portfolio Distribution by Loan Status</h3>
                                             <p class="text-[11px] text-slate-500">Derived strictly from schedule dates and confirmed payments</p>
                                         </div>
                                         <span id="dash-live-loans-badge" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-full">0 Live Loans</span>
@@ -2040,10 +2052,10 @@
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Loan Simulator</h1>
+                                    <h1 id="sim-main-title" class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Loan Simulator</h1>
                                     <span id="sim-badge-id" class="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">SIM-0001</span>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-0.5">Deterministic flat-interest engine on original principal • Simulating does not create or approve a loan</p>
+                                <p id="sim-main-subtitle" class="text-xs text-slate-500 mt-0.5">Deterministic flat-interest engine on original principal • Simulating does not create or approve a loan</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="resetLoanSimulation()" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
@@ -2066,6 +2078,14 @@
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                                    <div id="sim-frequency-wrap" class="hidden sm:col-span-2">
+                                        <label id="sim-frequency-label" for="sim-payment-frequency" class="block text-[11px] font-bold text-brand-700 uppercase mb-1">Frecuencia de Pago</label>
+                                        <select id="sim-payment-frequency" onchange="handleSimulatorFrequencyChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold border-brand-300 bg-blue-50/30 text-slate-900">
+                                            <option value="monthly" selected>Mensual</option>
+                                            <option value="biweekly">Quincenal</option>
+                                            <option value="weekly">Semanal</option>
+                                        </select>
+                                    </div>
                                     <div>
                                         <label for="sim-product" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Credit Product</label>
                                         <select id="sim-product" onchange="runLoanSimulation()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
@@ -2090,11 +2110,11 @@
                                     </div>
                                     <div>
                                         <label for="sim-interest-months" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Loan Term (Months)</label>
-                                        <input type="number" id="sim-interest-months" value="4" min="1" max="24" step="1" oninput="const m = Math.max(1, Math.min(24, parseInt(this.value, 10) || 1)); document.getElementById('sim-term-weeks').value = NuraFinancialEngine.monthsToWeeks(m); runLoanSimulation();" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold border-blue-300 bg-blue-50/30">
+                                        <input type="number" id="sim-interest-months" value="4" min="1" max="60" step="1" oninput="handleSimulatorTermChange()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-extrabold border-blue-300 bg-blue-50/30">
                                     </div>
                                     <div>
-                                        <label for="sim-term-weeks" class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Weekly Payments (Auto Calendar)</label>
-                                        <input type="number" id="sim-term-weeks" value="16" min="4" max="104" step="1" readonly tabindex="-1" class="w-full rounded-xl p-2.5 text-xs font-bold font-mono bg-slate-100 border border-slate-200 text-slate-600 cursor-not-allowed select-none">
+                                        <label id="sim-term-count-label" for="sim-term-weeks" class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Weekly Payments (Auto Calendar)</label>
+                                        <input type="number" id="sim-term-weeks" value="16" min="1" max="120" step="1" readonly tabindex="-1" class="w-full rounded-xl p-2.5 text-xs font-bold font-mono bg-slate-100 border border-slate-200 text-slate-600 cursor-not-allowed select-none">
                                     </div>
                                     <div>
                                         <label for="sim-start-date" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Start Date</label>
@@ -2135,7 +2155,7 @@
                                             <p id="sum-total-repayment" class="text-sm font-extrabold text-blue-900 mt-0.5">$70,000.00 MXN</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Regular Weekly Payment</p>
+                                            <p id="sum-regular-payment-label" class="text-[10px] font-bold text-slate-400 uppercase">Regular Weekly Payment</p>
                                             <p id="sum-regular-payment" class="text-sm font-extrabold text-slate-900 mt-0.5">$4,375.00 MXN</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -2160,7 +2180,7 @@
                                         <p class="font-bold">Calculation Method & Calendar Assumption Disclosure:</p>
                                         <p>
                                             • <strong>Flat Interest on Original Principal:</strong> Monthly interest is calculated strictly on the original principal (Original Principal × Monthly Rate) and does not decrease as principal is amortized.<br>
-                                            • <strong>Weeks vs. Calendar Months Notice:</strong> This scenario models <span id="disc-months">4</span> full contractual monthly interest periods distributed across <span id="disc-weeks">16</span> weekly installments.
+                                            <span id="sim-disclosure-calendar-line">• <strong>Weeks vs. Calendar Months Notice:</strong> This scenario models <span id="disc-months">4</span> full contractual monthly interest periods distributed across <span id="disc-weeks">16</span> weekly installments.</span>
                                         </p>
                                     </div>
                                 </div>
@@ -2178,7 +2198,7 @@
                                                     <th class="py-2 px-3 text-right">Principal</th>
                                                     <th class="py-2 px-3 text-right">Monthly Rate</th>
                                                     <th class="py-2 px-3 text-center">Term / Periods</th>
-                                                    <th class="py-2 px-3 text-right">Weekly Payment</th>
+                                                    <th id="sim-comp-pay-col" class="py-2 px-3 text-right">Weekly Payment</th>
                                                     <th class="py-2 px-3 text-right">Total Interest</th>
                                                     <th class="py-2 px-3 text-right">Total Repayment</th>
                                                 </tr>
@@ -5019,13 +5039,13 @@
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
     <script src="/static/js/00-ui-kit.js?v=20261206-disp1"></script>
-    <script src="/static/js/01-financial-engine.js?v=20261126-e4b3"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261206-com1"></script>
-    <script src="/static/js/03-core-auth.js?v=20261206-com2"></script>
-    <script src="/static/js/04-platform.js?v=20261206-com2"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261206-cal3"></script>
+    <script src="/static/js/01-financial-engine.js?v=20261206-sim1"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261206-sim1"></script>
+    <script src="/static/js/03-core-auth.js?v=20261206-sim1"></script>
+    <script src="/static/js/04-platform.js?v=20261206-sim1"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=20261206-hyb1"></script>
     <script src="/static/js/06-leads.js?v=20261128-uxd"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261205-lo1"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261206-sim1"></script>
     <script src="/static/js/08-team-assistant.js?v=20261128-uxa"></script>
     <script src="/static/js/09-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>

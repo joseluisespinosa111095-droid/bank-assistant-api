@@ -2246,20 +2246,136 @@
             return `SIM-${today}-${rnd}`;
         }
 
+        let simulatorFrequencyInitializedForHybrid = false;
+
+        function resetSimulatorProfileState() {
+            simulatorFrequencyInitializedForHybrid = false;
+        }
+
+        function isHybridSimulatorMode() {
+            return Boolean(
+                typeof hasModule === 'function' &&
+                hasModule('COMMERCE') &&
+                hasModule('LENDING')
+            );
+        }
+
+        function getActiveSimulatorFrequency() {
+            if (!isHybridSimulatorMode()) return 'weekly';
+            const sel = document.getElementById('sim-payment-frequency');
+            return NuraFinancialEngine.normalizePaymentFrequency(sel ? sel.value : 'monthly');
+        }
+
+        function syncSimulatorForProfileMode(forceHybrid = null) {
+            const isHybrid = forceHybrid !== null ? Boolean(forceHybrid) : isHybridSimulatorMode();
+            const freqWrap = document.getElementById('sim-frequency-wrap');
+            const freqSel = document.getElementById('sim-payment-frequency');
+            const freqLbl = document.getElementById('sim-frequency-label');
+            const titleEl = document.getElementById('sim-main-title');
+            const subEl = document.getElementById('sim-main-subtitle');
+            const monthsEl = document.getElementById('sim-interest-months');
+            const termEl = document.getElementById('sim-term-weeks');
+            const startEl = document.getElementById('sim-start-date');
+            const firstEl = document.getElementById('sim-first-payment-date');
+
+            if (freqWrap) freqWrap.classList.toggle('hidden', !isHybrid);
+            if (titleEl && typeof t === 'function') {
+                titleEl.innerText = isHybrid ? t('sim.title.hybrid') : t('sim.title');
+            }
+            if (subEl && typeof t === 'function') {
+                subEl.innerText = isHybrid ? t('sim.subtitle.hybrid') : t('sim.subtitle');
+            }
+            if (freqLbl && typeof t === 'function') {
+                freqLbl.innerText = t('sim.freq.label');
+            }
+            if (freqSel && typeof t === 'function') {
+                const optMap = {
+                    monthly: t('sim.freq.monthly'),
+                    biweekly: t('sim.freq.biweekly'),
+                    weekly: t('sim.freq.weekly'),
+                };
+                Array.from(freqSel.options).forEach(opt => {
+                    if (optMap[opt.value]) opt.text = optMap[opt.value];
+                });
+            }
+
+            if (isHybrid) {
+                if (monthsEl) monthsEl.max = '60';
+                if (!simulatorFrequencyInitializedForHybrid) {
+                    simulatorFrequencyInitializedForHybrid = true;
+                    if (freqSel) freqSel.value = 'monthly';
+                    const m = Math.max(1, Math.min(60, parseInt(monthsEl?.value || '4', 10) || 4));
+                    if (termEl) termEl.value = String(NuraFinancialEngine.monthsToInstallments(m, 'monthly'));
+                    const startISO = startEl?.value || new Date().toISOString().split('T')[0];
+                    if (startEl && !startEl.value) startEl.value = startISO;
+                    if (firstEl) firstEl.value = NuraFinancialEngine.defaultFirstPaymentDateISO(startISO, 'monthly');
+                }
+            } else {
+                simulatorFrequencyInitializedForHybrid = false;
+                if (monthsEl) {
+                    monthsEl.max = '24';
+                    const clampedM = Math.max(1, Math.min(24, parseInt(monthsEl.value || '4', 10) || 4));
+                    monthsEl.value = String(clampedM);
+                    if (termEl) termEl.value = String(NuraFinancialEngine.monthsToWeeks(clampedM));
+                }
+                if (startEl && startEl.value && firstEl) {
+                    firstEl.value = NuraFinancialEngine.defaultFirstPaymentDateISO(startEl.value, 'weekly');
+                }
+            }
+
+            runLoanSimulation();
+        }
+
+        function handleSimulatorTermChange() {
+            const freq = getActiveSimulatorFrequency();
+            const monthsEl = document.getElementById('sim-interest-months');
+            const termEl = document.getElementById('sim-term-weeks');
+            const maxMonths = freq === 'weekly' ? 24 : 60;
+            const m = Math.max(1, Math.min(maxMonths, parseInt(monthsEl?.value || '1', 10) || 1));
+            if (termEl) {
+                termEl.value = String(NuraFinancialEngine.monthsToInstallments(m, freq));
+            }
+            runLoanSimulation();
+        }
+
+        function handleSimulatorFrequencyChange() {
+            const freq = getActiveSimulatorFrequency();
+            const monthsEl = document.getElementById('sim-interest-months');
+            const termEl = document.getElementById('sim-term-weeks');
+            const startEl = document.getElementById('sim-start-date');
+            const firstEl = document.getElementById('sim-first-payment-date');
+
+            const maxMonths = freq === 'weekly' ? 24 : 60;
+            if (monthsEl) {
+                monthsEl.max = String(maxMonths);
+                const clampedM = Math.max(1, Math.min(maxMonths, parseInt(monthsEl.value || '4', 10) || 4));
+                monthsEl.value = String(clampedM);
+                if (termEl) termEl.value = String(NuraFinancialEngine.monthsToInstallments(clampedM, freq));
+            }
+            const startISO = startEl?.value || new Date().toISOString().split('T')[0];
+            if (firstEl) {
+                firstEl.value = NuraFinancialEngine.defaultFirstPaymentDateISO(startISO, freq);
+            }
+            runLoanSimulation();
+        }
+
         function initializeSimulatorDates() {
             const todayISO = new Date().toISOString().split('T')[0];
-            const nextWeekISO = NuraFinancialEngine.addDaysISO(todayISO, 7);
+            const freq = getActiveSimulatorFrequency();
+            const firstISO = NuraFinancialEngine.defaultFirstPaymentDateISO(todayISO, freq);
             const startEl = document.getElementById('sim-start-date');
             const firstEl = document.getElementById('sim-first-payment-date');
             if (startEl) startEl.value = todayISO;
-            if (firstEl) firstEl.value = nextWeekISO;
+            if (firstEl) firstEl.value = firstISO;
             currentSimulationId = generateSimulationId();
         }
 
         function handleStartDateChange() {
-            const startVal = document.getElementById('sim-start-date').value;
+            const startVal = document.getElementById('sim-start-date')?.value;
             if (startVal) {
-                document.getElementById('sim-first-payment-date').value = NuraFinancialEngine.addDaysISO(startVal, 7);
+                const freq = getActiveSimulatorFrequency();
+                const firstEl = document.getElementById('sim-first-payment-date');
+                if (firstEl) firstEl.value = NuraFinancialEngine.defaultFirstPaymentDateISO(startVal, freq);
             }
             runLoanSimulation();
         }
@@ -2279,9 +2395,17 @@
 
             savedComparisonScenarios.forEach(s => {
                 const tr = document.createElement('tr');
-                const termLabel = isEs
-                    ? `${s.installmentsCount} sem / ${s.monthsCount} mes`
-                    : `${s.installmentsCount} wks / ${s.monthsCount} mo`;
+                const sf = NuraFinancialEngine.normalizePaymentFrequency(s.paymentFrequency);
+                let termLabel;
+                if (sf === 'monthly') {
+                    termLabel = isEs ? `${s.installmentsCount} mes` : `${s.installmentsCount} mo`;
+                } else if (sf === 'biweekly') {
+                    termLabel = isEs ? `${s.installmentsCount} quinc / ${s.monthsCount} mes` : `${s.installmentsCount} biwk / ${s.monthsCount} mo`;
+                } else {
+                    termLabel = isEs
+                        ? `${s.installmentsCount} sem / ${s.monthsCount} mes`
+                        : `${s.installmentsCount} wks / ${s.monthsCount} mo`;
+                }
                 tr.innerHTML = `
                     <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(s.simulationId)} (${escapeHtml(tEnum(s.product))})</td>
                     <td class="py-2 px-3 text-right font-mono">${NuraFinancialEngine.formatMXNFromCents(s.principalCents)}</td>
@@ -2297,11 +2421,19 @@
 
         function runLoanSimulation() {
             const product = document.getElementById('sim-product')?.value || 'Personal Loan';
-            const principalPesos = parseFloat(document.getElementById('sim-principal')?.value || '50000') || 0;
-            const monthlyRatePercent = parseFloat(document.getElementById('sim-monthly-rate')?.value || '10') || 0;
-            const termWeeks = parseInt(document.getElementById('sim-term-weeks')?.value || '16', 10) || 16;
-            const assumedInterestMonths = parseInt(document.getElementById('sim-interest-months')?.value || '4', 10) || 4;
-            const firstPaymentDateISO = document.getElementById('sim-first-payment-date')?.value || new Date().toISOString().split('T')[0];
+            const rawPrincipal = parseFloat(document.getElementById('sim-principal')?.value);
+            const principalPesos = Number.isFinite(rawPrincipal) && rawPrincipal >= 0 ? rawPrincipal : 50000;
+            const rawRate = parseFloat(document.getElementById('sim-monthly-rate')?.value);
+            const monthlyRatePercent = Number.isFinite(rawRate) && rawRate >= 0 ? rawRate : 0;
+            const freq = getActiveSimulatorFrequency();
+            const maxMonths = freq === 'weekly' ? 24 : 60;
+            const assumedInterestMonths = Math.max(1, Math.min(maxMonths, parseInt(document.getElementById('sim-interest-months')?.value || '4', 10) || 4));
+            const expectedInst = NuraFinancialEngine.monthsToInstallments(assumedInterestMonths, freq);
+            const termEl = document.getElementById('sim-term-weeks');
+            if (termEl) termEl.value = String(expectedInst);
+            const termWeeks = expectedInst;
+            const firstPaymentDateISO = document.getElementById('sim-first-payment-date')?.value
+                || NuraFinancialEngine.defaultFirstPaymentDateISO(new Date().toISOString().split('T')[0], freq);
             const methodVal = document.getElementById('sim-interest-method')?.value || 'FLAT_ORIGINAL_PRINCIPAL';
 
             const res = NuraFinancialEngine.calculateFlatSchedule({
@@ -2310,7 +2442,8 @@
                 assumedInterestMonths,
                 termWeeks,
                 firstPaymentDateISO,
-                interestCalculationMethod: methodVal
+                interestCalculationMethod: methodVal,
+                paymentFrequency: freq
             });
             res.product = product;
             res.simulationId = currentSimulationId;
@@ -2322,11 +2455,42 @@
                 ? 'sim.sum.subtitle_declining'
                 : 'sim.sum.subtitle_flat';
 
+            const freqLabelMap = {
+                monthly: {
+                    field: 'sim.field.payments_monthly',
+                    pill: 'sim.sum.per_month',
+                    reg: 'sim.sum.reg_monthly',
+                    instFmt: 'sim.sum.monthly_inst_fmt',
+                    compCol: 'sim.comp.col_monthly',
+                },
+                biweekly: {
+                    field: 'sim.field.payments_biweekly',
+                    pill: 'sim.sum.per_biweekly',
+                    reg: 'sim.sum.reg_biweekly',
+                    instFmt: 'sim.sum.biweekly_inst_fmt',
+                    compCol: 'sim.comp.col_biweekly',
+                },
+                weekly: {
+                    field: 'sim.field.payments_weekly',
+                    pill: 'sim.sum.per_week',
+                    reg: 'sim.sum.reg_weekly',
+                    instFmt: 'sim.sum.weekly_inst_fmt',
+                    compCol: 'sim.comp.col_weekly',
+                },
+            }[freq];
+
+            const termCountLabelEl = document.getElementById('sim-term-count-label');
+            const regPayLabelEl = document.getElementById('sum-regular-payment-label');
+            const compPayColEl = document.getElementById('sim-comp-pay-col');
+            if (termCountLabelEl) termCountLabelEl.innerText = t(freqLabelMap.field);
+            if (regPayLabelEl) regPayLabelEl.innerText = t(freqLabelMap.reg);
+            if (compPayColEl) compPayColEl.innerText = t(freqLabelMap.compCol);
+
             document.getElementById('sim-badge-id').innerText = currentSimulationId;
             document.getElementById('print-sim-id').innerText = currentSimulationId;
             document.getElementById('print-sim-date').innerText = new Date().toLocaleString(NuraI18n.getLocale());
             document.getElementById('sim-summary-subtitle').innerText = t(subtitleKey, { product: tEnum(product) });
-            document.getElementById('sim-regular-payment-pill').innerText = t('sim.sum.per_week', {
+            document.getElementById('sim-regular-payment-pill').innerText = t(freqLabelMap.pill, {
                 amount: NuraFinancialEngine.formatMXNFromCents(res.regularPaymentCents)
             });
 
@@ -2338,11 +2502,31 @@
             document.getElementById('sum-regular-payment').innerText = NuraFinancialEngine.formatMXNFromCents(res.regularPaymentCents);
             document.getElementById('sum-inst-count').innerText = String(res.installmentsCount);
             document.getElementById('sum-final-payment').innerText = NuraFinancialEngine.formatMXNFromCents(res.finalPaymentCents);
-            document.getElementById('sum-term-freq').innerText = t('sim.sum.weekly_inst_fmt', { count: res.installmentsCount });
+            document.getElementById('sum-term-freq').innerText = t(freqLabelMap.instFmt, { count: res.installmentsCount });
             document.getElementById('sum-first-date').innerText = res.firstPaymentDateISO;
             document.getElementById('sum-payoff-date').innerText = res.estimatedPayoffDate;
-            document.getElementById('disc-months').innerText = String(res.monthsCount);
-            document.getElementById('disc-weeks').innerText = String(res.installmentsCount);
+
+            const discLineEl = document.getElementById('sim-disclosure-calendar-line');
+            if (discLineEl) {
+                if (freq === 'monthly') {
+                    discLineEl.innerHTML = isEs
+                        ? `• <strong>Calendario Mensual:</strong> Este escenario modela <span id="disc-months">${res.monthsCount}</span> periodos mensuales exactos en <span id="disc-weeks">${res.installmentsCount}</span> pagos mensuales.`
+                        : `• <strong>Monthly Schedule:</strong> This scenario models <span id="disc-months">${res.monthsCount}</span> monthly periods across <span id="disc-weeks">${res.installmentsCount}</span> monthly installments.`;
+                } else if (freq === 'biweekly') {
+                    discLineEl.innerHTML = isEs
+                        ? `• <strong>Calendario Quincenal:</strong> Este escenario modela <span id="disc-months">${res.monthsCount}</span> periodos mensuales distribuidos en <span id="disc-weeks">${res.installmentsCount}</span> pagos quincenales (cada 15 días).`
+                        : `• <strong>Biweekly Schedule:</strong> This scenario models <span id="disc-months">${res.monthsCount}</span> monthly periods across <span id="disc-weeks">${res.installmentsCount}</span> biweekly installments (every 15 days).`;
+                } else {
+                    discLineEl.innerHTML = isEs
+                        ? `• <strong>Semanas vs. Meses Calendario:</strong> Este escenario modela <span id="disc-months">${res.monthsCount}</span> periodos mensuales contractuales distribuidos en <span id="disc-weeks">${res.installmentsCount}</span> pagos semanales.`
+                        : `• <strong>Weeks vs. Calendar Months Notice:</strong> This scenario models <span id="disc-months">${res.monthsCount}</span> full contractual monthly interest periods distributed across <span id="disc-weeks">${res.installmentsCount}</span> weekly installments.`;
+                }
+            } else {
+                const dm = document.getElementById('disc-months');
+                const dw = document.getElementById('disc-weeks');
+                if (dm) dm.innerText = String(res.monthsCount);
+                if (dw) dw.innerText = String(res.installmentsCount);
+            }
 
             const tbody = document.getElementById('sim-schedule-tbody');
             const tfoot = document.getElementById('sim-schedule-tfoot');
@@ -2385,11 +2569,16 @@
         }
 
         function resetLoanSimulation() {
+            const isHybrid = isHybridSimulatorMode();
+            const freqSel = document.getElementById('sim-payment-frequency');
+            if (isHybrid && freqSel) freqSel.value = 'monthly';
+            const freq = getActiveSimulatorFrequency();
+            const defaultMonths = isHybrid ? 12 : 4;
             document.getElementById('sim-product').value = 'Personal Loan';
             document.getElementById('sim-principal').value = '50000';
-            document.getElementById('sim-monthly-rate').value = '10';
-            document.getElementById('sim-term-weeks').value = '16';
-            document.getElementById('sim-interest-months').value = '4';
+            document.getElementById('sim-monthly-rate').value = isHybrid ? '0' : '10';
+            document.getElementById('sim-interest-months').value = String(defaultMonths);
+            document.getElementById('sim-term-weeks').value = String(NuraFinancialEngine.monthsToInstallments(defaultMonths, freq));
             initializeSimulatorDates();
             runLoanSimulation();
         }

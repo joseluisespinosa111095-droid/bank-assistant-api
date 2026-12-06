@@ -226,6 +226,12 @@
                         el.classList.toggle('hidden', !hasCommerce);
                     }
                 });
+                const isHybridCommerceLending = Boolean(hasCommerce && hasLending);
+                const _setLabelText = (id, text) => {
+                    const el = document.getElementById(id);
+                    if (el && typeof text === 'string') el.innerText = text;
+                };
+
                 const privacyBtn = document.getElementById('privacy-btn');
                 if (privacyBtn) {
                     const showPrivacy = Boolean(hasLending || hasBroker);
@@ -239,16 +245,82 @@
                 }
                 const coreFunnelHeading = document.getElementById('dash-core-funnel-heading');
                 if (coreFunnelHeading) {
-                    if (hasLending) {
+                    if (hasLending && !hasCommerce) {
                         coreFunnelHeading.innerText = isEs ? 'EMBUDO DE CLIENTES Y ORIGINACIÓN' : 'Customers & Origination Funnel';
                     } else {
-                        coreFunnelHeading.innerText = isEs ? 'EMBUDO DE CLIENTES Y PROSPECTOS' : 'Customers & Prospects Funnel';
+                        coreFunnelHeading.innerText = t('hybrid.dash.funnel_title');
                     }
                 }
+
+                // Softened commercial labels ONLY in hybrid COMMERCE + LENDING mode; pure LENDING keeps banking language
+                _setLabelText(
+                    'dash-lending-section-heading',
+                    isHybridCommerceLending
+                        ? t('hybrid.dash.lending_section')
+                        : (isEs ? 'Cartera Propia' : 'Direct Lending Portfolio')
+                );
+                _setLabelText('dash-lending-hybrid-title', t('hybrid.dash.lending_section'));
+                _setLabelText(
+                    'dash-kpi-a-title',
+                    isHybridCommerceLending ? t('hybrid.dash.kpi_a.title') : t('dash.kpi_a.title')
+                );
+                _setLabelText(
+                    'dash-kpi-c-title',
+                    isHybridCommerceLending ? t('hybrid.dash.kpi_c.title') : t('dash.kpi_c.title')
+                );
+                _setLabelText(
+                    'dash-dist-title',
+                    isHybridCommerceLending ? t('hybrid.dash.dist.title') : t('dash.dist.title')
+                );
+                _setLabelText(
+                    'side-lending-section-label',
+                    isHybridCommerceLending
+                        ? t('hybrid.nav.section_lending')
+                        : (isEs ? 'Crédito' : 'Lending')
+                );
+                _setLabelText(
+                    'side-btn-loans-label',
+                    isHybridCommerceLending ? t('hybrid.nav.loans') : t('nav.side.loans')
+                );
+                _setLabelText(
+                    'side-btn-simulator-label',
+                    isHybridCommerceLending ? t('hybrid.nav.simulator') : t('nav.side.simulator')
+                );
+                _setLabelText(
+                    'top-btn-simulator-label',
+                    isHybridCommerceLending ? t('hybrid.nav.simulator') : t('nav.loan_simulator')
+                );
+                _setLabelText(
+                    'dash-btn-simulator',
+                    isHybridCommerceLending ? t('hybrid.dash.open_simulator') : t('dash.open_simulator')
+                );
+
+                // Visual priority: in hybrid COMMERCE + LENDING, place Resumen Comercial right below Citas de Hoy
+                const tabHomeEl = document.getElementById('tab-home');
+                const commSection = document.getElementById('dash-commerce-section');
+                const todayCard = document.getElementById('dash-today-appointments-card');
+                const coreLendingGrid = document.getElementById('dash-core-lending-grid');
+                if (tabHomeEl && commSection) {
+                    if (isHybridCommerceLending && todayCard && todayCard.parentNode === tabHomeEl) {
+                        todayCard.insertAdjacentElement('afterend', commSection);
+                    } else if (coreLendingGrid && coreLendingGrid.parentNode === tabHomeEl) {
+                        coreLendingGrid.insertAdjacentElement('afterend', commSection);
+                    }
+                }
+
+                if (typeof syncHybridLendingSectionUI === 'function') {
+                    syncHybridLendingSectionUI(isHybridCommerceLending, hasLending);
+                }
+                if (typeof syncSimulatorForProfileMode === 'function') {
+                    syncSimulatorForProfileMode(isHybridCommerceLending);
+                }
+
                 const dashTitle = document.getElementById('dash-main-title');
                 const dashSubtitle = document.getElementById('dash-main-subtitle');
                 if (dashTitle) {
-                    if (hasLending && hasBroker) {
+                    if (isHybridCommerceLending) {
+                        dashTitle.innerText = t('hybrid.dash.title');
+                    } else if (hasLending && hasBroker) {
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo de Crédito y Broker' : 'Executive Credit & Broker Dashboard';
                     } else if (hasLending) {
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo de Crédito' : 'Executive Credit Dashboard';
@@ -261,7 +333,9 @@
                     }
                 }
                 if (dashSubtitle) {
-                    if (hasLending && hasBroker) {
+                    if (isHybridCommerceLending) {
+                        dashSubtitle.innerText = t('hybrid.dash.subtitle');
+                    } else if (hasLending && hasBroker) {
                         dashSubtitle.innerText = isEs
                             ? 'Cartera propia, intermediación multi-financiera, comisiones y embudo comercial en tiempo real'
                             : 'Portfolio accounting, multi-lender brokerage pipeline, commissions, and CRM origination in real time';
@@ -297,6 +371,12 @@
 
         function resetShellMode() {
             hidePlatformNotice();
+            if (typeof resetHybridLendingSectionState === 'function') {
+                resetHybridLendingSectionState();
+            }
+            if (typeof resetSimulatorProfileState === 'function') {
+                resetSimulatorProfileState();
+            }
             platformTenantsCache = [];
             platformAuditLogsCache = [];
             platformModulesCatalogCache = [];

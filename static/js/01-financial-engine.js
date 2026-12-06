@@ -16,11 +16,46 @@
                 return Math.min(104, Math.round((m * 52) / 12));
             },
 
+            normalizePaymentFrequency(paymentFrequency) {
+                const f = String(paymentFrequency || 'weekly').trim().toLowerCase();
+                if (f === 'monthly' || f === 'biweekly') return f;
+                return 'weekly';
+            },
+
+            monthsToInstallments(months, paymentFrequency = 'weekly') {
+                const freq = this.normalizePaymentFrequency(paymentFrequency);
+                if (freq === 'monthly') {
+                    return Math.max(1, Math.min(60, parseInt(months, 10) || 1));
+                }
+                if (freq === 'biweekly') {
+                    return Math.max(1, Math.min(60, parseInt(months, 10) || 1)) * 2;
+                }
+                return this.monthsToWeeks(months);
+            },
+
             addDaysISO(isoDateStr, daysToAdd) {
                 const parts = isoDateStr.split('-').map(Number);
                 const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
                 dt.setUTCDate(dt.getUTCDate() + daysToAdd);
                 return dt.toISOString().split('T')[0];
+            },
+
+            addMonthsISO(isoDateStr, monthsToAdd) {
+                const parts = String(isoDateStr || '').split('-').map(Number);
+                if (parts.length < 3 || parts.some(n => !Number.isFinite(n))) return isoDateStr;
+                const totalMonths = (parts[0] * 12 + (parts[1] - 1)) + (parseInt(monthsToAdd, 10) || 0);
+                const targetYear = Math.floor(totalMonths / 12);
+                const targetMonth = (((totalMonths % 12) + 12) % 12) + 1;
+                const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+                const targetDay = Math.min(parts[2], lastDay);
+                return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+            },
+
+            defaultFirstPaymentDateISO(startDateISO, paymentFrequency = 'weekly') {
+                const freq = this.normalizePaymentFrequency(paymentFrequency);
+                if (freq === 'monthly') return this.addMonthsISO(startDateISO, 1);
+                if (freq === 'biweekly') return this.addDaysISO(startDateISO, 15);
+                return this.addDaysISO(startDateISO, 7);
             },
 
             calculateFlatSchedule({
@@ -29,7 +64,8 @@
                 assumedInterestMonths,
                 termWeeks,
                 firstPaymentDateISO,
-                interestCalculationMethod
+                interestCalculationMethod,
+                paymentFrequency = 'weekly'
             }) {
                 let resolvedMethod = interestCalculationMethod;
                 if (!resolvedMethod) {
@@ -42,11 +78,21 @@
                 const method = String(resolvedMethod).trim().toUpperCase() === 'DECLINING_BALANCE'
                     ? 'DECLINING_BALANCE'
                     : 'FLAT_ORIGINAL_PRINCIPAL';
+                const freq = this.normalizePaymentFrequency(paymentFrequency);
 
                 const principalCents = Math.max(0, Math.round(Number(principalPesos) * 100));
                 const rateBasisPoints = Math.max(0, Math.round(Number(monthlyRatePercent) * 100));
                 const monthsCount = Math.max(1, parseInt(assumedInterestMonths, 10) || 4);
-                const installmentsCount = Math.max(1, parseInt(termWeeks, 10) || 16);
+                const parsedTerm = parseInt(termWeeks, 10);
+                const installmentsCount = Number.isFinite(parsedTerm) && parsedTerm >= 1
+                    ? parsedTerm
+                    : this.monthsToInstallments(monthsCount, freq);
+
+                const dueDateForStep = (stepIndex) => {
+                    if (freq === 'monthly') return this.addMonthsISO(firstPaymentDateISO, stepIndex);
+                    if (freq === 'biweekly') return this.addDaysISO(firstPaymentDateISO, stepIndex * 15);
+                    return this.addDaysISO(firstPaymentDateISO, stepIndex * 7);
+                };
 
                 const schedule = [];
                 let remainingPrincipalCents = principalCents;
@@ -57,13 +103,17 @@
                 let totalRepaymentCents = 0;
 
                 if (method === 'DECLINING_BALANCE' && rateBasisPoints > 0 && principalCents > 0) {
-                    const periodicRate = (rateBasisPoints * monthsCount) / (10000.0 * installmentsCount);
+                    const periodicRate = freq === 'monthly'
+                        ? (rateBasisPoints / 10000.0)
+                        : (freq === 'biweekly'
+                            ? (rateBasisPoints / 20000.0)
+                            : ((rateBasisPoints * monthsCount) / (10000.0 * installmentsCount)));
                     const factor = Math.pow(1.0 + periodicRate, installmentsCount);
                     const regularPaymentCents = Math.round(principalCents * (periodicRate * factor) / (factor - 1.0));
 
                     for (let i = 1; i <= installmentsCount; i++) {
                         const isFinal = (i === installmentsCount);
-                        const dueDate = this.addDaysISO(firstPaymentDateISO, (i - 1) * 7);
+                        const dueDate = dueDateForStep(i - 1);
                         const beginningPrincipalCents = remainingPrincipalCents;
 
                         const interestComponentCents = Math.round(beginningPrincipalCents * periodicRate);
@@ -102,7 +152,7 @@
 
                     for (let i = 1; i <= installmentsCount; i++) {
                         const isFinal = (i === installmentsCount);
-                        const dueDate = this.addDaysISO(firstPaymentDateISO, (i - 1) * 7);
+                        const dueDate = dueDateForStep(i - 1);
                         const beginningPrincipalCents = remainingPrincipalCents;
 
                         const principalComponentCents = isFinal
@@ -134,6 +184,7 @@
 
                 return {
                     interestCalculationMethod: method,
+                    paymentFrequency: freq,
                     principalCents,
                     monthlyRatePercent: Number(monthlyRatePercent),
                     monthlyInterestCents,

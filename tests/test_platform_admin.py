@@ -397,7 +397,8 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("PATCH", f"/api/leads/{lead_id}", {"json": {"full_name": "Tampered Lead"}}),
             ("POST", f"/api/leads/{lead_id}/interactions", {"json": {"interaction_type": "CALL", "content": "Unauthorized"}}),
             ("POST", f"/api/leads/{lead_id}/convert", {"json": {}}),
-            # Loans, collections & payments (14)
+            # Loans, collections & payments (15)
+            ("POST", "/api/loans/simulate", {"json": {"principal_pesos": 50000.0, "monthly_interest_rate_percent": 10.0, "assumed_interest_months": 4}}),
             ("GET", "/api/loans", {}),
             ("GET", "/api/loans/dashboard-summary", {}),
             ("GET", f"/api/loans/customers/{cust_id}/summary", {}),
@@ -445,7 +446,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("DELETE", f"/api/conversations/{conv_id}", {}),
             ("POST", "/chat-ejecutivo", {"json": {"mensaje": "Hola"}}),
         ]
-        assert len(commercial_calls) == 66
+        assert len(commercial_calls) == 67
 
         for method, path, kwargs in commercial_calls:
             req_kwargs = dict(kwargs)
@@ -622,6 +623,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("PATCH", "/api/leads/{lead_id}"),
         ("POST", "/api/leads/{lead_id}/interactions"),
         ("POST", "/api/leads/{lead_id}/convert"),
+        ("POST", "/api/loans/simulate"),
         ("GET", "/api/loans"),
         ("GET", "/api/loans/dashboard-summary"),
         ("GET", "/api/loans/customers/{customer_id}/summary"),

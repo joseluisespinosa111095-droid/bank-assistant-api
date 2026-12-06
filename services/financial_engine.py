@@ -1,3 +1,4 @@
+import calendar
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Optional
@@ -15,6 +16,9 @@ from models import (
 
 
 # --- AUTHORITATIVE FINANCIAL ENGINE (FLAT & DECLINING BALANCE) ---
+VALID_PAYMENT_FREQUENCIES = {"weekly", "biweekly", "monthly"}
+
+
 class LoanFinancialEngine:
     @staticmethod
     def add_days_iso(iso_date_str: str, days_to_add: int) -> str:
@@ -23,20 +27,75 @@ class LoanFinancialEngine:
         return dt.isoformat()
 
     @staticmethod
+    def add_months_iso(iso_date_str: str, months_to_add: int) -> str:
+        parts = [int(p) for p in iso_date_str.split("-")]
+        year, month, day = parts[0], parts[1], parts[2]
+        total_months = (year * 12 + (month - 1)) + int(months_to_add)
+        target_year = total_months // 12
+        target_month = (total_months % 12) + 1
+        last_day = calendar.monthrange(target_year, target_month)[1]
+        return date(target_year, target_month, min(day, last_day)).isoformat()
+
+    @staticmethod
+    def normalize_payment_frequency(payment_frequency: Optional[str]) -> str:
+        freq = (payment_frequency or "weekly").strip().lower()
+        if freq not in VALID_PAYMENT_FREQUENCIES:
+            raise ValueError("Invalid payment_frequency. Allowed: weekly, biweekly, monthly.")
+        return freq
+
+    @staticmethod
+    def months_to_installments(months: int, payment_frequency: str = "weekly") -> int:
+        freq = LoanFinancialEngine.normalize_payment_frequency(payment_frequency)
+        m = max(1, int(months))
+        if freq == "monthly":
+            return m
+        if freq == "biweekly":
+            return m * 2
+        if m <= 4:
+            return m * 4
+        return min(104, round((m * 52) / 12))
+
+    @staticmethod
+    def default_first_payment_date_iso(start_date_iso: str, payment_frequency: str = "weekly") -> str:
+        freq = LoanFinancialEngine.normalize_payment_frequency(payment_frequency)
+        if freq == "monthly":
+            return LoanFinancialEngine.add_months_iso(start_date_iso, 1)
+        if freq == "biweekly":
+            return LoanFinancialEngine.add_days_iso(start_date_iso, 15)
+        return LoanFinancialEngine.add_days_iso(start_date_iso, 7)
+
+    @staticmethod
     def calculate_flat_schedule(
         principal_pesos: float,
         monthly_rate_percent: float,
         assumed_interest_months: int,
-        term_weeks: int,
-        first_payment_date_iso: str,
-        interest_calculation_method: str = "FLAT_ORIGINAL_PRINCIPAL"
+        term_weeks: Optional[int] = None,
+        first_payment_date_iso: Optional[str] = None,
+        interest_calculation_method: str = "FLAT_ORIGINAL_PRINCIPAL",
+        payment_frequency: str = "weekly",
     ) -> dict:
         import math
+        freq = LoanFinancialEngine.normalize_payment_frequency(payment_frequency)
         principal_cents = max(0, int(round(Decimal(str(principal_pesos)) * Decimal("100"))))
         rate_bps = max(0, int(round(Decimal(str(monthly_rate_percent)) * Decimal("100"))))
         months_count = max(1, int(assumed_interest_months))
-        installments_count = max(1, int(term_weeks))
+        installments_count = (
+            max(1, int(term_weeks))
+            if term_weeks is not None
+            else LoanFinancialEngine.months_to_installments(months_count, freq)
+        )
+        if not first_payment_date_iso:
+            first_payment_date_iso = LoanFinancialEngine.default_first_payment_date_iso(
+                date.today().isoformat(), freq
+            )
         method = (interest_calculation_method or "FLAT_ORIGINAL_PRINCIPAL").strip().upper()
+
+        def _due_date_iso(step_idx: int) -> str:
+            if freq == "monthly":
+                return LoanFinancialEngine.add_months_iso(first_payment_date_iso, step_idx)
+            if freq == "biweekly":
+                return LoanFinancialEngine.add_days_iso(first_payment_date_iso, step_idx * 15)
+            return LoanFinancialEngine.add_days_iso(first_payment_date_iso, step_idx * 7)
 
         monthly_interest_cents = int(
             ((Decimal(principal_cents) * Decimal(rate_bps)) / Decimal("10000")).quantize(
@@ -50,24 +109,29 @@ class LoanFinancialEngine:
         accumulated_interest_cents = 0
 
         if method == "DECLINING_BALANCE":
-            if rate_bps == 0:
-                weekly_rate = 0.0
+            if rate_bps == 0 or principal_cents == 0:
+                periodic_rate = 0.0
                 regular_payment_cents = principal_cents // installments_count
             else:
-                weekly_rate = (rate_bps * 12.0) / (10000.0 * 52.0)
-                factor = (1.0 + weekly_rate) ** installments_count
-                raw_pmt = principal_cents * (weekly_rate * factor) / (factor - 1.0)
+                if freq == "monthly":
+                    periodic_rate = rate_bps / 10000.0
+                elif freq == "biweekly":
+                    periodic_rate = rate_bps / 20000.0
+                else:
+                    periodic_rate = (rate_bps * 12.0) / (10000.0 * 52.0)
+                factor = (1.0 + periodic_rate) ** installments_count
+                raw_pmt = principal_cents * (periodic_rate * factor) / (factor - 1.0)
                 regular_payment_cents = int(math.floor(raw_pmt + 0.5))
 
             for i in range(1, installments_count + 1):
                 is_final = (i == installments_count)
-                due_date_str = LoanFinancialEngine.add_days_iso(first_payment_date_iso, (i - 1) * 7)
+                due_date_str = _due_date_iso(i - 1)
                 due_date_obj = date.fromisoformat(due_date_str)
                 beginning_principal_cents = remaining_principal_cents
 
                 interest_component_cents = (
-                    int(math.floor(beginning_principal_cents * weekly_rate + 0.5))
-                    if rate_bps > 0 else 0
+                    int(math.floor(beginning_principal_cents * periodic_rate + 0.5))
+                    if rate_bps > 0 and principal_cents > 0 else 0
                 )
                 if is_final:
                     principal_component_cents = remaining_principal_cents
@@ -105,7 +169,7 @@ class LoanFinancialEngine:
 
             for i in range(1, installments_count + 1):
                 is_final = (i == installments_count)
-                due_date_str = LoanFinancialEngine.add_days_iso(first_payment_date_iso, (i - 1) * 7)
+                due_date_str = _due_date_iso(i - 1)
                 due_date_obj = date.fromisoformat(due_date_str)
                 beginning_principal_cents = remaining_principal_cents
 
@@ -134,6 +198,7 @@ class LoanFinancialEngine:
 
         return {
             "interest_calculation_method": method,
+            "payment_frequency": freq,
             "principal_cents": principal_cents,
             "monthly_rate_percent": float(monthly_rate_percent),
             "monthly_interest_rate_bps": rate_bps,

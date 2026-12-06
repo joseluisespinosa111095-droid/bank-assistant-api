@@ -9,6 +9,106 @@
 let isDashboardSummaryLoading = false;
 let isDashRecentActivityOpen = false;
 let dashRecentActivityCount = 0;
+let hybridLendingActiveLoans = 0;
+let isHybridLendingSectionOpen = false;
+let hybridLendingUserToggled = false;
+
+function resetHybridLendingSectionState() {
+    hybridLendingActiveLoans = 0;
+    isHybridLendingSectionOpen = false;
+    hybridLendingUserToggled = false;
+}
+
+function isHybridCommerceLendingActive() {
+    return Boolean(
+        typeof hasModule === 'function' &&
+        hasModule('COMMERCE') &&
+        hasModule('LENDING')
+    );
+}
+
+function syncHybridLendingSectionUI(forceHybrid = null, forceHasLending = null) {
+    const hasLending = forceHasLending !== null
+        ? Boolean(forceHasLending)
+        : (typeof hasModule === 'function' && hasModule('LENDING'));
+    const isHybrid = forceHybrid !== null
+        ? Boolean(forceHybrid)
+        : isHybridCommerceLendingActive();
+
+    const hybridBar = document.getElementById('dash-lending-hybrid-bar');
+    const stdHeader = document.getElementById('dash-lending-standard-header');
+    const kpisGrid = document.getElementById('dash-lending-kpis-grid');
+    const distCard = document.getElementById('dash-lending-distribution-card');
+    const coreFunnelCard = document.getElementById('dash-core-funnel-card');
+    const toggleBtn = document.getElementById('dash-lending-hybrid-toggle');
+    const countEl = document.getElementById('dash-lending-hybrid-count');
+    const toggleLabelEl = document.getElementById('dash-lending-hybrid-toggle-label');
+    const titleEl = document.getElementById('dash-lending-hybrid-title');
+
+    if (!isHybrid) {
+        if (hybridBar) hybridBar.classList.add('hidden');
+        if (stdHeader) {
+            stdHeader.classList.toggle('module-hidden', !hasLending);
+            stdHeader.classList.toggle('hidden', !hasLending);
+        }
+        if (kpisGrid) {
+            kpisGrid.classList.toggle('module-hidden', !hasLending);
+            kpisGrid.classList.toggle('hidden', !hasLending);
+        }
+        if (distCard) {
+            distCard.classList.toggle('module-hidden', !hasLending);
+            distCard.classList.toggle('hidden', !hasLending);
+        }
+        if (coreFunnelCard) {
+            coreFunnelCard.classList.toggle('lg:col-span-5', hasLending);
+            coreFunnelCard.classList.toggle('lg:col-span-12', !hasLending);
+        }
+        return;
+    }
+
+    if (stdHeader) stdHeader.classList.add('hidden');
+    if (hybridBar) hybridBar.classList.remove('hidden', 'module-hidden');
+    if (titleEl && typeof t === 'function') {
+        titleEl.innerText = t('hybrid.dash.lending_section');
+    }
+    if (countEl && typeof t === 'function') {
+        const key = hybridLendingActiveLoans === 1 ? 'hybrid.lending.active_one' : 'hybrid.lending.active_other';
+        countEl.innerText = t(key, { count: hybridLendingActiveLoans });
+        countEl.className = hybridLendingActiveLoans > 0
+            ? 'inline-flex items-center px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70 text-[11px] font-semibold tabular-nums shrink-0'
+            : 'inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold tabular-nums shrink-0';
+    }
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', isHybridLendingSectionOpen ? 'true' : 'false');
+    }
+    if (toggleLabelEl && typeof t === 'function') {
+        toggleLabelEl.innerText = isHybridLendingSectionOpen
+            ? t('hybrid.lending.hide')
+            : t('hybrid.lending.show');
+        toggleLabelEl.className = isHybridLendingSectionOpen
+            ? 'text-xs font-semibold text-slate-600 group-hover:text-slate-800 shrink-0'
+            : 'text-xs font-semibold text-brand-600 group-hover:text-brand-700 shrink-0';
+    }
+    if (kpisGrid) {
+        kpisGrid.classList.remove('module-hidden');
+        kpisGrid.classList.toggle('hidden', !isHybridLendingSectionOpen);
+    }
+    if (distCard) {
+        distCard.classList.remove('module-hidden');
+        distCard.classList.toggle('hidden', !isHybridLendingSectionOpen);
+    }
+    if (coreFunnelCard) {
+        coreFunnelCard.classList.toggle('lg:col-span-5', isHybridLendingSectionOpen);
+        coreFunnelCard.classList.toggle('lg:col-span-12', !isHybridLendingSectionOpen);
+    }
+}
+
+function toggleHybridLendingSection() {
+    if (!isHybridCommerceLendingActive()) return;
+    hybridLendingUserToggled = true;
+    isHybridLendingSectionOpen = !isHybridLendingSectionOpen;
+    syncHybridLendingSectionUI(true, true);
+}
 
 function updateDashRecentActivityToggleUI() {
     const toggleBtn = document.getElementById('dash-recent-activity-toggle');
@@ -258,7 +358,21 @@ async function loadDashboardSummary() {
                 if (Number.isSafeInteger(activeLoans) && activeLoans >= 0) {
                     if (countEl) countEl.innerText = String(activeLoans);
                     if (badgeEl) {
-                        badgeEl.innerText = `${activeLoans} Live ${activeLoans === 1 ? 'Loan' : 'Loans'}`;
+                        if (isHybridCommerceLendingActive()) {
+                            const isEsBadge = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+                            badgeEl.innerText = isEsBadge
+                                ? `${activeLoans} ${activeLoans === 1 ? 'Activo' : 'Activos'}`
+                                : `${activeLoans} Active`;
+                        } else {
+                            badgeEl.innerText = `${activeLoans} Live ${activeLoans === 1 ? 'Loan' : 'Loans'}`;
+                        }
+                    }
+                    hybridLendingActiveLoans = activeLoans;
+                    if (isHybridCommerceLendingActive()) {
+                        if (!hybridLendingUserToggled) {
+                            isHybridLendingSectionOpen = (activeLoans > 0);
+                        }
+                        syncHybridLendingSectionUI(true, true);
                     }
                 }
 

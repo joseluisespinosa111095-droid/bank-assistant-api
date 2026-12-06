@@ -50,8 +50,8 @@
             get calendar() { return t('section.calendar'); },
             get leads() { return t('section.leads'); },
             get customers() { return t('section.customers'); },
-            get loans() { return t('section.loans'); },
-            get simulator() { return t('section.simulator'); },
+            get loans() { return (hasModule('COMMERCE') && hasModule('LENDING')) ? t('hybrid.nav.loans') : t('section.loans'); },
+            get simulator() { return (hasModule('COMMERCE') && hasModule('LENDING')) ? t('sim.title.hybrid') : t('section.simulator'); },
             get broker() { return t('section.broker'); },
             get commerce() { return t('section.commerce'); },
             get perfil() { return isPlatformSuperadmin(currentUser) ? t('section.platform-account') : t('section.perfil'); },
@@ -461,6 +461,8 @@
                 loadBrokerWorkspace();
             } else if (!platformMode && tabId === 'commerce' && hasModule('COMMERCE') && typeof loadCommerceWorkspace === 'function') {
                 loadCommerceWorkspace();
+            } else if (!platformMode && tabId === 'simulator' && typeof syncSimulatorForProfileMode === 'function') {
+                syncSimulatorForProfileMode();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }

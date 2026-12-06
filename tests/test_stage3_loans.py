@@ -404,3 +404,140 @@ def test_06_postgres_triggers_and_concurrency(stage3_env):
                 db_raw.close()
     finally:
         client.close()
+
+
+# --- TEST 7: SIMULATOR PAYMENT FREQUENCIES (WEEKLY DEFAULT, MONTHLY 0% & >0%, BIWEEKLY) ---
+def test_07_simulator_payment_frequencies_weekly_biweekly_monthly_and_zero_rate(stage3_env):
+    SessionLocal = stage3_env["SessionLocal"]
+    client, headers, _, _ = _create_user_and_login(
+        SessionLocal, role="OWNER_ADMIN", email="sim_freq@nura.crm"
+    )
+
+    try:
+        # 1. Default payment_frequency ("weekly") preserves 100% pure-LENDING arithmetic
+        r_weekly_default = client.post(
+            "/api/loans/simulate",
+            json={
+                "principal_pesos": 50000.0,
+                "monthly_interest_rate_percent": 10.0,
+                "assumed_interest_months": 4,
+                "start_date": "2026-12-06",
+            },
+            headers=headers,
+        )
+        assert r_weekly_default.status_code == 200, r_weekly_default.text
+        dw = r_weekly_default.json()
+        assert dw["payment_frequency"] == "weekly"
+        assert dw["installments_count"] == 16
+        assert dw["first_payment_date"] == "2026-12-13"  # +7 days
+        assert dw["regular_installment_cents"] == 437500
+        assert dw["total_interest_cents"] == 2000000
+        assert dw["total_repayment_cents"] == 7000000
+        assert len(dw["schedule"]) == 16
+        assert dw["schedule"][1]["due_date"] == "2026-12-20"
+        assert dw["schedule"][-1]["ending_principal_cents"] == 0
+
+        # 2. Monthly with 36 months and 0% monthly rate (no zero-division, cent-exact)
+        for method in ("FLAT_ORIGINAL_PRINCIPAL", "DECLINING_BALANCE"):
+            r_m36_zero = client.post(
+                "/api/loans/simulate",
+                json={
+                    "principal_pesos": 50000.0,
+                    "monthly_interest_rate_percent": 0.0,
+                    "assumed_interest_months": 36,
+                    "payment_frequency": "monthly",
+                    "start_date": "2026-12-06",
+                    "interest_calculation_method": method,
+                },
+                headers=headers,
+            )
+            assert r_m36_zero.status_code == 200, r_m36_zero.text
+            dm0 = r_m36_zero.json()
+            assert dm0["payment_frequency"] == "monthly"
+            assert dm0["installments_count"] == 36
+            assert dm0["first_payment_date"] == "2027-01-06"  # +1 month
+            assert dm0["maturity_date"] == "2029-12-06"       # 36 monthly steps
+            assert dm0["total_interest_cents"] == 0
+            assert dm0["total_repayment_cents"] == 5000000
+            assert len(dm0["schedule"]) == 36
+            assert sum(row["principal_due_cents"] for row in dm0["schedule"]) == 5000000
+            assert sum(row["interest_due_cents"] for row in dm0["schedule"]) == 0
+            assert sum(row["scheduled_payment_cents"] for row in dm0["schedule"]) == 5000000
+            assert dm0["schedule"][-1]["ending_principal_cents"] == 0
+            assert dm0["schedule"][0]["due_date"] == "2027-01-06"
+            assert dm0["schedule"][1]["due_date"] == "2027-02-06"
+            assert dm0["schedule"][11]["due_date"] == "2027-12-06"
+
+        # 3. Monthly with rate > 0% (12 months FLAT & DECLINING_BALANCE + Jan 31 end-of-month clamp)
+        r_m12_flat = client.post(
+            "/api/loans/simulate",
+            json={
+                "principal_pesos": 12000.0,
+                "monthly_interest_rate_percent": 2.0,
+                "assumed_interest_months": 12,
+                "payment_frequency": "monthly",
+                "start_date": "2026-01-31",
+                "interest_calculation_method": "FLAT_ORIGINAL_PRINCIPAL",
+            },
+            headers=headers,
+        )
+        assert r_m12_flat.status_code == 200, r_m12_flat.text
+        dm12 = r_m12_flat.json()
+        assert dm12["installments_count"] == 12
+        assert dm12["first_payment_date"] == "2026-02-28"  # Jan 31 + 1 month clamped
+        assert dm12["total_interest_cents"] == 288000      # 24000/mo * 12
+        assert dm12["total_repayment_cents"] == 1488000
+        assert dm12["regular_installment_cents"] == 124000
+        assert dm12["schedule"][-1]["ending_principal_cents"] == 0
+
+        r_m12_dec = client.post(
+            "/api/loans/simulate",
+            json={
+                "principal_pesos": 12000.0,
+                "monthly_interest_rate_percent": 2.0,
+                "assumed_interest_months": 12,
+                "payment_frequency": "monthly",
+                "start_date": "2026-01-31",
+                "interest_calculation_method": "DECLINING_BALANCE",
+            },
+            headers=headers,
+        )
+        assert r_m12_dec.status_code == 200, r_m12_dec.text
+        dm12d = r_m12_dec.json()
+        assert dm12d["installments_count"] == 12
+        assert dm12d["total_interest_cents"] > 0
+        assert dm12d["total_interest_cents"] < dm12["total_interest_cents"]
+        assert sum(r["principal_due_cents"] for r in dm12d["schedule"]) == 1200000
+        assert dm12d["schedule"][-1]["ending_principal_cents"] == 0
+
+        # 4. Biweekly (2 payments per month, 15-day intervals, default +15 days first payment)
+        r_bi = client.post(
+            "/api/loans/simulate",
+            json={
+                "principal_pesos": 24000.0,
+                "monthly_interest_rate_percent": 3.0,
+                "assumed_interest_months": 6,
+                "payment_frequency": "biweekly",
+                "start_date": "2026-12-01",
+            },
+            headers=headers,
+        )
+        assert r_bi.status_code == 200, r_bi.text
+        dbi = r_bi.json()
+        assert dbi["payment_frequency"] == "biweekly"
+        assert dbi["installments_count"] == 12
+        assert dbi["first_payment_date"] == "2026-12-16"  # +15 days
+        assert dbi["schedule"][1]["due_date"] == "2026-12-31"  # +15 days
+        assert sum(r["principal_due_cents"] for r in dbi["schedule"]) == 2400000
+        assert dbi["total_interest_cents"] == 432000  # 72000/mo * 6
+        assert dbi["schedule"][-1]["ending_principal_cents"] == 0
+
+        # 5. Invalid payment_frequency -> 422
+        r_bad = client.post(
+            "/api/loans/simulate",
+            json={"principal_pesos": 10000.0, "payment_frequency": "daily"},
+            headers=headers,
+        )
+        assert r_bad.status_code == 422
+    finally:
+        client.close()
