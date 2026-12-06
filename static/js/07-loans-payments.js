@@ -771,8 +771,10 @@
             const submitBtn = document.getElementById('lo-submit-btn');
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerText = 'Create Draft Loan →';
+                submitBtn.innerText = 'Crear Préstamo';
             }
+
+            isOriginationScheduleExpanded = false;
 
             const todayISO = getLocalTodayISO();
             const firstPayISO = NuraFinancialEngine.addDaysISO(todayISO, 7);
@@ -797,9 +799,8 @@
             document.getElementById('lo-confirm-check').checked = false;
 
             clearLoanOriginationCustomer(false);
-            updateLoanOriginationPreview();
-
             document.getElementById('loan-origination-modal')?.classList.remove('hidden');
+            updateLoanOriginationPreview();
 
             if (Number.isSafeInteger(preselectedCustomerId) && preselectedCustomerId > 0) {
                 if (currentSelectedCustomer && currentSelectedCustomer.id === preselectedCustomerId) {
@@ -849,7 +850,7 @@
             const resultsBox = document.getElementById('lo-customer-results');
             if (!resultsBox) return;
 
-            resultsBox.innerHTML = '<p class="py-4 px-3 text-center text-slate-400 text-xs">Searching active customers...</p>';
+            resultsBox.innerHTML = '<p class="py-4 px-3 text-center text-slate-400 text-xs">Buscando clientes activos...</p>';
 
             const params = new URLSearchParams({
                 page: '1',
@@ -879,25 +880,26 @@
                 resultsBox.innerHTML = '';
 
                 if (items.length === 0) {
-                    resultsBox.innerHTML = '<p class="py-4 px-3 text-center text-slate-500 text-xs">No ACTIVE customers found matching your search.</p>';
+                    resultsBox.innerHTML = '<p class="py-4 px-3 text-center text-slate-500 text-xs">No se encontraron clientes activos que coincidan con tu búsqueda.</p>';
                     return;
                 }
 
                 items.forEach(c => {
                     const row = document.createElement('div');
-                    row.className = 'p-2.5 px-3 hover:bg-blue-50/70 transition cursor-pointer flex items-center justify-between gap-2';
+                    row.className = 'px-3.5 py-2.5 hover:bg-slate-50 transition cursor-pointer flex items-center justify-between gap-3';
+                    const activeCount = Number.isSafeInteger(c.active_loans_count) ? c.active_loans_count : 0;
+                    const loansLabel = activeCount === 1 ? 'préstamo activo' : 'préstamos activos';
 
                     row.innerHTML = `
                         <div class="min-w-0">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="font-mono font-bold text-blue-700 text-[11px]">${escapeHtml(c.customer_number)}</span>
-                                <span class="font-bold text-slate-900 text-xs truncate">${escapeHtml(c.full_legal_name)}</span>
-                                <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">ACTIVE</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-semibold text-slate-900 text-xs truncate">${escapeHtml(c.full_legal_name)}</span>
+                                <span class="font-mono text-slate-500 text-[11px]">${escapeHtml(c.customer_number)}</span>
                             </div>
-                            <p class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(c.entity_type)} • Phone: ${escapeHtml(c.phone_primary)} • Active Loans: ${Number.isSafeInteger(c.active_loans_count) ? c.active_loans_count : 0}</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Tel. ${escapeHtml(c.phone_primary || 'N/D')} · ${activeCount} ${loansLabel}</p>
                         </div>
-                        <button type="button" class="py-1.5 px-3 rounded-lg text-[11px] font-bold shrink-0 bg-brand-600 text-white hover:bg-brand-700">
-                            Select
+                        <button type="button" class="py-1.5 px-3 rounded-lg text-xs font-medium shrink-0 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+                            Seleccionar
                         </button>
                     `;
 
@@ -927,18 +929,26 @@
             if (errBox) errBox.classList.add('hidden');
             selectedOriginationCustomer = customerObj;
 
-            document.getElementById('lo-sel-cust-number').innerText = customerObj.customer_number || `CUST-#${customerObj.id}`;
-            document.getElementById('lo-sel-cust-entity').innerText = customerObj.entity_type || 'INDIVIDUAL';
-            document.getElementById('lo-sel-cust-status').innerText = customerObj.status || 'ACTIVE';
-            document.getElementById('lo-sel-cust-kyc').innerText = `KYC: ${customerObj.verification_status || 'PENDING_VERIFICATION'}`;
-            document.getElementById('lo-sel-cust-name').innerText = customerObj.full_legal_name || 'Selected Borrower';
+            const numEl = document.getElementById('lo-sel-cust-number');
+            if (numEl) numEl.innerText = customerObj.customer_number || `CUST-#${customerObj.id}`;
+
+            const nameEl = document.getElementById('lo-sel-cust-name');
+            if (nameEl) nameEl.innerText = customerObj.full_legal_name || 'Cliente seleccionado';
+
+            const kycEl = document.getElementById('lo-sel-cust-kyc');
+            if (kycEl) {
+                const kycStatus = String(customerObj.verification_status || '').trim().toUpperCase();
+                const isKycPending = !kycStatus || kycStatus === 'PENDING_VERIFICATION' || kycStatus === 'PENDING' || kycStatus === 'UNVERIFIED';
+                kycEl.innerText = 'KYC pendiente';
+                kycEl.classList.toggle('hidden', !isKycPending);
+            }
 
             const activeCount = Number.isSafeInteger(customerObj.active_loans_count) ? customerObj.active_loans_count : 0;
-            const unpaidBal = Number.isFinite(customerObj.current_outstanding_balance_cents)
-                ? NuraFinancialEngine.formatMXNFromCents(customerObj.current_outstanding_balance_cents)
-                : '$0.00 MXN';
-            document.getElementById('lo-sel-cust-meta').innerText =
-                `Phone: ${customerObj.phone_primary || 'N/A'} • Active Loans: ${activeCount} • Current Unpaid Principal: ${unpaidBal}`;
+            const loansLabel = activeCount === 1 ? 'préstamo activo' : 'préstamos activos';
+            const metaEl = document.getElementById('lo-sel-cust-meta');
+            if (metaEl) {
+                metaEl.innerText = `Tel. ${customerObj.phone_primary || 'N/D'} · ${activeCount} ${loansLabel}`;
+            }
 
             document.getElementById('lo-customer-picker-box')?.classList.add('hidden');
             document.getElementById('lo-selected-customer-card')?.classList.remove('hidden');
@@ -975,9 +985,9 @@
                 const btn = document.getElementById(`lo-preset-${w}-${m}`);
                 if (!btn) return;
                 if (weeks === w && months === m) {
-                    btn.className = 'lo-preset-btn py-1.5 px-2 rounded-lg border border-blue-400 bg-blue-50 text-[10px] font-extrabold text-blue-700 transition shadow-sm';
+                    btn.className = 'lo-preset-btn px-2.5 py-1 rounded-lg border border-brand-600 bg-brand-50 text-xs font-semibold text-brand-700 transition';
                 } else {
-                    btn.className = 'lo-preset-btn py-1.5 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700 transition';
+                    btn.className = 'lo-preset-btn px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 transition';
                 }
             });
         }
@@ -1009,12 +1019,12 @@
 
         function renderOriginationScheduleRowHtml(row) {
             return `
-                <tr class="hover:bg-slate-50/90 transition-colors">
-                    <td class="py-2 px-3.5 font-bold text-slate-700">#${row.installmentNumber}</td>
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="py-2 px-3.5 font-medium text-slate-500">${row.installmentNumber}</td>
                     <td class="py-2 px-3.5 text-slate-700">${escapeHtml(row.dueDate)}</td>
-                    <td class="py-2 px-3.5 text-right text-slate-700">${NuraFinancialEngine.formatMXNFromCents(row.principalComponentCents)}</td>
-                    <td class="py-2 px-3.5 text-right text-amber-700">${NuraFinancialEngine.formatMXNFromCents(row.interestComponentCents)}</td>
-                    <td class="py-2 px-3.5 text-right font-bold text-slate-900">${NuraFinancialEngine.formatMXNFromCents(row.scheduledPaymentCents)}</td>
+                    <td class="py-2 px-3.5 text-right text-slate-600">${NuraFinancialEngine.formatMXNFromCents(row.principalComponentCents)}</td>
+                    <td class="py-2 px-3.5 text-right text-slate-600">${NuraFinancialEngine.formatMXNFromCents(row.interestComponentCents)}</td>
+                    <td class="py-2 px-3.5 text-right font-semibold text-slate-900">${NuraFinancialEngine.formatMXNFromCents(row.scheduledPaymentCents)}</td>
                 </tr>`;
         }
 
@@ -1027,6 +1037,10 @@
             const firstDateRaw = document.getElementById('lo-first-payment-date')?.value || '';
             const tbody = document.getElementById('lo-preview-schedule-tbody');
             const toggleBtn = document.getElementById('lo-schedule-toggle-btn');
+            const toggleLabel = document.getElementById('lo-schedule-toggle-label');
+            const toggleIcon = document.getElementById('lo-schedule-toggle-icon');
+            const collapsible = document.getElementById('lo-schedule-collapsible');
+            const finalPayWrap = document.getElementById('lo-prev-final-payment-wrap');
 
             syncOriginationPresetHighlight(weeksRaw, monthsRaw);
 
@@ -1037,23 +1051,17 @@
             const isDatesValid = /^\d{4}-\d{2}-\d{2}$/.test(firstDateRaw) && (!startDateRaw || firstDateRaw >= startDateRaw);
 
             if (!isPrincipalValid || !isRateValid || !isWeeksValid || !isMonthsValid || !isDatesValid) {
-                document.getElementById('lo-prev-weekly-badge').innerText = 'Invalid Parameters';
+                document.getElementById('lo-prev-weekly-badge').innerText = '—';
                 document.getElementById('lo-prev-principal').innerText = '—';
                 document.getElementById('lo-prev-monthly-interest').innerText = '—';
                 document.getElementById('lo-prev-total-interest').innerText = '—';
                 document.getElementById('lo-prev-total-repayment').innerText = '—';
                 document.getElementById('lo-prev-final-payment').innerText = '—';
                 document.getElementById('lo-prev-maturity').innerText = '—';
-                document.getElementById('lo-prev-table-title').innerText = 'Schedule Preview Unavailable (Check Input Ranges)';
+                if (finalPayWrap) finalPayWrap.classList.add('hidden');
                 if (toggleBtn) toggleBtn.classList.add('hidden');
-                if (tbody) {
-                    tbody.innerHTML = `
-                        <tr>
-                            <td colspan="5" class="py-6 px-3 text-center text-amber-700 font-sans text-xs">
-                                Enter valid parameters (Principal: $0.01–$10,000,000 MXN, Rate: 0%–100%, Term: 1–104 weeks, Months: 1–36, First Payment &ge; Start Date) to preview schedule.
-                            </td>
-                        </tr>`;
-                }
+                if (collapsible) collapsible.classList.add('hidden');
+                if (tbody) tbody.innerHTML = '';
                 return;
             }
 
@@ -1066,7 +1074,7 @@
             });
 
             document.getElementById('lo-prev-weekly-badge').innerText =
-                `${NuraFinancialEngine.formatMXNFromCents(preview.regularPaymentCents)} / wk`;
+                NuraFinancialEngine.formatMXNFromCents(preview.regularPaymentCents);
             document.getElementById('lo-prev-principal').innerText =
                 NuraFinancialEngine.formatMXNFromCents(preview.principalCents);
             document.getElementById('lo-prev-monthly-interest').innerText =
@@ -1077,51 +1085,37 @@
                 NuraFinancialEngine.formatMXNFromCents(preview.totalRepaymentCents);
             document.getElementById('lo-prev-final-payment').innerText =
                 NuraFinancialEngine.formatMXNFromCents(preview.finalPaymentCents);
+            if (finalPayWrap) {
+                finalPayWrap.classList.toggle('hidden', preview.finalPaymentCents === preview.regularPaymentCents);
+            }
             document.getElementById('lo-prev-maturity').innerText =
                 preview.estimatedPayoffDate || '—';
-            document.getElementById('lo-prev-table-title').innerText =
-                `Projected Installments (${preview.installmentsCount} Weeks / ${preview.monthsCount} Interest Months)`;
+
+            const totalRows = preview.schedule.length;
+            const cuotaWord = totalRows === 1 ? 'cuota' : 'cuotas';
+
+            if (toggleBtn) {
+                toggleBtn.classList.remove('hidden');
+                toggleBtn.setAttribute('aria-expanded', isOriginationScheduleExpanded ? 'true' : 'false');
+            }
+            if (toggleLabel) {
+                toggleLabel.innerText = isOriginationScheduleExpanded
+                    ? `Ocultar calendario de pagos (${totalRows} ${cuotaWord})`
+                    : `Ver calendario de pagos (${totalRows} ${cuotaWord})`;
+            }
+            if (toggleIcon) {
+                toggleIcon.innerText = isOriginationScheduleExpanded ? '▴' : '▾';
+            }
+            if (collapsible) {
+                collapsible.classList.toggle('hidden', !isOriginationScheduleExpanded);
+            }
 
             if (!tbody) return;
 
-            const totalRows = preview.schedule.length;
-            const canSummarize = totalRows > 5;
-
-            if (toggleBtn) {
-                if (canSummarize) {
-                    toggleBtn.classList.remove('hidden');
-                    toggleBtn.innerText = isOriginationScheduleExpanded
-                        ? `Show Summary View (First 3 & Final) ↑`
-                        : `Show All ${totalRows} Installments ↓`;
-                } else {
-                    toggleBtn.classList.add('hidden');
-                }
-            }
-
             let rowsHtml = '';
-            if (!canSummarize || isOriginationScheduleExpanded) {
-                preview.schedule.forEach(row => {
-                    rowsHtml += renderOriginationScheduleRowHtml(row);
-                });
-            } else {
-                const firstThree = preview.schedule.slice(0, 3);
-                const finalRow = preview.schedule[totalRows - 1];
-                const hiddenCount = totalRows - 4;
-
-                firstThree.forEach(row => {
-                    rowsHtml += renderOriginationScheduleRowHtml(row);
-                });
-
-                rowsHtml += `
-                    <tr onclick="toggleLoanOriginationScheduleExpand()" class="bg-slate-50/90 hover:bg-blue-50/60 cursor-pointer transition-colors">
-                        <td colspan="5" class="py-2 px-3.5 text-center font-sans text-[11px] font-semibold text-blue-600">
-                            ••• ${hiddenCount} intermediate weekly installments (#4 to #${totalRows - 1}) hidden in summary view — Click to expand all ${totalRows} installments •••
-                        </td>
-                    </tr>`;
-
-                rowsHtml += renderOriginationScheduleRowHtml(finalRow);
-            }
-
+            preview.schedule.forEach(row => {
+                rowsHtml += renderOriginationScheduleRowHtml(row);
+            });
             tbody.innerHTML = rowsHtml;
         }
 
@@ -1230,7 +1224,7 @@
             isSubmittingLoanOrigination = true;
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.innerText = 'Originating Draft...';
+                submitBtn.innerText = 'Creando préstamo...';
             }
 
             try {
@@ -1277,7 +1271,7 @@
                 isSubmittingLoanOrigination = false;
                 if (submitBtn) {
                     submitBtn.disabled = false;
-                    submitBtn.innerText = 'Create Draft Loan →';
+                    submitBtn.innerText = 'Crear Préstamo';
                 }
             }
         }
