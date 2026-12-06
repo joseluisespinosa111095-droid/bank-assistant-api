@@ -336,6 +336,10 @@ class LeadModel(Base):
     last_interaction_outcome = Column(String(40), nullable=True)
     next_follow_up_at = Column(DateTime(timezone=True), index=True, nullable=True)
     next_follow_up_type = Column(String(20), nullable=True)
+    next_action_at = Column(DateTime(timezone=True), index=True, nullable=True)
+    next_action_note = Column(Text, nullable=True)
+    last_contact_at = Column(DateTime(timezone=True), nullable=True)
+    cadence_step = Column(Integer, default=0, server_default="0", nullable=False)
     summary_notes = Column(Text, nullable=True)
     owner_user_id = Column(Integer, index=True, nullable=False)
     created_by_user_id = Column(Integer, nullable=False)
@@ -1308,4 +1312,57 @@ class BrokerCommissionModel(Base):
         foreign_keys=[tenant_id, broker_case_id, lender_id, submission_id],
         primaryjoin="and_(BrokerCommissionModel.tenant_id==BrokerSubmissionModel.tenant_id, BrokerCommissionModel.broker_case_id==BrokerSubmissionModel.broker_case_id, BrokerCommissionModel.lender_id==BrokerSubmissionModel.lender_id, BrokerCommissionModel.submission_id==BrokerSubmissionModel.id)",
         overlaps="broker_case,lender",
+    )
+
+
+class FollowUpLogModel(Base):
+    __tablename__ = "follow_up_logs"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
+    entity_type = Column(String(32), nullable=False)
+    entity_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, nullable=True, index=True)
+    channel = Column(String(32), default="whatsapp", server_default="whatsapp", nullable=False)
+    message_summary = Column(Text, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "user_id"],
+            ["users.tenant_id", "users.id"],
+            ondelete="RESTRICT",
+            name="fk_follow_up_logs_tenant_user",
+        ),
+        CheckConstraint(
+            "entity_type IN ('lead', 'loan', 'broker_case', 'deal')",
+            name="ck_follow_up_logs_entity_type_valid",
+        ),
+        CheckConstraint(
+            "length(trim(channel)) >= 1",
+            name="ck_follow_up_logs_channel_non_empty",
+        ),
+        CheckConstraint(
+            "length(trim(message_summary)) >= 1",
+            name="ck_follow_up_logs_summary_non_empty",
+        ),
+        Index(
+            "ix_follow_up_logs_tenant_entity_created",
+            "tenant_id",
+            "entity_type",
+            "entity_id",
+            "created_at",
+        ),
+    )
+
+    tenant = relationship("TenantModel")
+    user = relationship(
+        "UserModel",
+        foreign_keys=[tenant_id, user_id],
+        primaryjoin="and_(FollowUpLogModel.tenant_id==UserModel.tenant_id, FollowUpLogModel.user_id==UserModel.id)",
+        overlaps="tenant",
     )

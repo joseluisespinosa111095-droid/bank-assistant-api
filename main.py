@@ -31,6 +31,7 @@ from models import (
     ConversationModel,
     CustomerDocumentModel,
     CustomerModel,
+    FollowUpLogModel,
     InteractionModel,
     LeadModel,
     LeadStageHistoryModel,
@@ -177,6 +178,7 @@ from routers import (
     auth as auth_router,
     broker as broker_router,
     customers as customers_router,
+    daily_queue as daily_queue_router,
     dashboard as dashboard_router,
     health as health_router,
     leads as leads_router,
@@ -209,6 +211,7 @@ app.include_router(leads_router.router)
 app.include_router(loans_router.router)
 app.include_router(broker_router.router)
 app.include_router(dashboard_router.router)
+app.include_router(daily_queue_router.router)
 app.include_router(assistant_router.router)
 
 # --- STATIC ASSETS (cwd-independent absolute path) ---

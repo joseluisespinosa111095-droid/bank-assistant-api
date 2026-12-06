@@ -77,6 +77,8 @@ class LeadCreateRequest(BaseModel):
     priority: str = Field(default="MEDIUM")
     next_follow_up_at: Optional[str] = None
     next_follow_up_type: Optional[str] = Field(default=None, max_length=20)
+    next_action_at: Optional[str] = None
+    next_action_note: Optional[str] = Field(default=None, max_length=2000)
     summary_notes: Optional[str] = Field(default=None, max_length=2000)
     owner_user_id: Optional[int] = None
 
@@ -102,6 +104,8 @@ class LeadUpdateRequest(BaseModel):
     lost_reason: Optional[str] = Field(default=None, max_length=160)
     next_follow_up_at: Optional[str] = None
     next_follow_up_type: Optional[str] = Field(default=None, max_length=20)
+    next_action_at: Optional[str] = None
+    next_action_note: Optional[str] = Field(default=None, max_length=2000)
     clear_next_follow_up: Optional[bool] = False
     summary_notes: Optional[str] = Field(default=None, max_length=2000)
     stage_change_note: Optional[str] = Field(default=None, max_length=500)
@@ -116,6 +120,8 @@ class InteractionCreateRequest(BaseModel):
     content: str = Field(..., min_length=2, max_length=2500)
     next_follow_up_at: Optional[str] = None
     next_follow_up_type: Optional[str] = Field(default=None, max_length=20)
+    next_action_at: Optional[str] = None
+    next_action_note: Optional[str] = Field(default=None, max_length=2000)
     clear_next_follow_up: Optional[bool] = False
 
 

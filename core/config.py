@@ -29,7 +29,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 DUMMY_BCRYPT_HASH = pwd_context.hash("nura-constant-time-mitigation-baseline-secret")
 
 IS_PRODUCTION = is_production()
-EXPECTED_ALEMBIC_REVISION = "016"  # al crear una nueva migracion, actualizar solo esta constante
+EXPECTED_ALEMBIC_REVISION = "017"  # al crear una nueva migracion, actualizar solo esta constante
 PLATFORM_TENANT_SLUG = "platform"
 
 # --- DOCUMENT UPLOAD LIMITS ---
@@ -64,6 +64,9 @@ VALID_LEAD_STAGES = {
 QUALIFIED_OR_LATER_STAGES = {
     "QUALIFIED", "APPLICATION_STARTED", "UNDER_REVIEW", "APPROVED"
 }
+CLOSED_LEAD_STAGES = {"CONVERTED", "LOST"}
+VALID_FOLLOW_UP_ENTITY_TYPES = {"lead", "loan", "broker_case", "deal"}
+VALID_FOLLOW_UP_CHANNELS = {"whatsapp", "note", "call", "email", "meeting", "sms"}
 
 VALID_LEAD_SOURCES = {
     "REFERRAL", "INBOUND_CALL", "CAMPAIGN", "DIRECT_OUTREACH",

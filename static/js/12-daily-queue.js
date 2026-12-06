@@ -1,0 +1,452 @@
+/* =========================================================================
+   12. CORE TRANSVERSAL ACTIVE FOLLOW-UP ("TU DIA EN NURA")
+   Strictly calls CORE /api/daily-queue* endpoints. Zero direct calls to
+   /api/loans/* or /api/broker/*.
+   ========================================================================= */
+(function () {
+    'use strict';
+
+    const dqState = {
+        loading: false,
+        lastPayload: null,
+        itemsByKey: new Map(),
+    };
+
+    function _isEs() {
+        return typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es';
+    }
+
+    function _esc(str) {
+        if (typeof escapeHtml === 'function') return escapeHtml(str);
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function _fmtAmount(cents, currency) {
+        if (cents === null || cents === undefined || Number(cents) <= 0) return '';
+        if (typeof NuraFinancialEngine !== 'undefined' && typeof NuraFinancialEngine.formatMXNFromCents === 'function') {
+            return NuraFinancialEngine.formatMXNFromCents(Number(cents));
+        }
+        return `$${(Number(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency || 'MXN'}`;
+    }
+
+    function _fmtDateShort(isoStr) {
+        if (!isoStr) return '—';
+        if (typeof formatDateTimeShort === 'function') return formatDateTimeShort(isoStr);
+        return String(isoStr).slice(0, 16).replace('T', ' ');
+    }
+
+    function _moduleBadgeClass(mod) {
+        if (mod === 'LENDING') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (mod === 'BROKER') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        return 'bg-blue-50 text-blue-700 border-blue-200';
+    }
+
+    function _cadenceLabel(step, isEs) {
+        const s = Number(step || 0);
+        if (s === 1) return isEs ? 'Cadencia: Día 1 (1/3)' : 'Cadence: Day 1 (1/3)';
+        if (s === 2) return isEs ? 'Cadencia: Día 3 (2/3)' : 'Cadence: Day 3 (2/3)';
+        if (s >= 3) return isEs ? 'Cadencia: Día 7 (3/3)' : 'Cadence: Day 7 (3/3)';
+        return isEs ? 'Sin iniciar (0/3)' : 'Not started (0/3)';
+    }
+
+    function _localDateTimeValueFromOffsetDays(days) {
+        const d = new Date(Date.now() + Number(days) * 24 * 60 * 60 * 1000);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function _renderCard(item, blockType) {
+        const isEs = _isEs();
+        const key = `${item.entity_type}:${item.entity_id}`;
+        dqState.itemsByKey.set(key, item);
+
+        const modBadge = _moduleBadgeClass(item.source_module);
+        const amountStr = _fmtAmount(item.amount_cents, item.currency);
+        const noteText = (item.last_note && String(item.last_note).trim())
+            ? String(item.last_note).trim()
+            : (isEs ? 'Sin nota previa registrada.' : 'No previous note recorded.');
+
+        const dateLabel = item.due_date
+            ? `${isEs ? 'Vence:' : 'Due:'} ${_esc(item.due_date)}`
+            : (item.next_action_at
+                ? `${isEs ? 'Acción:' : 'Action:'} ${_esc(_fmtDateShort(item.next_action_at))}`
+                : `${isEs ? 'Último contacto:' : 'Last contact:'} ${_esc(_fmtDateShort(item.last_contact_at))}`);
+
+        const urgencyClass = blockType === 'collections'
+            ? 'bg-red-50 text-red-700 border-red-200'
+            : (blockType === 'cooling'
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-slate-100 text-slate-700 border-slate-200');
+
+        const canAct = !(
+            typeof currentUser !== 'undefined' &&
+            currentUser &&
+            currentUser.role === 'OPERATIONS_OFFICER' &&
+            (item.entity_type === 'lead' || item.entity_type === 'broker_case')
+        );
+
+        const waBtnLabel = isEs ? 'Enviar WhatsApp' : 'Send WhatsApp';
+        const resBtnLabel = isEs ? 'Registrar resultado' : 'Log Result';
+        const noPhoneHint = !item.phone
+            ? `<span class="text-[10px] text-amber-700 font-semibold">${isEs ? 'Sin teléfono registrado' : 'No phone on file'}</span>`
+            : '';
+
+        return `
+            <article class="fintech-card p-4 bg-white flex flex-col justify-between gap-3 border border-slate-200/90 hover:border-brand-600/40 transition">
+                <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${modBadge}">${_esc(item.source_module)}</span>
+                                ${item.reference_code ? `<span class="font-mono text-[10px] font-bold text-slate-500">${_esc(item.reference_code)}</span>` : ''}
+                                ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(item.urgency_label)}</span>` : ''}
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900 mt-1.5 truncate">${_esc(item.client_name)}</h4>
+                            <p class="text-xs text-slate-600 truncate">${_esc(item.title || '')}</p>
+                        </div>
+                        ${amountStr ? `<div class="text-right shrink-0"><p class="text-xs font-extrabold font-mono text-slate-900">${_esc(amountStr)}</p></div>` : ''}
+                    </div>
+
+                    <p class="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 line-clamp-2">${_esc(noteText)}</p>
+
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
+                        <span>${dateLabel}</span>
+                        ${item.entity_type === 'lead' ? `<span class="font-semibold text-slate-600">${_esc(_cadenceLabel(item.cadence_step, isEs))}</span>` : ''}
+                        ${noPhoneHint}
+                    </div>
+                </div>
+
+                ${canAct ? `
+                <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
+                        <span>${waBtnLabel}</span>
+                    </button>
+                    <button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl nura-btn-secondary text-xs flex items-center justify-center gap-1.5">
+                        <span>${resBtnLabel}</span>
+                    </button>
+                </div>
+                ` : ''}
+            </article>
+        `;
+    }
+
+    function _renderList(containerId, items, blockType, emptyTitle, emptySubtitle) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        if (!Array.isArray(items) || items.length === 0) {
+            el.innerHTML = `
+                <div class="fintech-card p-6 bg-white text-center space-y-1">
+                    <p class="text-xs font-bold text-slate-700">${_esc(emptyTitle)}</p>
+                    <p class="text-[11px] text-slate-400">${_esc(emptySubtitle)}</p>
+                </div>
+            `;
+            return;
+        }
+        el.innerHTML = items.map(item => _renderCard(item, blockType)).join('');
+    }
+
+    function renderDailyQueue(data) {
+        if (!data || typeof data !== 'object') return;
+        const isEs = _isEs();
+        dqState.itemsByKey.clear();
+
+        const dueToday = Array.isArray(data.due_today) ? data.due_today : [];
+        const coolingDown = Array.isArray(data.cooling_down) ? data.cooling_down : [];
+        const collectionsDue = Array.isArray(data.collections_due) ? data.collections_due : [];
+        const enabledModules = Array.isArray(data.enabled_modules) ? data.enabled_modules : [];
+        const hasLending = enabledModules.includes('LENDING');
+
+        const setCount = (id, val) => {
+            const node = document.getElementById(id);
+            if (node) node.innerText = String(val);
+        };
+        setCount('dq-count-due', dueToday.length);
+        setCount('dq-count-cooling', coolingDown.length);
+        setCount('dq-count-collections', collectionsDue.length);
+        setCount('dq-badge-due', dueToday.length);
+        setCount('dq-badge-cooling', coolingDown.length);
+        setCount('dq-badge-collections', collectionsDue.length);
+
+        const totalActionable = dueToday.length + coolingDown.length + (hasLending ? collectionsDue.length : 0);
+        const sideBadge = document.getElementById('side-badge-daily-queue');
+        if (sideBadge) {
+            sideBadge.innerText = String(totalActionable);
+            sideBadge.classList.toggle('hidden', totalActionable === 0);
+        }
+
+        const gridWrap = document.getElementById('dq-blocks-grid');
+        if (gridWrap) {
+            gridWrap.classList.toggle('lg:grid-cols-3', hasLending);
+            gridWrap.classList.toggle('lg:grid-cols-2', !hasLending);
+        }
+        const summaryGrid = document.getElementById('dq-summary-grid');
+        if (summaryGrid) {
+            summaryGrid.classList.toggle('sm:grid-cols-3', hasLending);
+            summaryGrid.classList.toggle('sm:grid-cols-2', !hasLending);
+        }
+
+        _renderList(
+            'dq-due-today-list',
+            dueToday,
+            'due',
+            isEs ? 'Sin pendientes vencidos para hoy' : 'Nothing due today',
+            isEs ? 'Todos tus prospectos abiertos tienen fecha posterior.' : 'All open prospects are scheduled for later dates.'
+        );
+        _renderList(
+            'dq-cooling-down-list',
+            coolingDown,
+            'cooling',
+            isEs ? 'Sin prospectos enfriándose (+72h)' : 'No cooling-down leads (+72h)',
+            isEs ? 'Excelente ritmo: ningún prospecto supera 72 horas sin contacto.' : 'Great cadence: no open lead exceeds 72h without contact.'
+        );
+        _renderList(
+            'dq-collections-due-list',
+            collectionsDue,
+            'collections',
+            isEs ? 'Sin cobranza próxima (48h)' : 'No upcoming collections (48h)',
+            isEs ? 'No hay cuotas vencidas ni por vencer en las próximas 48 horas.' : 'No installments overdue or maturing within 48 hours.'
+        );
+    }
+
+    async function loadDailyQueue() {
+        if (dqState.loading) return;
+        dqState.loading = true;
+        const errBox = document.getElementById('dq-error-box');
+        if (errBox) errBox.classList.add('hidden');
+
+        try {
+            const res = await fetch('/api/daily-queue', { credentials: 'same-origin' });
+            if (res.status === 401) {
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                return;
+            }
+            if (!res.ok) {
+                let msg = `HTTP ${res.status}`;
+                try {
+                    const errData = await res.json();
+                    if (errData && errData.detail) msg = String(errData.detail);
+                } catch (_) {}
+                throw new Error(msg);
+            }
+            const data = await res.json();
+            dqState.lastPayload = data;
+            renderDailyQueue(data);
+        } catch (err) {
+            if (errBox) {
+                errBox.innerText = (_isEs() ? 'No se pudo cargar Tu Día en NURA: ' : 'Could not load My Day in NURA: ') + (err.message || err);
+                errBox.classList.remove('hidden');
+            }
+        } finally {
+            dqState.loading = false;
+        }
+    }
+
+    async function triggerDailyQueueNudge(entityType, entityId, btnEl) {
+        const isEs = _isEs();
+        const prevText = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerText = isEs ? 'Preparando...' : 'Preparing...';
+        }
+        try {
+            const csrf = typeof getCookie === 'function' ? getCookie('csrf_token') : null;
+            const headers = { 'Accept': 'application/json' };
+            if (csrf) headers['X-CSRF-Token'] = csrf;
+
+            const res = await fetch(`/api/daily-queue/${encodeURIComponent(entityType)}/${Number(entityId)}/nudge`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+            });
+            if (res.status === 401) {
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                return;
+            }
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data?.detail || `HTTP ${res.status}`);
+            }
+
+            if (data.whatsapp_url) {
+                window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
+                if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                    NuraUI.toast(
+                        isEs ? 'Mensaje preparado y toque registrado en seguimiento.' : 'WhatsApp message ready and follow-up logged.',
+                        { type: 'success' }
+                    );
+                }
+            } else if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(
+                    isEs ? 'Toque registrado, pero el cliente no tiene teléfono válido para WhatsApp.' : 'Follow-up logged, but client has no valid WhatsApp phone.',
+                    { type: 'warning' }
+                );
+            }
+            await loadDailyQueue();
+        } catch (err) {
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(err.message || (isEs ? 'Error al generar mensaje' : 'Failed to generate nudge'), { type: 'error' });
+            }
+        } finally {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = prevText;
+            }
+        }
+    }
+
+    function syncDailyQueueResultStageUI() {
+        const entityType = document.getElementById('dq-res-entity-type')?.value || '';
+        const leadFields = document.getElementById('dq-res-lead-fields');
+        const stageSelect = document.getElementById('dq-res-stage');
+        const nextWrap = document.getElementById('dq-res-next-action-wrap');
+        const nextInput = document.getElementById('dq-res-next-action-at');
+        const lostWrap = document.getElementById('dq-res-lost-reason-wrap');
+
+        const isLead = entityType === 'lead';
+        if (leadFields) leadFields.classList.toggle('hidden', !isLead);
+        if (!isLead) {
+            if (nextInput) nextInput.required = false;
+            return;
+        }
+
+        const selectedStage = (stageSelect?.value || '').toUpperCase();
+        const isClosingLost = selectedStage === 'LOST';
+        if (nextWrap) nextWrap.classList.toggle('hidden', isClosingLost);
+        if (lostWrap) lostWrap.classList.toggle('hidden', !isClosingLost);
+        if (nextInput) nextInput.required = !isClosingLost;
+    }
+
+    function setDailyQueueNextActionPreset(days) {
+        const nextInput = document.getElementById('dq-res-next-action-at');
+        if (nextInput) {
+            nextInput.value = _localDateTimeValueFromOffsetDays(days);
+        }
+    }
+
+    function openDailyQueueResultModal(entityType, entityId) {
+        const key = `${entityType}:${entityId}`;
+        const item = dqState.itemsByKey.get(key);
+        const modal = document.getElementById('daily-queue-result-modal');
+        if (!modal) return;
+
+        document.getElementById('dq-res-error')?.classList.add('hidden');
+        document.getElementById('dq-result-form')?.reset();
+        document.getElementById('dq-res-entity-type').value = entityType;
+        document.getElementById('dq-res-entity-id').value = String(entityId);
+        document.getElementById('dq-res-current-stage').value = item?.stage_or_status || '';
+
+        const targetLabel = document.getElementById('dq-res-target-label');
+        if (targetLabel) {
+            targetLabel.innerText = item
+                ? `${item.client_name} · ${item.reference_code || item.title || ''} (${item.source_module})`
+                : `${entityType} #${entityId}`;
+        }
+
+        if (entityType === 'lead') {
+            setDailyQueueNextActionPreset(1);
+        }
+        syncDailyQueueResultStageUI();
+        modal.classList.remove('hidden');
+        document.getElementById('dq-res-note')?.focus();
+    }
+
+    function closeDailyQueueResultModal() {
+        document.getElementById('daily-queue-result-modal')?.classList.add('hidden');
+    }
+
+    async function handleDailyQueueResultSubmit(e) {
+        e.preventDefault();
+        const isEs = _isEs();
+        const errBox = document.getElementById('dq-res-error');
+        const submitBtn = document.getElementById('dq-res-submit-btn');
+        if (errBox) errBox.classList.add('hidden');
+
+        const entityType = document.getElementById('dq-res-entity-type').value;
+        const entityId = Number(document.getElementById('dq-res-entity-id').value);
+        const note = (document.getElementById('dq-res-note').value || '').trim();
+        const channel = document.getElementById('dq-res-channel').value || 'note';
+
+        const body = { note, channel };
+        if (entityType === 'lead') {
+            const stageVal = (document.getElementById('dq-res-stage')?.value || '').trim();
+            if (stageVal) body.stage = stageVal;
+            if (stageVal !== 'LOST') {
+                const nextAtVal = (document.getElementById('dq-res-next-action-at')?.value || '').trim();
+                body.next_action_at = nextAtVal || null;
+                const nextNoteVal = (document.getElementById('dq-res-next-action-note')?.value || '').trim();
+                if (nextNoteVal) body.next_action_note = nextNoteVal;
+            } else {
+                const lostReasonVal = (document.getElementById('dq-res-lost-reason')?.value || '').trim();
+                if (lostReasonVal) body.lost_reason = lostReasonVal;
+            }
+        }
+
+        const prevLabel = submitBtn ? submitBtn.innerText : '';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = isEs ? 'Guardando...' : 'Saving...';
+        }
+
+        try {
+            const csrf = typeof getCookie === 'function' ? getCookie('csrf_token') : null;
+            const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+            if (csrf) headers['X-CSRF-Token'] = csrf;
+
+            const res = await fetch(`/api/daily-queue/${encodeURIComponent(entityType)}/${entityId}/result`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify(body),
+            });
+            if (res.status === 401) {
+                closeDailyQueueResultModal();
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                return;
+            }
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data?.detail || `HTTP ${res.status}`);
+            }
+
+            closeDailyQueueResultModal();
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(
+                    isEs ? 'Resultado de seguimiento registrado.' : 'Follow-up result saved.',
+                    { type: 'success' }
+                );
+            }
+            await loadDailyQueue();
+            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+        } catch (err) {
+            if (errBox) {
+                errBox.innerText = err.message || (isEs ? 'No se pudo guardar el resultado.' : 'Could not save result.');
+                errBox.classList.remove('hidden');
+            }
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = prevLabel;
+            }
+        }
+    }
+
+    function rerenderDailyQueueOnLangChange() {
+        if (dqState.lastPayload) {
+            renderDailyQueue(dqState.lastPayload);
+        }
+    }
+
+    window.loadDailyQueue = loadDailyQueue;
+    window.triggerDailyQueueNudge = triggerDailyQueueNudge;
+    window.openDailyQueueResultModal = openDailyQueueResultModal;
+    window.closeDailyQueueResultModal = closeDailyQueueResultModal;
+    window.handleDailyQueueResultSubmit = handleDailyQueueResultSubmit;
+    window.syncDailyQueueResultStageUI = syncDailyQueueResultStageUI;
+    window.setDailyQueueNextActionPreset = setDailyQueueNextActionPreset;
+    window.rerenderDailyQueueOnLangChange = rerenderDailyQueueOnLangChange;
+})();

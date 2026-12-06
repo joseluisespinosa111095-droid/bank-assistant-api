@@ -23,6 +23,7 @@
                 en: {
                     // --- Sections & Navigation ---
                     "section.home": "Dashboard",
+                    "section.daily-queue": "My Day in NURA",
                     "section.leads": "Leads & Pipeline",
                     "section.customers": "Customers Directory",
                     "section.loans": "Loans & Servicing",
@@ -656,6 +657,7 @@
                 es: {
                     // --- Sections & Navigation ---
                     "section.home": "Panel Principal",
+                    "section.daily-queue": "Tu Día en NURA",
                     "section.leads": "Prospectos y Pipeline",
                     "section.customers": "Directorio de Clientes",
                     "section.loans": "Préstamos y Cartera",
@@ -2388,6 +2390,9 @@
                 }
                 if (typeof window.rerenderCalendarOnLangChange === 'function') {
                     window.rerenderCalendarOnLangChange();
+                }
+                if (typeof window.rerenderDailyQueueOnLangChange === 'function') {
+                    window.rerenderDailyQueueOnLangChange();
                 }
                 const iaWelcomeEl = document.querySelector('#chat-messages [data-ia-welcome="true"]');
                 if (iaWelcomeEl && typeof getAssistantWelcomeMessage === 'function') {

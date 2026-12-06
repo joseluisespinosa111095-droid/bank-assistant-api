@@ -1,6 +1,6 @@
 import calendar
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -8,6 +8,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from core.config import (
+    CLOSED_LEAD_STAGES,
     QUALIFIED_OR_LATER_STAGES,
     SUPPORTED_PRODUCTS,
     VALID_CALL_OUTCOMES,
@@ -200,6 +201,26 @@ def create_lead(
     email_clean = payload.email.strip().lower() if payload.email else None
     rfc_clean = payload.tax_id_rfc.strip().upper() if payload.tax_id_rfc and payload.tax_id_rfc.strip() else None
     follow_up_utc = parse_optional_datetime_utc(payload.next_follow_up_at)
+    next_action_explicit = "next_action_at" in payload.model_fields_set
+    if next_action_explicit:
+        next_action_utc = parse_optional_datetime_utc(payload.next_action_at)
+        if next_action_utc is None and stage not in CLOSED_LEAD_STAGES:
+            raise HTTPException(
+                status_code=422,
+                detail="next_action_at is required for open leads (zero orphan leads rule).",
+            )
+    elif follow_up_utc is not None:
+        next_action_utc = follow_up_utc
+    elif stage not in CLOSED_LEAD_STAGES:
+        next_action_utc = datetime.now(timezone.utc) + timedelta(hours=24)
+    else:
+        next_action_utc = None
+
+    next_action_note_clean = (
+        payload.next_action_note.strip()
+        if payload.next_action_note and payload.next_action_note.strip()
+        else (payload.summary_notes.strip() if payload.summary_notes and payload.summary_notes.strip() else None)
+    )
 
     try:
         name_fields = resolve_lead_name_for_create(
@@ -286,6 +307,9 @@ def create_lead(
             priority=priority,
             next_follow_up_at=follow_up_utc,
             next_follow_up_type=follow_up_type,
+            next_action_at=next_action_utc,
+            next_action_note=next_action_note_clean,
+            cadence_step=0,
             summary_notes=payload.summary_notes.strip() if payload.summary_notes and payload.summary_notes.strip() else None,
             owner_user_id=owner_id,
             created_by_user_id=current_user.id
@@ -739,6 +763,34 @@ def update_lead(
             updated_fields.append("next_follow_up_at")
             if payload.next_follow_up_type is None and lead.next_follow_up_at is not None and not lead.next_follow_up_type:
                 lead.next_follow_up_type = "CALL"
+            if "next_action_at" not in payload.model_fields_set and lead.next_follow_up_at is not None:
+                lead.next_action_at = lead.next_follow_up_at
+                updated_fields.append("next_action_at")
+
+        if "next_action_at" in payload.model_fields_set:
+            target_stage_check = payload.stage.strip().upper() if payload.stage is not None else lead.stage
+            parsed_next_action = parse_optional_datetime_utc(payload.next_action_at)
+            if parsed_next_action is None and target_stage_check not in CLOSED_LEAD_STAGES:
+                raise HTTPException(
+                    status_code=422,
+                    detail="next_action_at is required for open leads (zero orphan leads rule).",
+                )
+            lead.next_action_at = parsed_next_action
+            updated_fields.append("next_action_at")
+            if (
+                parsed_next_action is not None
+                and "next_follow_up_at" not in payload.model_fields_set
+                and not payload.clear_next_follow_up
+            ):
+                lead.next_follow_up_at = parsed_next_action
+
+        if "next_action_note" in payload.model_fields_set:
+            lead.next_action_note = (
+                payload.next_action_note.strip()
+                if payload.next_action_note and payload.next_action_note.strip()
+                else None
+            )
+            updated_fields.append("next_action_note")
 
         if payload.next_follow_up_type is not None:
             ft = payload.next_follow_up_type.strip().upper()
@@ -784,6 +836,7 @@ def update_lead(
                 lead.stage = new_stage
                 if new_stage == "LOST":
                     lead.next_follow_up_at = None
+                    lead.next_action_at = None
                 updated_fields.append("stage")
                 db.add(LeadStageHistoryModel(
                     tenant_id=current_user.tenant_id,
@@ -885,6 +938,7 @@ def create_lead_interaction(
 
         if itype in ("CALL", "WHATSAPP", "MEETING", "EMAIL"):
             lead.last_contacted_at = now_utc
+            lead.last_contact_at = now_utc
             if outcome:
                 lead.last_interaction_outcome = outcome
 
@@ -893,6 +947,7 @@ def create_lead_interaction(
             lead.next_follow_up_type = None
         elif follow_up_utc is not None:
             lead.next_follow_up_at = follow_up_utc
+            lead.next_action_at = follow_up_utc
             lead.next_follow_up_type = follow_up_type
 
         if lead.stage == "NEW" and outcome:
@@ -1108,6 +1163,7 @@ def convert_lead_to_customer(
         lead.converted_at = now_utc
         lead.converted_by_user_id = current_user.id
         lead.next_follow_up_at = None
+        lead.next_action_at = None
         lead.updated_at = now_utc
 
         conversion_note = (

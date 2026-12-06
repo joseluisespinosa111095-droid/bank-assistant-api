@@ -82,9 +82,9 @@ def test_01_migration_016_upgrade_downgrade_and_pg_offline_sql(tmp_path):
     db_file = tmp_path / "mig016.db"
     db_url = f"sqlite:///{db_file.as_posix()}"
 
-    # 1. Clean upgrade to head -> 016
-    r_up = _run_alembic(["upgrade", "head"], db_url)
-    assert r_up.returncode == 0, f"alembic upgrade head failed:\n{r_up.stdout}\n{r_up.stderr}"
+    # 1. Clean upgrade to 016
+    r_up = _run_alembic(["upgrade", "016"], db_url)
+    assert r_up.returncode == 0, f"alembic upgrade 016 failed:\n{r_up.stdout}\n{r_up.stderr}"
 
     eng = _make_sqlite_engine(db_file)
     try:
@@ -92,7 +92,7 @@ def test_01_migration_016_upgrade_downgrade_and_pg_offline_sql(tmp_path):
             assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "016"
     finally:
         eng.dispose()
-    assert main.EXPECTED_ALEMBIC_REVISION == "016"
+    assert int(main.EXPECTED_ALEMBIC_REVISION) >= 16
 
     # 2. Downgrade 016 -> 015
     r_down = _run_alembic(["downgrade", "015"], db_url)
