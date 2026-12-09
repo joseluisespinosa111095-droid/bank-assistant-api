@@ -6,10 +6,12 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.config import (
     CLOSED_LEAD_STAGES,
+    NEUTRAL_LEAD_PRODUCT,
     QUALIFIED_OR_LATER_STAGES,
     SUPPORTED_PRODUCTS,
     VALID_CALL_OUTCOMES,
@@ -19,6 +21,7 @@ from core.config import (
     VALID_INTERACTION_TYPES,
     VALID_INTERACTION_VISIBILITIES,
     VALID_LEAD_PRIORITIES,
+    VALID_LEAD_PRODUCTS,
     VALID_LEAD_SOURCES,
     VALID_LEAD_STAGES,
     logger,
@@ -45,6 +48,7 @@ from schemas.core_crm import (
     LeadUpdateRequest,
 )
 from services.audit import record_audit_event
+from services.whatsapp_helper import build_no_show_whatsapp
 from services.serializers_core import (
     compute_call_bucket,
     normalize_and_validate_curp,
@@ -57,6 +61,72 @@ from services.serializers_core import (
 
 router = APIRouter()
 require_core_module = require_module("CORE")
+
+
+def _build_duplicate_phone_detail(
+    *,
+    contact_type: str,
+    contact_id: int,
+    code: str,
+    name: str,
+    phone: str,
+) -> dict:
+    """Minimal, tenant-safe 409 payload for cross-table phone deduplication."""
+    return {
+        "code": "DUPLICATE_PHONE",
+        "message": f"Ya existe un contacto activo con este teléfono ({code}).",
+        "existing_contact": {
+            "contact_type": contact_type,
+            "id": contact_id,
+            "code": code,
+            "name": name,
+            "phone": phone,
+        },
+    }
+
+
+def _find_duplicate_phone_contact(
+    db: Session,
+    *,
+    tenant_id: int,
+    phone_norm: str,
+    exclude_lead_id: Optional[int] = None,
+) -> Optional[dict]:
+    """Check active leads and customers within the same tenant for a matching phone."""
+    lead_q = db.query(LeadModel).filter(
+        LeadModel.tenant_id == tenant_id,
+        LeadModel.phone_primary_normalized == phone_norm,
+        LeadModel.stage.notin_(["CONVERTED", "LOST"]),
+    )
+    if exclude_lead_id is not None:
+        lead_q = lead_q.filter(LeadModel.id != exclude_lead_id)
+    dup_lead = lead_q.first()
+    if dup_lead is not None:
+        return _build_duplicate_phone_detail(
+            contact_type="lead",
+            contact_id=dup_lead.id,
+            code=dup_lead.lead_number,
+            name=dup_lead.full_name,
+            phone=dup_lead.phone_primary,
+        )
+
+    dup_customer = (
+        db.query(CustomerModel)
+        .filter(
+            CustomerModel.tenant_id == tenant_id,
+            CustomerModel.phone_primary_normalized == phone_norm,
+        )
+        .first()
+    )
+    if dup_customer is not None:
+        return _build_duplicate_phone_detail(
+            contact_type="customer",
+            contact_id=dup_customer.id,
+            code=dup_customer.customer_number,
+            name=dup_customer.full_legal_name,
+            phone=dup_customer.phone_primary,
+        )
+    return None
 
 
 # --- STAGE 2: LEADS, CALL LIST & CONVERSION ---
@@ -180,7 +250,8 @@ def create_lead(
     source = payload.source.strip().upper()
     stage = payload.stage.strip().upper()
     priority = payload.priority.strip().upper()
-    product_interest = payload.product_interest.strip()
+    raw_product = (payload.product_interest or "").strip()
+    product_interest = raw_product if raw_product else NEUTRAL_LEAD_PRODUCT
 
     if entity_type not in VALID_ENTITY_TYPES:
         raise HTTPException(status_code=422, detail="Invalid entity_type.")
@@ -190,8 +261,11 @@ def create_lead(
         raise HTTPException(status_code=422, detail="Invalid initial lead stage.")
     if priority not in VALID_LEAD_PRIORITIES:
         raise HTTPException(status_code=422, detail="Invalid priority.")
-    if product_interest not in SUPPORTED_PRODUCTS:
-        raise HTTPException(status_code=422, detail=f"Supported products: {', '.join(SUPPORTED_PRODUCTS)}")
+    if product_interest not in VALID_LEAD_PRODUCTS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Supported products: {', '.join(sorted(VALID_LEAD_PRODUCTS))}",
+        )
 
     amount_cents = parse_pesos_to_cents(payload.requested_amount_pesos, payload.requested_amount_cents)
     if stage in QUALIFIED_OR_LATER_STAGES and amount_cents <= 0:
@@ -252,20 +326,21 @@ def create_lead(
     elif follow_up_utc is not None:
         follow_up_type = "CALL"
 
-    dup_open_phone = (
-        db.query(LeadModel)
-        .filter(
-            LeadModel.tenant_id == current_user.tenant_id,
-            LeadModel.phone_primary_normalized == phone_norm,
-            LeadModel.stage.notin_(["CONVERTED", "LOST"])
-        )
-        .first()
+    # Cross-table phone deduplication within the same tenant (active leads + customers).
+    # NOTE (concurrency residual limitation, Entrega 1 zero-migrations):
+    # `customers` has DB-level `uq_customers_tenant_phone_primary`, whereas `leads` does NOT
+    # have a DB partial unique index on (tenant_id, phone_primary_normalized) WHERE stage NOT IN
+    # ('CONVERTED', 'LOST') in schema revision 019. Therefore, while IntegrityError is caught on
+    # commit for existing unique constraints, two simultaneous POST /api/leads requests with the
+    # same phone could still race past this pre-insert SELECT until a future migration adds that
+    # partial unique index.
+    dup_phone_detail = _find_duplicate_phone_contact(
+        db,
+        tenant_id=current_user.tenant_id,
+        phone_norm=phone_norm,
     )
-    if dup_open_phone:
-        raise HTTPException(
-            status_code=409,
-            detail=f"An active lead with this phone number already exists ({dup_open_phone.lead_number} in stage {dup_open_phone.stage})."
-        )
+    if dup_phone_detail is not None:
+        raise HTTPException(status_code=409, detail=dup_phone_detail)
 
     if email_clean:
         dup_open_email = (
@@ -361,6 +436,16 @@ def create_lead(
     except HTTPException:
         db.rollback()
         raise
+    except IntegrityError:
+        db.rollback()
+        dup_retry = _find_duplicate_phone_contact(
+            db,
+            tenant_id=current_user.tenant_id,
+            phone_norm=phone_norm,
+        )
+        if dup_retry is not None:
+            raise HTTPException(status_code=409, detail=dup_retry)
+        raise HTTPException(status_code=409, detail="Conflicto de duplicado al registrar el prospecto.")
     except Exception:
         db.rollback()
         logger.exception("Failed to create lead")
@@ -735,23 +820,7 @@ VALID_CALENDAR_DISPOSITION_OUTCOMES = {"attended", "no_show", "rescheduled", "ca
 
 
 def _build_no_show_whatsapp(contact_name: str, raw_phone: Optional[str], activity_type: str) -> tuple[str, Optional[str]]:
-    clean_name = (contact_name or "").strip() or "cliente"
-    if activity_type == "MEETING":
-        msg = (
-            f"Hola {clean_name}, vimos que hoy no pudimos coincidir en nuestra cita. "
-            "¿Te gustaría que la reagendemos para otro día u horario que te acomode mejor?"
-        )
-    else:
-        msg = (
-            f"Hola {clean_name}, vimos que hoy no pudimos coincidir en nuestra llamada. "
-            "¿Te gustaría que la reagendemos para otro día u horario que te acomode mejor?"
-        )
-    digits = re.sub(r"\D", "", raw_phone or "")
-    if len(digits) == 10:
-        digits = f"52{digits}"
-    if 10 <= len(digits) <= 15:
-        return msg, f"https://wa.me/{digits}?text={quote(msg)}"
-    return msg, None
+    return build_no_show_whatsapp(contact_name, raw_phone, activity_type)
 
 
 @router.post(
@@ -1201,21 +1270,14 @@ def update_lead(
 
         if payload.phone_primary is not None:
             phone_norm = normalize_phone_number(payload.phone_primary, required=True)
-            dup_open = (
-                db.query(LeadModel)
-                .filter(
-                    LeadModel.tenant_id == current_user.tenant_id,
-                    LeadModel.phone_primary_normalized == phone_norm,
-                    LeadModel.id != lead.id,
-                    LeadModel.stage.notin_(["CONVERTED", "LOST"])
-                )
-                .first()
+            dup_phone_detail = _find_duplicate_phone_contact(
+                db,
+                tenant_id=current_user.tenant_id,
+                phone_norm=phone_norm,
+                exclude_lead_id=lead.id,
             )
-            if dup_open:
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"Phone number already belongs to active lead {dup_open.lead_number}."
-                )
+            if dup_phone_detail is not None:
+                raise HTTPException(status_code=409, detail=dup_phone_detail)
             lead.phone_primary = payload.phone_primary.strip()
             lead.phone_primary_normalized = phone_norm
             updated_fields.append("phone_primary")
@@ -1255,8 +1317,8 @@ def update_lead(
             updated_fields.append("source")
 
         if payload.product_interest is not None:
-            prod = payload.product_interest.strip()
-            if prod not in SUPPORTED_PRODUCTS:
+            prod = payload.product_interest.strip() or NEUTRAL_LEAD_PRODUCT
+            if prod not in VALID_LEAD_PRODUCTS:
                 raise HTTPException(status_code=422, detail="Invalid product_interest.")
             lead.product_interest = prod
             updated_fields.append("product_interest")
@@ -1388,6 +1450,9 @@ def update_lead(
     except HTTPException:
         db.rollback()
         raise
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Conflicto de duplicado al actualizar el prospecto.")
     except Exception:
         db.rollback()
         logger.exception("Failed to update lead")

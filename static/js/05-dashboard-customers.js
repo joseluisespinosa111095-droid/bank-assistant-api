@@ -571,6 +571,14 @@ async function loadDashboardSummary() {
 
                 const hasLending = (typeof hasModule === 'function') && hasModule('LENDING');
                 const hasBroker = (typeof hasModule === 'function') && hasModule('BROKER');
+                const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE');
+                const canWriteCommerce = ['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR'].includes(currentUser?.role);
+                const custQuoteBtn = document.getElementById('btn-customer-create-quote');
+                if (custQuoteBtn) {
+                    const showCustQuote = hasCommerce && canWriteCommerce && c.status === 'ACTIVE';
+                    custQuoteBtn.classList.toggle('hidden', !showCustQuote);
+                    custQuoteBtn.classList.toggle('module-hidden', !hasCommerce);
+                }
                 document.getElementById('cd-qs-balance-sep')?.classList.toggle('module-hidden', !hasLending);
                 document.getElementById('cd-qs-balance-wrap')?.classList.toggle('module-hidden', !hasLending);
                 document.getElementById('cd-qs-balance-wrap')?.classList.toggle('hidden', !hasLending);
@@ -830,6 +838,11 @@ async function loadDashboardSummary() {
         function closeCustomerProfileView() {
             document.getElementById('customer-detail-view').classList.add('hidden');
             document.getElementById('customers-master-view').classList.remove('hidden');
+        }
+
+        function openCommerceQuoteForCurrentCustomer() {
+            if (!currentSelectedCustomer || typeof openCommerceQuoteModal !== 'function') return;
+            openCommerceQuoteModal('customer', Number(currentSelectedCustomer.id));
         }
 
         function toggleCustomerModalEntityFields() {

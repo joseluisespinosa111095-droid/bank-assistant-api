@@ -215,12 +215,20 @@
                 document.getElementById('ldet-notes').innerText = l.summary_notes || 'No summary notes provided.';
 
                 const isConverted = (l.stage === 'CONVERTED' && l.converted_customer_id);
+                const isLost = (l.stage === 'LOST');
                 const canWrite = ['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR'].includes(currentUser?.role);
+                const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE');
                 document.getElementById('lead-converted-banner').classList.toggle('hidden', !isConverted);
                 document.getElementById('btn-lead-convert').classList.toggle('hidden', isConverted || !canWrite);
                 document.getElementById('btn-lead-change-stage').classList.toggle('hidden', isConverted || !canWrite);
                 document.getElementById('btn-lead-edit').classList.toggle('hidden', isConverted || !canWrite);
                 document.getElementById('btn-lead-log-call').classList.toggle('hidden', !canWrite);
+                const leadQuoteBtn = document.getElementById('btn-lead-create-quote');
+                if (leadQuoteBtn) {
+                    const showLeadQuote = hasCommerce && canWrite && !isConverted && !isLost;
+                    leadQuoteBtn.classList.toggle('hidden', !showLeadQuote);
+                    leadQuoteBtn.classList.toggle('module-hidden', !hasCommerce);
+                }
 
                 if (isConverted) {
                     document.getElementById('btn-view-converted-customer').onclick = () => {
@@ -298,11 +306,70 @@
             if (fullEl) fullEl.required = isBiz;
         }
 
+        let leadFormSubmitAction = 'save';
+        let leadDuplicateContactCache = null;
+
+        function clearLeadDuplicatePhoneAlert() {
+            leadDuplicateContactCache = null;
+            const box = document.getElementById('lead-dup-phone-alert');
+            if (box) box.classList.add('hidden');
+        }
+
+        function showLeadDuplicatePhoneAlert(existingContact) {
+            leadDuplicateContactCache = existingContact || null;
+            const box = document.getElementById('lead-dup-phone-alert');
+            const msgEl = document.getElementById('lead-dup-phone-msg');
+            const quoteBtn = document.getElementById('lead-dup-phone-quote-btn');
+            if (!box || !existingContact) return;
+            const kindLbl = existingContact.contact_type === 'customer' ? 'Cliente' : 'Prospecto';
+            if (msgEl) {
+                msgEl.innerText = `Ya existe ${kindLbl.toLowerCase()} "${existingContact.name}" (${existingContact.code}) con el teléfono ${existingContact.phone}.`;
+            }
+            const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE') && typeof openCommerceQuoteModal === 'function';
+            if (quoteBtn) {
+                quoteBtn.classList.toggle('hidden', !hasCommerce);
+            }
+            box.classList.remove('hidden');
+        }
+
+        function useDuplicateContactAndQuote() {
+            const existing = leadDuplicateContactCache;
+            if (!existing) return;
+            closeLeadFormModal();
+            if (typeof openCommerceQuoteModal === 'function') {
+                openCommerceQuoteModal(existing.contact_type === 'customer' ? 'customer' : 'lead', Number(existing.id));
+            }
+        }
+
+        function submitLeadAndQuote() {
+            leadFormSubmitAction = 'save_and_quote';
+            const form = document.getElementById('lead-form');
+            if (form) {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                }
+            }
+        }
+
+        function openCommerceQuoteForCurrentLead() {
+            if (!currentSelectedLead || typeof openCommerceQuoteModal !== 'function') return;
+            openCommerceQuoteModal('lead', Number(currentSelectedLead.id));
+        }
+
         function openLeadFormModal(mode) {
             leadFormMode = mode;
+            leadFormSubmitAction = 'save';
             document.getElementById('lead-form-error').classList.add('hidden');
+            clearLeadDuplicatePhoneAlert();
             document.getElementById('lead-form').reset();
             document.getElementById('lf-legacy-name-hint')?.classList.add('hidden');
+
+            const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE');
+            const hasLending = (typeof hasModule === 'function') && hasModule('LENDING');
+            const finWrap = document.getElementById('lf-financial-fields-wrap');
+            const saveQuoteBtn = document.getElementById('lf-submit-quote-btn');
 
             if (mode === 'edit' && currentSelectedLead) {
                 const l = currentSelectedLead;
@@ -329,8 +396,8 @@
                 document.getElementById('lf-trade-name').value = l.trade_name || '';
                 document.getElementById('lf-phone').value = l.phone_primary || '';
                 document.getElementById('lf-email').value = l.email || '';
-                document.getElementById('lf-product').value = l.product_interest || 'Personal Loan';
-                document.getElementById('lf-amount-pesos').value = ((l.requested_amount_cents || 0) / 100).toFixed(2);
+                document.getElementById('lf-product').value = l.product_interest || (hasCommerce ? 'General' : 'Personal Loan');
+                document.getElementById('lf-amount-pesos').value = l.requested_amount_cents > 0 ? ((l.requested_amount_cents || 0) / 100).toFixed(2) : '';
                 document.getElementById('lf-rfc').value = l.tax_id_rfc || '';
                 document.getElementById('lf-notes').value = l.summary_notes || '';
                 if (l.next_follow_up_at) {
@@ -339,11 +406,20 @@
                 if (document.getElementById('lf-followup-type')) {
                     document.getElementById('lf-followup-type').value = l.next_follow_up_type || 'CALL';
                 }
+                if (finWrap) finWrap.classList.toggle('hidden', hasCommerce && !hasLending);
+                if (saveQuoteBtn) saveQuoteBtn.classList.add('hidden');
             } else {
                 document.getElementById('lead-modal-title').innerText = 'Register New Lead';
-                document.getElementById('lf-amount-pesos').value = '50000';
+                document.getElementById('lf-amount-pesos').value = '';
+                document.getElementById('lf-product').value = hasCommerce ? 'General' : 'Personal Loan';
                 if (document.getElementById('lf-followup-type')) {
                     document.getElementById('lf-followup-type').value = 'CALL';
+                }
+                // In COMMERCE-enabled tenants (pure COMMERCE or hybrid), keep quick creation frictionless (Nombre + Teléfono).
+                if (finWrap) finWrap.classList.toggle('hidden', hasCommerce);
+                if (saveQuoteBtn) {
+                    saveQuoteBtn.classList.toggle('hidden', !hasCommerce);
+                    saveQuoteBtn.classList.toggle('module-hidden', !hasCommerce);
                 }
             }
 
@@ -352,15 +428,22 @@
         }
 
         function closeLeadFormModal() {
+            leadFormSubmitAction = 'save';
+            clearLeadDuplicatePhoneAlert();
             document.getElementById('lead-form-modal').classList.add('hidden');
         }
 
         async function handleLeadFormSubmit(e) {
             e.preventDefault();
             const errBox = document.getElementById('lead-form-error');
-            const btn = document.getElementById('lf-submit-btn');
+            const submitAction = leadFormSubmitAction;
+            leadFormSubmitAction = 'save';
+            const btn = submitAction === 'save_and_quote'
+                ? (document.getElementById('lf-submit-quote-btn') || document.getElementById('lf-submit-btn'))
+                : document.getElementById('lf-submit-btn');
             const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
             errBox.classList.add('hidden');
+            clearLeadDuplicatePhoneAlert();
 
             const entityType = document.getElementById('lf-entity-type').value;
             const isBiz = (entityType === 'BUSINESS');
@@ -378,6 +461,7 @@
             }
 
             const isEdit = (leadFormMode === 'edit' && currentSelectedLead);
+            const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE');
             const curpPayload = isBiz
                 ? null
                 : (curpVal || (isEdit && currentSelectedLead?.curp ? '' : null));
@@ -386,6 +470,10 @@
             const followUpType = followUpDt
                 ? (document.getElementById('lf-followup-type')?.value || 'CALL')
                 : null;
+
+            const rawProd = document.getElementById('lf-product')?.value || '';
+            const rawAmt = document.getElementById('lf-amount-pesos')?.value;
+            const parsedAmt = parseFloat(rawAmt || '0');
 
             const payload = {
                 entity_type: entityType,
@@ -400,8 +488,8 @@
                 trade_name: document.getElementById('lf-trade-name').value.trim() || null,
                 phone_primary: document.getElementById('lf-phone').value.trim(),
                 email: document.getElementById('lf-email').value.trim() || null,
-                product_interest: document.getElementById('lf-product').value,
-                requested_amount_pesos: parseFloat(document.getElementById('lf-amount-pesos').value || '0') || 0,
+                product_interest: (hasCommerce && !isEdit && !rawProd) ? 'General' : (rawProd || 'General'),
+                requested_amount_pesos: Number.isFinite(parsedAmt) && parsedAmt >= 0 ? parsedAmt : 0,
                 next_follow_up_at: followUpDt,
                 next_follow_up_type: followUpType,
                 tax_id_rfc: document.getElementById('lf-rfc').value.trim() || null,
@@ -418,10 +506,28 @@
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
                         body: JSON.stringify(payload)
                     });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+                    const data = await res.json().catch(() => ({}));
+                    if (res.status === 409 && data && data.detail && typeof data.detail === 'object' && data.detail.code === 'DUPLICATE_PHONE' && data.detail.existing_contact) {
+                        showLeadDuplicatePhoneAlert(data.detail.existing_contact);
+                        return;
+                    }
+                    if (!res.ok) {
+                        const msg = typeof data.detail === 'string'
+                            ? data.detail
+                            : (data.detail && data.detail.message ? data.detail.message : JSON.stringify(data.detail || `HTTP ${res.status}`));
+                        throw new Error(msg);
+                    }
                     closeLeadFormModal();
                     await loadLeads(currentLeadsPage);
+                    if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+                    if (typeof loadDailyQueue === 'function') loadDailyQueue();
+
+                    if (!isEdit && submitAction === 'save_and_quote' && typeof openCommerceQuoteModal === 'function') {
+                        NuraUI.toast(isEs ? 'Prospecto guardado. Prepara su cotización.' : 'Lead saved. Ready to quote.', { type: 'success' });
+                        openCommerceQuoteModal('lead', Number(data.id));
+                        return;
+                    }
+
                     switchTab('leads');
                     await openLeadDetail(data.id);
                     if (isEdit) {

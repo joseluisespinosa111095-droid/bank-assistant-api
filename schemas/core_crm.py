@@ -70,7 +70,7 @@ class LeadCreateRequest(BaseModel):
     phone_primary: str = Field(..., min_length=10, max_length=25)
     email: Optional[EmailStr] = None
     source: str = Field(default="DIRECT_OUTREACH")
-    product_interest: str = Field(default="Personal Loan")
+    product_interest: Optional[str] = Field(default=None, max_length=60)
     requested_amount_pesos: Optional[float] = Field(default=None, ge=0)
     requested_amount_cents: Optional[int] = Field(default=None, ge=0)
     stage: str = Field(default="NEW")

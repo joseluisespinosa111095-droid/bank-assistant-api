@@ -21,6 +21,26 @@
         editingCatalogItemId: null,
     };
 
+    const wapState = {
+        mode: null, // 'commerce_quote' | 'daily_queue'
+        quoteId: null,
+        quoteObj: null,
+        entityType: null,
+        entityId: null,
+        phone: null,
+        hasValidPhone: false,
+        openedOnce: false,
+        confirmed: false,
+        busy: false,
+    };
+
+    const wonConvertState = {
+        leadId: null,
+        contactName: '',
+        quoteNumber: '',
+        busy: false,
+    };
+
     const STATUS_META = {
         quoted: {
             label: 'Cotizado',
@@ -276,7 +296,7 @@
                     <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5 justify-end">
                             <button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
-                                Enviar WhatsApp
+                                Preparar WhatsApp
                             </button>
                             <button type="button" data-comm-print-btn="true" onclick="printCommerceQuote(${Number(q.id)})" class="py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition" title="Imprimir o guardar PDF">
                                 Imprimir / PDF
@@ -293,10 +313,11 @@
         }).join('');
     }
 
-    function buildCommerceQuotePrintHtml(quoteId) {
-        const quote = commState.quotesById.get(Number(quoteId));
+    function buildCommerceQuotePrintHtml(quoteOrId) {
+        const quote = (quoteOrId && typeof quoteOrId === 'object')
+            ? quoteOrId
+            : commState.quotesById.get(Number(quoteOrId));
         if (!quote) return '';
-        const meta = STATUS_META[quote.status] || { label: quote.status };
         const contactTypeLabel = quote.contact_type === 'customer' ? 'Cliente' : 'Prospecto';
         const lines = Array.isArray(quote.items) ? quote.items : [];
 
@@ -322,13 +343,12 @@
                     <div class="space-y-1 text-right">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Detalle de Cotización</p>
                         <p class="text-sm font-bold font-mono text-slate-900">${_esc(quote.quote_number || '')}</p>
-                        <p class="text-slate-600">Estatus: <strong>${_esc(meta.label)}</strong></p>
                         ${quote.created_at ? `<p class="text-slate-500">Emitida: ${_esc(_fmtDateShort(quote.created_at))}</p>` : ''}
                     </div>
                 </div>
 
                 <div class="rounded-xl border border-slate-200 overflow-hidden">
-                    <table class="w-full text-left border-collapse">
+                    <table class="print-commerce-quote-table w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
                                 <th class="py-2.5 px-3 w-10">#</th>
@@ -360,10 +380,24 @@
         `;
     }
 
-    function printCommerceQuote(quoteId) {
-        const quote = commState.quotesById.get(Number(quoteId));
+    async function printCommerceQuote(quoteOrId) {
+        let quote = (quoteOrId && typeof quoteOrId === 'object')
+            ? quoteOrId
+            : commState.quotesById.get(Number(quoteOrId));
+        if (!quote && Number.isSafeInteger(Number(quoteOrId)) && Number(quoteOrId) > 0) {
+            try {
+                const res = await fetch(`/api/commerce/quotes/${Number(quoteOrId)}`, {
+                    credentials: 'same-origin',
+                    headers: _headersJson(false),
+                });
+                if (res.ok) {
+                    quote = await res.json();
+                    commState.quotesById.set(Number(quote.id), quote);
+                }
+            } catch (_) {}
+        }
         if (!quote) return;
-        const html = buildCommerceQuotePrintHtml(quoteId);
+        const html = buildCommerceQuotePrintHtml(quote);
         if (typeof executePrint === 'function') {
             executePrint('COTIZACIÓN COMERCIAL', quote.quote_number || `COT-${quote.id}`, html);
         } else {
@@ -371,39 +405,360 @@
         }
     }
 
-    function openCommerceQuoteWhatsApp(quoteId) {
-        const quote = commState.quotesById.get(Number(quoteId));
-        if (!quote) return;
+    // =========================================================================
+    // 1B. SHARED 3-EVENT WHATSAPP FLOW (prepared -> open_requested -> send_confirmed)
+    // =========================================================================
+    function _setWapError(msg) {
+        const errBox = document.getElementById('wap-error');
+        if (!errBox) return;
+        if (!msg) {
+            errBox.classList.add('hidden');
+            errBox.innerText = '';
+            return;
+        }
+        errBox.innerText = msg;
+        errBox.classList.remove('hidden');
+    }
 
-        const digits = _normalizeWhatsAppPhone(quote.contact_phone);
-        if (!digits) {
-            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                NuraUI.toast('Este contacto no tiene un teléfono válido registrado para WhatsApp.', { type: 'warning' });
+    function _setWapStatus(msg, tone = 'info') {
+        const box = document.getElementById('wap-status-banner');
+        if (!box) return;
+        if (!msg) {
+            box.classList.add('hidden');
+            box.innerText = '';
+            return;
+        }
+        box.className = tone === 'success'
+            ? 'p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold'
+            : 'p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-medium';
+        box.innerText = msg;
+        box.classList.remove('hidden');
+    }
+
+    async function _postWhatsAppEvent(eventName, customMessage = null) {
+        if (wapState.mode === 'commerce_quote') {
+            const res = await fetch(`/api/commerce/quotes/${Number(wapState.quoteId)}/whatsapp-events`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _headersJson(true),
+                body: JSON.stringify({
+                    event: eventName,
+                    message: customMessage,
+                    template_mode: 'share',
+                }),
+            });
+            if (res.status === 401) {
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                throw new Error('Sesión expirada');
             }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
+            }
+            return data;
+        }
+
+        const res = await fetch(`/api/daily-queue/${encodeURIComponent(wapState.entityType)}/${Number(wapState.entityId)}/whatsapp-event`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _headersJson(true),
+            body: JSON.stringify({
+                event: eventName,
+                message: customMessage,
+            }),
+        });
+        if (res.status === 401) {
+            if (typeof mostrarAuthView === 'function') mostrarAuthView();
+            throw new Error('Sesión expirada');
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
+        }
+        return data;
+    }
+
+    async function openWhatsAppPrepareModal(opts = {}) {
+        const modal = document.getElementById('whatsapp-prepare-modal');
+        if (!modal) return;
+
+        wapState.mode = opts.mode === 'daily_queue' ? 'daily_queue' : 'commerce_quote';
+        wapState.quoteId = opts.quoteId ? Number(opts.quoteId) : (opts.entityType === 'deal' ? Number(opts.entityId) : null);
+        wapState.quoteObj = opts.quoteObj || (wapState.quoteId ? commState.quotesById.get(wapState.quoteId) : null) || null;
+        wapState.entityType = opts.entityType || (wapState.mode === 'commerce_quote' ? 'deal' : null);
+        wapState.entityId = opts.entityId ? Number(opts.entityId) : wapState.quoteId;
+        wapState.phone = null;
+        wapState.hasValidPhone = false;
+        wapState.openedOnce = false;
+        wapState.confirmed = false;
+        wapState.busy = true;
+
+        const titleEl = document.getElementById('wap-title');
+        const subEl = document.getElementById('wap-subtitle');
+        const createdBanner = document.getElementById('wap-created-banner');
+        const noPhoneWarn = document.getElementById('wap-no-phone-warn');
+        const msgEl = document.getElementById('wap-message');
+        const printBtn = document.getElementById('wap-print-btn');
+        const openBtn = document.getElementById('wap-open-btn');
+        const confirmBtn = document.getElementById('wap-confirm-btn');
+
+        _setWapError('');
+        _setWapStatus('');
+        noPhoneWarn?.classList.add('hidden');
+
+        if (titleEl) {
+            titleEl.innerText = opts.justCreated
+                ? 'Preparar envío de cotización'
+                : 'Preparar envío por WhatsApp';
+        }
+        if (createdBanner) {
+            if (opts.justCreated && wapState.quoteObj) {
+                createdBanner.innerText = `✓ Cotización ${wapState.quoteObj.quote_number || ''} guardada (${_fmtMXN(wapState.quoteObj.total_amount)}). Revisa el mensaje o imprime el PDF antes de enviar.`;
+                createdBanner.classList.remove('hidden');
+            } else {
+                createdBanner.classList.add('hidden');
+            }
+        }
+        if (subEl) {
+            if (wapState.quoteObj) {
+                subEl.innerText = `${wapState.quoteObj.quote_number || ''} · ${wapState.quoteObj.contact_name || ''}${wapState.quoteObj.contact_phone ? ` · ${wapState.quoteObj.contact_phone}` : ''}`;
+            } else if (opts.item) {
+                subEl.innerText = `${opts.item.client_name || ''}${opts.item.reference_code ? ` · ${opts.item.reference_code}` : ''}${opts.item.phone ? ` · ${opts.item.phone}` : ''}`;
+            } else {
+                subEl.innerText = 'Preparando mensaje...';
+            }
+        }
+
+        const showPrint = Boolean(
+            (wapState.mode === 'commerce_quote' && wapState.quoteId) ||
+            (wapState.mode === 'daily_queue' && wapState.entityType === 'deal' && wapState.entityId)
+        );
+        if (printBtn) printBtn.classList.toggle('hidden', !showPrint);
+
+        if (msgEl) {
+            msgEl.value = 'Preparando mensaje...';
+            msgEl.disabled = true;
+        }
+        if (openBtn) openBtn.disabled = true;
+        if (confirmBtn) confirmBtn.disabled = true;
+
+        modal.classList.remove('hidden');
+
+        try {
+            const data = await _postWhatsAppEvent('whatsapp_prepared', null);
+            wapState.phone = data.phone || null;
+            wapState.hasValidPhone = Boolean(data.whatsapp_url);
+            if (msgEl) {
+                msgEl.value = data.message || '';
+                msgEl.disabled = false;
+            }
+            if (subEl && (data.contact_name || data.quote_number)) {
+                const bits = [];
+                if (data.quote_number) bits.push(data.quote_number);
+                if (data.contact_name) bits.push(data.contact_name);
+                if (data.phone) bits.push(data.phone);
+                if (bits.length) subEl.innerText = bits.join(' · ');
+            }
+            if (noPhoneWarn) noPhoneWarn.classList.toggle('hidden', wapState.hasValidPhone);
+            if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
+            if (confirmBtn) confirmBtn.disabled = false;
+        } catch (err) {
+            if (msgEl) {
+                msgEl.value = '';
+                msgEl.disabled = false;
+            }
+            _setWapError(err.message || 'No se pudo preparar el mensaje de WhatsApp.');
+        } finally {
+            wapState.busy = false;
+        }
+    }
+
+    function closeWhatsAppPrepareModal() {
+        document.getElementById('whatsapp-prepare-modal')?.classList.add('hidden');
+    }
+
+    async function handleWhatsAppPrintQuoteClick() {
+        if (wapState.quoteObj) {
+            await printCommerceQuote(wapState.quoteObj);
+        } else if (wapState.quoteId) {
+            await printCommerceQuote(wapState.quoteId);
+        }
+    }
+
+    async function handleWhatsAppOpenClick() {
+        if (wapState.busy) return;
+        const msgEl = document.getElementById('wap-message');
+        const openBtn = document.getElementById('wap-open-btn');
+        const editedMsg = (msgEl?.value || '').trim();
+        _setWapError('');
+
+        if (!editedMsg) {
+            _setWapError('Escribe o conserva un mensaje antes de abrir WhatsApp.');
             return;
         }
 
-        const firstName = String(quote.contact_name || 'cliente').trim().split(/\s+/)[0] || 'cliente';
-        const lines = Array.isArray(quote.items) ? quote.items : [];
-        const linesText = lines.map(ln => {
-            const qtyTxt = _fmtQty(ln.quantity);
-            return `• ${ln.description} (x${qtyTxt}) — ${_fmtMXN(ln.subtotal)}`;
-        }).join('\n');
-
-        const parts = [
-            `Hola ${firstName}, te comparto tu cotización ${quote.quote_number}:`,
-            '',
-            linesText || '• Cotización personalizada',
-            '',
-            `Total: ${_fmtMXN(quote.total_amount)}`,
-        ];
-        if (quote.notes && String(quote.notes).trim()) {
-            parts.push('', `Notas: ${String(quote.notes).trim()}`);
+        wapState.busy = true;
+        const prevTxt = openBtn ? openBtn.innerText : '';
+        if (openBtn) {
+            openBtn.disabled = true;
+            openBtn.innerText = 'Abriendo...';
         }
-        parts.push('', 'Quedo atento a cualquier duda o comentario.');
 
-        const url = `https://wa.me/${digits}?text=${encodeURIComponent(parts.join('\n'))}`;
-        window.open(url, '_blank', 'noopener,noreferrer');
+        try {
+            const data = await _postWhatsAppEvent('whatsapp_open_requested', editedMsg);
+            wapState.openedOnce = true;
+            if (data.whatsapp_url) {
+                window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
+                _setWapStatus(
+                    'WhatsApp abierto (whatsapp_open_requested). Este paso NO avanza la cadencia ni marca la cotización como enviada; pulsa «Confirmar envío» cuando lo hayas enviado.',
+                    'info'
+                );
+            } else {
+                _setWapError('Este contacto no tiene un teléfono válido registrado para abrir WhatsApp.');
+            }
+        } catch (err) {
+            _setWapError(err.message || 'No se pudo registrar la apertura de WhatsApp.');
+        } finally {
+            wapState.busy = false;
+            if (openBtn) {
+                openBtn.disabled = !wapState.hasValidPhone;
+                openBtn.innerText = prevTxt || 'Abrir WhatsApp';
+            }
+        }
+    }
+
+    async function handleWhatsAppConfirmSendClick() {
+        if (wapState.busy) return;
+        const msgEl = document.getElementById('wap-message');
+        const confirmBtn = document.getElementById('wap-confirm-btn');
+        const editedMsg = (msgEl?.value || '').trim();
+        _setWapError('');
+
+        if (!editedMsg) {
+            _setWapError('El mensaje no puede estar vacío al confirmar envío.');
+            return;
+        }
+
+        wapState.busy = true;
+        const prevTxt = confirmBtn ? confirmBtn.innerText : '';
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.innerText = 'Confirmando...';
+        }
+
+        try {
+            await _postWhatsAppEvent('whatsapp_send_confirmed', editedMsg);
+            wapState.confirmed = true;
+            closeWhatsAppPrepareModal();
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast('Envío confirmado manualmente y registrado en seguimiento.', { type: 'success' });
+            }
+            if (typeof loadCommerceQuotes === 'function' && typeof hasModule === 'function' && hasModule('COMMERCE')) {
+                loadCommerceQuotes();
+            }
+            if (typeof loadDailyQueue === 'function') loadDailyQueue();
+            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+        } catch (err) {
+            _setWapError(err.message || 'No se pudo confirmar el envío.');
+        } finally {
+            wapState.busy = false;
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.innerText = prevTxt || 'Confirmar envío';
+            }
+        }
+    }
+
+    function openCommerceQuoteWhatsApp(quoteId) {
+        const numId = Number(quoteId);
+        const quote = commState.quotesById.get(numId) || null;
+        openWhatsAppPrepareModal({
+            mode: 'commerce_quote',
+            quoteId: numId,
+            quoteObj: quote,
+            justCreated: false,
+        });
+    }
+
+    // =========================================================================
+    // 1C. VOLUNTARY LEAD -> CUSTOMER CONVERSION PROMPT ON CLOSED_WON (3A)
+    // =========================================================================
+    function promptVoluntaryLeadConversion({ leadId, contactName, quoteNumber } = {}) {
+        const modal = document.getElementById('commerce-won-convert-modal');
+        if (!modal || !leadId) return;
+        wonConvertState.leadId = Number(leadId);
+        wonConvertState.contactName = contactName || `Prospecto #${leadId}`;
+        wonConvertState.quoteNumber = quoteNumber || '';
+        wonConvertState.busy = false;
+
+        const errBox = document.getElementById('cwc-error');
+        if (errBox) {
+            errBox.classList.add('hidden');
+            errBox.innerText = '';
+        }
+        const subEl = document.getElementById('cwc-subtitle');
+        if (subEl) {
+            subEl.innerText = `${wonConvertState.quoteNumber ? `${wonConvertState.quoteNumber} · ` : ''}${wonConvertState.contactName}`;
+        }
+        const btn = document.getElementById('cwc-confirm-btn');
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = 'Convertir prospecto a Cliente';
+        }
+        modal.classList.remove('hidden');
+    }
+
+    function closeCommerceWonConvertModal() {
+        document.getElementById('commerce-won-convert-modal')?.classList.add('hidden');
+    }
+
+    async function confirmVoluntaryLeadConversionFromQuote() {
+        if (wonConvertState.busy || !wonConvertState.leadId) return;
+        const errBox = document.getElementById('cwc-error');
+        const btn = document.getElementById('cwc-confirm-btn');
+        if (errBox) errBox.classList.add('hidden');
+
+        wonConvertState.busy = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = 'Convirtiendo...';
+        }
+        try {
+            const res = await fetch(`/api/leads/${Number(wonConvertState.leadId)}/convert`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _headersJson(true),
+                body: JSON.stringify({}),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
+            }
+            closeCommerceWonConvertModal();
+            const custCode = data?.customer?.customer_number || '';
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(
+                    `Prospecto convertido a Cliente${custCode ? ` (${custCode})` : ''}.`,
+                    { type: 'success' }
+                );
+            }
+            if (typeof loadLeads === 'function') loadLeads();
+            if (typeof loadCustomers === 'function') loadCustomers(1);
+            if (typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
+            if (typeof loadDailyQueue === 'function') loadDailyQueue();
+            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+        } catch (err) {
+            if (errBox) {
+                errBox.innerText = err.message || 'No se pudo convertir el prospecto a Cliente.';
+                errBox.classList.remove('hidden');
+            }
+        } finally {
+            wonConvertState.busy = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = 'Convertir prospecto a Cliente';
+            }
+        }
     }
 
     // =========================================================================
@@ -611,7 +966,26 @@
         ]);
         if (preselectContactId && Number.isSafeInteger(Number(preselectContactId))) {
             const contactSel = document.getElementById('cq-contact-select');
-            if (contactSel) contactSel.value = String(Number(preselectContactId));
+            const targetVal = String(Number(preselectContactId));
+            if (contactSel) {
+                const exists = Array.from(contactSel.options).some(opt => opt.value === targetVal);
+                if (!exists) {
+                    try {
+                        const kind = defaultKind === 'customer' ? 'customer' : 'lead';
+                        const detailRes = await fetch(kind === 'customer' ? `/api/customers/${targetVal}` : `/api/leads/${targetVal}`);
+                        if (detailRes.ok) {
+                            const rec = await detailRes.json();
+                            const opt = document.createElement('option');
+                            opt.value = targetVal;
+                            opt.textContent = kind === 'customer'
+                                ? `${rec.customer_number || ''} — ${rec.full_legal_name || ''}`
+                                : `${rec.lead_number || ''} — ${rec.full_name || ''}`;
+                            contactSel.appendChild(opt);
+                        }
+                    } catch (_) {}
+                }
+                contactSel.value = targetVal;
+            }
         }
         _populateCatalogPicker();
         if (commState.catalogItems.length === 0) {
@@ -706,11 +1080,22 @@
                 if (!res.ok) {
                     throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
                 }
+                if (data && data.id) {
+                    commState.quotesById.set(Number(data.id), data);
+                }
                 closeCommerceQuoteModal();
-                await loadCommerceQuotes();
+                loadCommerceQuotes();
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                 if (typeof loadDailyQueue === 'function') loadDailyQueue();
                 NuraUI.toast(`Cotización ${data.quote_number || ''} creada correctamente`, { type: 'success' });
+                if (data && data.id) {
+                    openWhatsAppPrepareModal({
+                        mode: 'commerce_quote',
+                        quoteId: Number(data.id),
+                        quoteObj: data,
+                        justCreated: true,
+                    });
+                }
             } catch (err) {
                 showErr(err.message || 'No se pudo crear la cotización.');
             }
@@ -775,7 +1160,7 @@
 
         const payload = {
             status,
-            next_action_at: isOpen ? nextAt : (nextAt || null),
+            next_action_at: isOpen ? nextAt : null,
             notes: notes || null,
         };
 
@@ -796,6 +1181,18 @@
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                 if (typeof loadDailyQueue === 'function') loadDailyQueue();
                 NuraUI.toast(`Estatus actualizado (${data.quote_number || ''})`, { type: 'success' });
+                if (
+                    data.status === 'closed_won' &&
+                    data.contact_type === 'lead' &&
+                    data.lead_id &&
+                    data.lead_stage !== 'CONVERTED'
+                ) {
+                    promptVoluntaryLeadConversion({
+                        leadId: data.lead_id,
+                        contactName: data.contact_name,
+                        quoteNumber: data.quote_number,
+                    });
+                }
             } catch (err) {
                 if (errBox) {
                     errBox.innerText = err.message || 'No se pudo actualizar el estatus.';
@@ -985,6 +1382,14 @@
     window.setCommerceStatusFilter = setCommerceStatusFilter;
     window.debounceCommerceQuoteSearch = debounceCommerceQuoteSearch;
     window.openCommerceQuoteWhatsApp = openCommerceQuoteWhatsApp;
+    window.openWhatsAppPrepareModal = openWhatsAppPrepareModal;
+    window.closeWhatsAppPrepareModal = closeWhatsAppPrepareModal;
+    window.handleWhatsAppPrintQuoteClick = handleWhatsAppPrintQuoteClick;
+    window.handleWhatsAppOpenClick = handleWhatsAppOpenClick;
+    window.handleWhatsAppConfirmSendClick = handleWhatsAppConfirmSendClick;
+    window.promptVoluntaryLeadConversion = promptVoluntaryLeadConversion;
+    window.closeCommerceWonConvertModal = closeCommerceWonConvertModal;
+    window.confirmVoluntaryLeadConversionFromQuote = confirmVoluntaryLeadConversionFromQuote;
     window.buildCommerceQuotePrintHtml = buildCommerceQuotePrintHtml;
     window.printCommerceQuote = printCommerceQuote;
     window.setCommerceQuoteContactKind = setCommerceQuoteContactKind;

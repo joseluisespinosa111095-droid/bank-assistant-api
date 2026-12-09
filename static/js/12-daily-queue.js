@@ -10,6 +10,7 @@
         loading: false,
         lastPayload: null,
         itemsByKey: new Map(),
+        busyDealIds: new Set(),
     };
 
     function _isEs() {
@@ -91,7 +92,7 @@
             (item.entity_type === 'lead' || item.entity_type === 'broker_case' || item.entity_type === 'deal')
         );
 
-        const waBtnLabel = isEs ? 'Enviar WhatsApp' : 'Send WhatsApp';
+        const waBtnLabel = isEs ? 'Preparar WhatsApp' : 'Prepare WhatsApp';
         const resBtnLabel = isEs ? 'Registrar resultado' : 'Log Result';
         const noPhoneHint = !item.phone
             ? `<span class="text-[10px] text-amber-700 font-semibold">${isEs ? 'Sin teléfono registrado' : 'No phone on file'}</span>`
@@ -137,13 +138,28 @@
                 </div>
 
                 ${canAct ? `
-                <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
-                        <span>${waBtnLabel}</span>
-                    </button>
-                    <button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl nura-btn-secondary text-xs flex items-center justify-center gap-1.5">
-                        <span>${resBtnLabel}</span>
-                    </button>
+                <div class="space-y-2 pt-2 border-t border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
+                            <span>${waBtnLabel}</span>
+                        </button>
+                        <button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl nura-btn-secondary text-xs flex items-center justify-center gap-1.5">
+                            <span>${resBtnLabel}</span>
+                        </button>
+                    </div>
+                    ${item.entity_type === 'deal' ? `
+                    <div class="grid grid-cols-3 gap-1.5" data-dq-deal-quick-actions="${Number(item.entity_id)}">
+                        <button type="button" onclick="quickRescheduleDealDays(${Number(item.entity_id)}, 3, this)" class="py-1.5 px-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold transition">
+                            ${isEs ? 'Reagendar +3d' : '+3d Follow-up'}
+                        </button>
+                        <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_won', this)" class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition">
+                            ${isEs ? '✓ Ganada' : '✓ Won'}
+                        </button>
+                        <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_lost', this)" class="py-1.5 px-2 rounded-lg bg-red-50/70 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold transition">
+                            ${isEs ? '✕ Perdida' : '✕ Lost'}
+                        </button>
+                    </div>
+                    ` : ''}
                 </div>
                 ` : ''}
             </article>
@@ -262,6 +278,18 @@
     }
 
     async function triggerDailyQueueNudge(entityType, entityId, btnEl) {
+        const key = `${entityType}:${entityId}`;
+        const item = dqState.itemsByKey.get(key) || null;
+        if (typeof openWhatsAppPrepareModal === 'function') {
+            await openWhatsAppPrepareModal({
+                mode: 'daily_queue',
+                entityType,
+                entityId: Number(entityId),
+                item,
+            });
+            return;
+        }
+        // Fallback if shared WhatsApp modal is unavailable
         const isEs = _isEs();
         const prevText = btnEl ? btnEl.innerHTML : '';
         if (btnEl) {
@@ -289,17 +317,6 @@
 
             if (data.whatsapp_url) {
                 window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
-                if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                    NuraUI.toast(
-                        isEs ? 'Mensaje preparado y toque registrado en seguimiento.' : 'WhatsApp message ready and follow-up logged.',
-                        { type: 'success' }
-                    );
-                }
-            } else if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                NuraUI.toast(
-                    isEs ? 'Toque registrado, pero el cliente no tiene teléfono válido para WhatsApp.' : 'Follow-up logged, but client has no valid WhatsApp phone.',
-                    { type: 'warning' }
-                );
             }
             await loadDailyQueue();
         } catch (err) {
@@ -311,6 +328,176 @@
                 btnEl.disabled = false;
                 btnEl.innerHTML = prevText;
             }
+        }
+    }
+
+    function _setDealQuickActionsDisabled(dealId, disabled) {
+        const wrap = document.querySelector(`[data-dq-deal-quick-actions="${Number(dealId)}"]`);
+        if (!wrap) return;
+        wrap.querySelectorAll('button').forEach(b => {
+            b.disabled = Boolean(disabled);
+        });
+    }
+
+    function _buildCalendarOffsetLocalIso(baseIso, offsetDays) {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        let target = new Date(now.getTime() + Number(offsetDays) * 24 * 60 * 60 * 1000);
+        if (baseIso) {
+            const parsed = new Date(baseIso);
+            if (!Number.isNaN(parsed.getTime())) {
+                if (parsed.getTime() > now.getTime()) {
+                    target = new Date(parsed.getTime() + Number(offsetDays) * 24 * 60 * 60 * 1000);
+                } else {
+                    target.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
+                }
+            }
+        }
+        return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+    }
+
+    async function quickRescheduleDealDays(dealId, days, btnEl) {
+        const numId = Number(dealId);
+        if (!Number.isSafeInteger(numId) || numId <= 0 || dqState.busyDealIds.has(numId)) return;
+        const isEs = _isEs();
+        const item = dqState.itemsByKey.get(`deal:${numId}`) || null;
+        const targetLocalIso = _buildCalendarOffsetLocalIso(item?.next_action_at || null, Number(days || 3));
+
+        dqState.busyDealIds.add(numId);
+        _setDealQuickActionsDisabled(numId, true);
+        const prevTxt = btnEl ? btnEl.innerText : '';
+        if (btnEl) btnEl.innerText = isEs ? 'Guardando...' : 'Saving...';
+
+        try {
+            const csrf = typeof getCookie === 'function' ? getCookie('csrf_token') : null;
+            const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+            if (csrf) headers['X-CSRF-Token'] = csrf;
+
+            const res = await fetch(`/api/daily-queue/deal/${numId}/result`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify({
+                    note: isEs ? `Seguimiento reagendado +${days} días` : `Follow-up rescheduled +${days} days`,
+                    channel: 'note',
+                    stage: 'follow_up',
+                    next_action_at: targetLocalIso,
+                }),
+            });
+            if (res.status === 401) {
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                return;
+            }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data?.detail || `HTTP ${res.status}`);
+            }
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(
+                    isEs ? `Cotización ${data.quote_number || ''} reagendada +${days} días.` : `Quote ${data.quote_number || ''} rescheduled +${days} days.`,
+                    { type: 'success' }
+                );
+            }
+            await loadDailyQueue();
+            if (typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
+            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+        } catch (err) {
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(err.message || (isEs ? 'No se pudo reagendar.' : 'Could not reschedule.'), { type: 'error' });
+            }
+        } finally {
+            dqState.busyDealIds.delete(numId);
+            _setDealQuickActionsDisabled(numId, false);
+            if (btnEl && document.body.contains(btnEl)) btnEl.innerText = prevTxt;
+        }
+    }
+
+    async function quickCloseDeal(dealId, targetStatus, btnEl) {
+        const numId = Number(dealId);
+        if (!Number.isSafeInteger(numId) || numId <= 0 || dqState.busyDealIds.has(numId)) return;
+        const isEs = _isEs();
+        const isWon = targetStatus === 'closed_won';
+        const item = dqState.itemsByKey.get(`deal:${numId}`) || null;
+
+        if (!isWon && typeof NuraUI !== 'undefined' && NuraUI.confirm) {
+            const ok = await NuraUI.confirm({
+                title: isEs ? 'Marcar cotización como Perdida' : 'Mark Quote as Lost',
+                message: isEs
+                    ? `¿Confirmas marcar ${item?.reference_code || 'esta cotización'} (${item?.client_name || ''}) como Perdida? Saldrá de Tu Día en NURA.`
+                    : `Mark ${item?.reference_code || 'this quote'} (${item?.client_name || ''}) as Lost? It will leave My Day.`,
+                confirmText: isEs ? 'Marcar Perdida' : 'Mark Lost',
+                cancelText: isEs ? 'Cancelar' : 'Cancel',
+                variant: 'danger',
+            });
+            if (!ok) return;
+        }
+
+        dqState.busyDealIds.add(numId);
+        _setDealQuickActionsDisabled(numId, true);
+        const prevTxt = btnEl ? btnEl.innerText : '';
+        if (btnEl) btnEl.innerText = isEs ? 'Cerrando...' : 'Closing...';
+
+        try {
+            const csrf = typeof getCookie === 'function' ? getCookie('csrf_token') : null;
+            const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+            if (csrf) headers['X-CSRF-Token'] = csrf;
+
+            const res = await fetch(`/api/daily-queue/deal/${numId}/result`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify({
+                    note: isWon
+                        ? (isEs ? 'Cotización marcada como Ganada desde Tu Día' : 'Quote marked Won from My Day')
+                        : (isEs ? 'Cotización marcada como Perdida desde Tu Día' : 'Quote marked Lost from My Day'),
+                    channel: 'note',
+                    stage: targetStatus,
+                    next_action_at: null,
+                }),
+            });
+            if (res.status === 401) {
+                if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                return;
+            }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data?.detail || `HTTP ${res.status}`);
+            }
+
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(
+                    isWon
+                        ? (isEs ? `Cotización ${data.quote_number || ''} marcada como Ganada.` : `Quote ${data.quote_number || ''} marked Won.`)
+                        : (isEs ? `Cotización ${data.quote_number || ''} marcada como Perdida.` : `Quote ${data.quote_number || ''} marked Lost.`),
+                    { type: 'success' }
+                );
+            }
+            await loadDailyQueue();
+            if (typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
+            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+            if (typeof loadCrmCalendar === 'function') loadCrmCalendar();
+
+            if (
+                isWon &&
+                data.contact_type === 'lead' &&
+                data.lead_id &&
+                data.lead_stage !== 'CONVERTED' &&
+                typeof promptVoluntaryLeadConversion === 'function'
+            ) {
+                promptVoluntaryLeadConversion({
+                    leadId: data.lead_id,
+                    contactName: data.contact_name,
+                    quoteNumber: data.quote_number,
+                });
+            }
+        } catch (err) {
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast(err.message || (isEs ? 'No se pudo actualizar la cotización.' : 'Could not update quote.'), { type: 'error' });
+            }
+        } finally {
+            dqState.busyDealIds.delete(numId);
+            _setDealQuickActionsDisabled(numId, false);
+            if (btnEl && document.body.contains(btnEl)) btnEl.innerText = prevTxt;
         }
     }
 
@@ -501,6 +688,20 @@
             if (typeof loadCrmCalendar === 'function') loadCrmCalendar();
             if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
             if (entityType === 'deal' && typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
+            if (
+                entityType === 'deal' &&
+                data.stage === 'closed_won' &&
+                data.contact_type === 'lead' &&
+                data.lead_id &&
+                data.lead_stage !== 'CONVERTED' &&
+                typeof promptVoluntaryLeadConversion === 'function'
+            ) {
+                promptVoluntaryLeadConversion({
+                    leadId: data.lead_id,
+                    contactName: data.contact_name,
+                    quoteNumber: data.quote_number,
+                });
+            }
         } catch (err) {
             if (errBox) {
                 errBox.innerText = err.message || (isEs ? 'No se pudo guardar el resultado.' : 'Could not save result.');
@@ -522,6 +723,8 @@
 
     window.loadDailyQueue = loadDailyQueue;
     window.triggerDailyQueueNudge = triggerDailyQueueNudge;
+    window.quickRescheduleDealDays = quickRescheduleDealDays;
+    window.quickCloseDeal = quickCloseDeal;
     window.openDailyQueueResultModal = openDailyQueueResultModal;
     window.closeDailyQueueResultModal = closeDailyQueueResultModal;
     window.handleDailyQueueResultSubmit = handleDailyQueueResultSubmit;

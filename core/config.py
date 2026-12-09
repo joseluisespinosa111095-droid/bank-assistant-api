@@ -49,6 +49,8 @@ VALID_ROLES = {
 VALID_LANGUAGES = {"en", "es"}
 
 SUPPORTED_PRODUCTS = ["Personal Loan", "Business Loan"]
+NEUTRAL_LEAD_PRODUCT = "General"
+VALID_LEAD_PRODUCTS = set(SUPPORTED_PRODUCTS) | {NEUTRAL_LEAD_PRODUCT}
 
 VALID_ENTITY_TYPES = {"INDIVIDUAL", "BUSINESS"}
 VALID_FOLLOW_UP_TYPES = {"CALL", "MEETING"}
@@ -66,7 +68,17 @@ QUALIFIED_OR_LATER_STAGES = {
 }
 CLOSED_LEAD_STAGES = {"CONVERTED", "LOST"}
 VALID_FOLLOW_UP_ENTITY_TYPES = {"lead", "loan", "broker_case", "deal"}
-VALID_FOLLOW_UP_CHANNELS = {"whatsapp", "note", "call", "email", "meeting", "sms"}
+VALID_FOLLOW_UP_CHANNELS = {
+    "whatsapp",
+    "whatsapp_prepared",
+    "whatsapp_open_requested",
+    "whatsapp_send_confirmed",
+    "note",
+    "call",
+    "email",
+    "meeting",
+    "sms",
+}
 VALID_COMMERCE_ITEM_TYPES = {"service", "product"}
 VALID_COMMERCE_QUOTE_STATUSES = {"quoted", "follow_up", "closed_won", "closed_lost"}
 OPEN_COMMERCE_QUOTE_STATUSES = {"quoted", "follow_up"}

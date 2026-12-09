@@ -13,6 +13,7 @@ from schemas.commerce import (
     CommerceItemUpdateRequest,
     CommerceQuoteCreateRequest,
     CommerceQuoteUpdateRequest,
+    CommerceQuoteWhatsAppEventRequest,
 )
 from services.commerce import (
     CommerceNotFoundError,
@@ -21,9 +22,11 @@ from services.commerce import (
     create_commerce_item,
     create_commerce_quote,
     deactivate_commerce_item,
+    get_commerce_quote,
     get_commerce_summary,
     list_commerce_items,
     list_commerce_quotes,
+    mark_quote_whatsapp_event,
     update_commerce_item,
     update_commerce_quote,
 )
@@ -276,3 +279,52 @@ def api_update_commerce_quote(
         db.rollback()
         logger.exception("Failed to update commerce quote")
         raise HTTPException(status_code=500, detail="Could not update quote.")
+
+
+@router.get("/api/commerce/quotes/{quote_id}", dependencies=[Depends(require_commerce_module)])
+def api_get_commerce_quote(
+    quote_id: int,
+    current_user: UserModel = Depends(
+        require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")
+    ),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_commerce_quote(db, current_user.tenant_id, quote_id)
+    except CommerceServiceError as exc:
+        _raise_http_for_commerce_error(exc)
+
+
+@router.post(
+    "/api/commerce/quotes/{quote_id}/whatsapp-events",
+    dependencies=[Depends(verify_csrf), Depends(require_commerce_module)],
+)
+def api_record_commerce_quote_whatsapp_event(
+    quote_id: int,
+    payload: CommerceQuoteWhatsAppEventRequest,
+    request: Request,
+    current_user: UserModel = Depends(require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR")),
+    db: Session = Depends(get_db),
+):
+    try:
+        return mark_quote_whatsapp_event(
+            db,
+            current_user.tenant_id,
+            current_user,
+            quote_id,
+            event_type=payload.event,
+            message_text=payload.message,
+            template_mode=payload.template_mode or "share",
+            ip_address=get_client_ip(request),
+            commit=True,
+        )
+    except CommerceServiceError as exc:
+        db.rollback()
+        _raise_http_for_commerce_error(exc)
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to record commerce quote WhatsApp event")
+        raise HTTPException(status_code=500, detail="Could not record WhatsApp event.")

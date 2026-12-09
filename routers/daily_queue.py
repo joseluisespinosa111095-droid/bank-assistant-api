@@ -6,7 +6,7 @@ from core.security import get_client_ip
 from dependencies.auth import require_commercial_tenant, require_module, require_roles, verify_csrf
 from dependencies.db import get_db
 from models import UserModel
-from schemas.daily_queue import DailyQueueResultRequest
+from schemas.daily_queue import DailyQueueResultRequest, DailyQueueWhatsAppEventRequest
 from services.audit import record_audit_event
 from services.daily_queue import (
     DailyQueueError,
@@ -14,6 +14,12 @@ from services.daily_queue import (
     execute_nudge,
     get_daily_queue,
     record_follow_up_result,
+    record_whatsapp_event,
+)
+from services.whatsapp_helper import (
+    WHATSAPP_EVENT_OPEN_REQUESTED,
+    WHATSAPP_EVENT_PREPARED,
+    WHATSAPP_EVENT_SEND_CONFIRMED,
 )
 
 router = APIRouter()
@@ -80,6 +86,7 @@ def post_daily_queue_nudge(
             user=current_user,
             entity_type=entity_type,
             entity_id=entity_id,
+            ip_address=ip,
         )
         record_audit_event(
             db,
@@ -89,7 +96,11 @@ def post_daily_queue_nudge(
             actor=current_user,
             resource_id=str(entity_id),
             ip_address=ip,
-            details={"cadence_step": payload["cadence_step"], "has_whatsapp_url": bool(payload["whatsapp_url"])},
+            details={
+                "event": payload.get("event", WHATSAPP_EVENT_OPEN_REQUESTED),
+                "cadence_step": payload["cadence_step"],
+                "has_whatsapp_url": bool(payload["whatsapp_url"]),
+            },
             commit=False,
         )
         db.commit()
@@ -105,6 +116,76 @@ def post_daily_queue_nudge(
         db.rollback()
         logger.exception("Failed to generate daily-queue nudge")
         raise HTTPException(status_code=500, detail="Could not generate follow-up nudge.")
+
+
+@router.post(
+    "/api/daily-queue/{entity_type}/{entity_id}/whatsapp-event",
+    dependencies=[Depends(verify_csrf), Depends(require_core_module)],
+)
+def post_daily_queue_whatsapp_event(
+    entity_type: str,
+    entity_id: int,
+    body: DailyQueueWhatsAppEventRequest,
+    request: Request,
+    current_user: UserModel = Depends(
+        require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")
+    ),
+    db: Session = Depends(get_db),
+):
+    ip = get_client_ip(request)
+    if entity_type.strip().lower() in ("lead", "broker_case", "deal", "commerce_quote") and current_user.role == "OPERATIONS_OFFICER":
+        raise HTTPException(
+            status_code=403,
+            detail="OPERATIONS_OFFICER cannot record sales WhatsApp events for leads, quotes, or broker cases.",
+        )
+
+    audit_event_map = {
+        WHATSAPP_EVENT_PREPARED: "WHATSAPP_PREPARED",
+        WHATSAPP_EVENT_OPEN_REQUESTED: "WHATSAPP_OPEN_REQUESTED",
+        WHATSAPP_EVENT_SEND_CONFIRMED: "WHATSAPP_SEND_CONFIRMED",
+    }
+
+    try:
+        payload = record_whatsapp_event(
+            db,
+            tenant_id=current_user.tenant_id,
+            user=current_user,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            event_type=body.event,
+            message_text=body.message,
+            ip_address=ip,
+        )
+        # Deal events already record WHATSAPP_* audit inside services.commerce.mark_quote_whatsapp_event
+        if payload["entity_type"] != "deal":
+            record_audit_event(
+                db,
+                audit_event_map.get(payload["event"], "WHATSAPP_EVENT"),
+                payload["entity_type"],
+                "SUCCESS",
+                actor=current_user,
+                resource_id=str(entity_id),
+                ip_address=ip,
+                details={
+                    "event": payload["event"],
+                    "cadence_step": payload["cadence_step"],
+                    "has_whatsapp_url": bool(payload["whatsapp_url"]),
+                },
+                commit=False,
+            )
+        db.commit()
+        return payload
+    except DailyQueueError as exc:
+        _raise_queue_http_error(
+            db, exc, current_user=current_user, ip=ip, entity_type=entity_type, entity_id=entity_id
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to record daily-queue WhatsApp event")
+        raise HTTPException(status_code=500, detail="Could not record WhatsApp event.")
 
 
 @router.post(
@@ -142,6 +223,7 @@ def post_daily_queue_result(
             stage=payload.stage,
             lost_reason=payload.lost_reason,
             interaction_id=payload.interaction_id,
+            ip_address=ip,
         )
         record_audit_event(
             db,

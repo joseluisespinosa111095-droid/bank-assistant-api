@@ -23,10 +23,22 @@ from models import (
     CommerceQuoteItemModel,
     CommerceQuoteModel,
     CustomerModel,
+    FollowUpLogModel,
     LeadModel,
+    TenantModel,
     UserModel,
 )
 from services.audit import record_audit_event
+from services.whatsapp_helper import (
+    VALID_WHATSAPP_EVENTS,
+    WHATSAPP_EVENT_OPEN_REQUESTED,
+    WHATSAPP_EVENT_PREPARED,
+    WHATSAPP_EVENT_SEND_CONFIRMED,
+    build_commerce_quote_followup_message,
+    build_commerce_quote_share_message,
+    build_whatsapp_url,
+    short_client_name,
+)
 
 TWO_PLACES = Decimal("0.01")
 
@@ -136,6 +148,7 @@ def serialize_commerce_quote(
         "tenant_id": quote.tenant_id,
         "quote_number": quote.quote_number,
         "lead_id": quote.lead_id,
+        "lead_stage": lead.stage if lead else None,
         "customer_id": quote.customer_id,
         "contact_type": contact_type,
         "contact_name": contact_name,
@@ -745,6 +758,11 @@ def update_commerce_quote(
         raise CommerceValidationError(
             "next_action_at is required when quote status is 'quoted' or 'follow_up'."
         )
+    if target_status not in OPEN_COMMERCE_QUOTE_STATUSES:
+        # Cleanly clear any stale next_action_at when closing a quote as won/lost
+        if quote.next_action_at is not None and "next_action_at" not in updated_fields:
+            updated_fields.append("next_action_at")
+        target_next_action = None
 
     quote.status = target_status
     quote.next_action_at = target_next_action
@@ -775,3 +793,434 @@ def update_commerce_quote(
     db.refresh(quote)
 
     return _hydrate_quotes(db, tenant_id, [quote])[0]
+
+
+def get_commerce_quote(
+    db: Session,
+    tenant_id: int,
+    quote_id: int,
+) -> dict:
+    quote = (
+        db.query(CommerceQuoteModel)
+        .filter(CommerceQuoteModel.id == quote_id, CommerceQuoteModel.tenant_id == tenant_id)
+        .first()
+    )
+    if not quote:
+        raise CommerceNotFoundError("Quote not found.")
+    return _hydrate_quotes(db, tenant_id, [quote])[0]
+
+
+# =========================================================================
+# EXPLICIT CONTRACTS FOR CORE / DAILY QUEUE & WHATSAPP EVENTS (ZERO CYCLES)
+# =========================================================================
+def list_open_quotes_for_daily_queue(
+    db: Session,
+    tenant_id: int,
+    *,
+    today_start_utc: datetime,
+    today_end_utc: datetime,
+    cooling_cutoff_utc: datetime,
+    now_utc: datetime,
+    latest_logs_by_deal_id: dict[int, FollowUpLogModel],
+) -> tuple[list[tuple[datetime, dict]], list[tuple[datetime, dict]]]:
+    """Read-only contract returning open COMMERCE quotes projected for Tu Dia en NURA."""
+    due_entries: list[tuple[datetime, dict]] = []
+    cooling_entries: list[tuple[datetime, dict]] = []
+
+    open_quotes = (
+        db.query(CommerceQuoteModel)
+        .filter(
+            CommerceQuoteModel.tenant_id == tenant_id,
+            CommerceQuoteModel.status.in_(list(OPEN_COMMERCE_QUOTE_STATUSES)),
+        )
+        .order_by(CommerceQuoteModel.next_action_at.asc(), CommerceQuoteModel.id.asc())
+        .all()
+    )
+    if not open_quotes:
+        return due_entries, cooling_entries
+
+    q_ids = [q.id for q in open_quotes]
+    q_lead_ids = {q.lead_id for q in open_quotes if q.lead_id is not None}
+    q_cust_ids = {q.customer_id for q in open_quotes if q.customer_id is not None}
+
+    q_leads = (
+        {
+            l.id: l
+            for l in db.query(LeadModel)
+            .filter(LeadModel.tenant_id == tenant_id, LeadModel.id.in_(q_lead_ids))
+            .all()
+        }
+        if q_lead_ids
+        else {}
+    )
+    q_custs = (
+        {
+            c.id: c
+            for c in db.query(CustomerModel)
+            .filter(CustomerModel.tenant_id == tenant_id, CustomerModel.id.in_(q_cust_ids))
+            .all()
+        }
+        if q_cust_ids
+        else {}
+    )
+    q_lines_map: dict[int, list[CommerceQuoteItemModel]] = {}
+    for ln in (
+        db.query(CommerceQuoteItemModel)
+        .filter(CommerceQuoteItemModel.quote_id.in_(q_ids))
+        .order_by(CommerceQuoteItemModel.id.asc())
+        .all()
+    ):
+        q_lines_map.setdefault(ln.quote_id, []).append(ln)
+
+    for quote in open_quotes:
+        if quote.customer_id is not None:
+            cust = q_custs.get(quote.customer_id)
+            c_type = "customer"
+            c_name = cust.full_legal_name if cust else f"Cliente #{quote.customer_id}"
+            c_phone = cust.phone_primary if cust else None
+            c_code = cust.customer_number if cust else None
+        else:
+            ld = q_leads.get(quote.lead_id)
+            c_type = "lead"
+            c_name = ld.full_name if ld else f"Prospecto #{quote.lead_id}"
+            c_phone = ld.phone_primary if ld else None
+            c_code = ld.lead_number if ld else None
+
+        lines = q_lines_map.get(quote.id, [])
+        if len(lines) == 1:
+            title_txt = f"Cotización · {lines[0].description}"
+        elif len(lines) > 1:
+            title_txt = f"Cotización · {lines[0].description} (+{len(lines) - 1} más)"
+        else:
+            title_txt = "Cotización comercial"
+
+        dec_amt = Decimal(str(quote.total_amount or 0))
+        amt_cents = int((dec_amt * Decimal("100")).quantize(Decimal("1")))
+        amt_float = float(dec_amt.quantize(Decimal("0.01")))
+        next_utc = _as_utc(quote.next_action_at)
+        updated_utc = _as_utc(quote.updated_at) or _as_utc(quote.created_at)
+        latest_log = latest_logs_by_deal_id.get(quote.id)
+
+        deal_item = {
+            "source_module": "COMMERCE",
+            "entity_type": "deal",
+            "entity_id": quote.id,
+            "interaction_id": None,
+            "contact_type": c_type,
+            "lead_id": quote.lead_id,
+            "customer_id": quote.customer_id,
+            "activity_type": None,
+            "reference_code": quote.quote_number,
+            "contact_code": c_code,
+            "client_name": c_name,
+            "phone": c_phone,
+            "title": title_txt,
+            "stage_or_status": quote.status,
+            "amount": amt_float,
+            "amount_cents": amt_cents if amt_cents > 0 else None,
+            "currency": "MXN",
+            "last_note": (latest_log.message_summary if latest_log else None) or quote.notes,
+            "quote_notes": quote.notes,
+            "next_action_at": next_utc.isoformat() if next_utc else None,
+            "last_contact_at": updated_utc.isoformat() if updated_utc else None,
+            "cadence_step": 0,
+            "due_date": None,
+        }
+
+        if next_utc is not None and next_utc <= today_end_utc:
+            item_due = dict(deal_item)
+            item_due["urgency_label"] = "Atrasado" if next_utc < today_start_utc else "Vence hoy"
+            due_entries.append((next_utc, item_due))
+
+        if updated_utc is not None and updated_utc < cooling_cutoff_utc:
+            item_cool = dict(deal_item)
+            hours_since = int((now_utc - updated_utc).total_seconds() // 3600)
+            item_cool["urgency_label"] = f"+{hours_since}h sin avance"
+            cooling_entries.append((updated_utc, item_cool))
+
+    return due_entries, cooling_entries
+
+
+def mark_quote_whatsapp_event(
+    db: Session,
+    tenant_id: int,
+    actor: UserModel,
+    quote_id: int,
+    *,
+    event_type: str,
+    message_text: Optional[str] = None,
+    template_mode: str = "share",
+    ip_address: Optional[str] = None,
+    commit: bool = True,
+) -> dict:
+    """Explicit 3-event WhatsApp lifecycle contract for COMMERCE quotes.
+
+    - `whatsapp_prepared`: generates/logs prepared message; NO status or schedule mutation.
+    - `whatsapp_open_requested`: logs wa.me open request; NO status, cadence, or schedule mutation.
+    - `whatsapp_send_confirmed`: logs manual rep confirmation of send and touches `updated_at`;
+      preserves commercial status and any agreed `next_action_at`.
+    """
+    clean_event = (event_type or "").strip().lower()
+    if clean_event not in VALID_WHATSAPP_EVENTS:
+        raise CommerceValidationError(
+            f"Invalid WhatsApp event '{event_type}'. Allowed: {', '.join(VALID_WHATSAPP_EVENTS)}."
+        )
+
+    quote = (
+        db.query(CommerceQuoteModel)
+        .filter(CommerceQuoteModel.id == quote_id, CommerceQuoteModel.tenant_id == tenant_id)
+        .with_for_update()
+        .first()
+    )
+    if not quote:
+        raise CommerceNotFoundError("Quote not found.")
+
+    lines = (
+        db.query(CommerceQuoteItemModel)
+        .filter(CommerceQuoteItemModel.quote_id == quote.id)
+        .order_by(CommerceQuoteItemModel.id.asc())
+        .all()
+    )
+    tenant = db.query(TenantModel).filter(TenantModel.id == tenant_id).first()
+    org_name = tenant.name if tenant and tenant.name else "NURA"
+
+    if quote.customer_id is not None:
+        cust = (
+            db.query(CustomerModel)
+            .filter(CustomerModel.id == quote.customer_id, CustomerModel.tenant_id == tenant_id)
+            .first()
+        )
+        contact_name = cust.full_legal_name if cust else f"Cliente #{quote.customer_id}"
+        client_short = short_client_name(contact_name, cust.first_name if cust else None)
+        raw_phone = cust.phone_primary if cust else None
+    else:
+        ld = (
+            db.query(LeadModel)
+            .filter(LeadModel.id == quote.lead_id, LeadModel.tenant_id == tenant_id)
+            .first()
+        )
+        contact_name = ld.full_name if ld else f"Prospecto #{quote.lead_id}"
+        client_short = short_client_name(contact_name, ld.first_name if ld else None)
+        raw_phone = ld.phone_primary if ld else None
+
+    custom_msg = (message_text or "").strip()
+    if custom_msg:
+        final_message = custom_msg
+    elif (template_mode or "").strip().lower() == "followup":
+        amt_cents = int((Decimal(str(quote.total_amount or 0)) * Decimal("100")).quantize(Decimal("1")))
+        final_message = build_commerce_quote_followup_message(
+            client_name=client_short,
+            quote_number=quote.quote_number,
+            amount_cents=amt_cents,
+            currency="MXN",
+            org_name=org_name,
+        )
+    else:
+        final_message = build_commerce_quote_share_message(
+            client_name=client_short,
+            quote_number=quote.quote_number,
+            items=[serialize_commerce_quote_line(ln) for ln in lines],
+            total_amount=_q2(quote.total_amount),
+            currency="MXN",
+            notes=quote.notes,
+        )
+
+    now_utc = datetime.now(timezone.utc)
+    whatsapp_url = build_whatsapp_url(raw_phone, final_message)
+
+    # Commercial follow-up history lives in FollowUpLogModel (never mixed with AuditLogModel)
+    log_entry = FollowUpLogModel(
+        tenant_id=tenant_id,
+        entity_type="deal",
+        entity_id=quote.id,
+        user_id=actor.id,
+        channel=clean_event,
+        message_summary=final_message,
+        created_at=now_utc,
+    )
+    db.add(log_entry)
+
+    # Only manual send confirmation counts as an effective commercial touch
+    if clean_event == WHATSAPP_EVENT_SEND_CONFIRMED:
+        quote.updated_at = now_utc
+
+    db.flush()
+
+    audit_event_map = {
+        WHATSAPP_EVENT_PREPARED: "WHATSAPP_PREPARED",
+        WHATSAPP_EVENT_OPEN_REQUESTED: "WHATSAPP_OPEN_REQUESTED",
+        WHATSAPP_EVENT_SEND_CONFIRMED: "WHATSAPP_SEND_CONFIRMED",
+    }
+    record_audit_event(
+        db,
+        audit_event_map[clean_event],
+        "commerce_quote",
+        "SUCCESS",
+        actor=actor,
+        resource_id=quote.quote_number,
+        ip_address=ip_address,
+        details={
+            "quote_id": quote.id,
+            "quote_number": quote.quote_number,
+            "event": clean_event,
+            "has_whatsapp_url": bool(whatsapp_url),
+        },
+        commit=False,
+    )
+
+    if commit:
+        db.commit()
+
+    return {
+        "event": clean_event,
+        "entity_type": "deal",
+        "entity_id": quote.id,
+        "quote_number": quote.quote_number,
+        "status": quote.status,
+        "contact_name": contact_name,
+        "phone": raw_phone,
+        "cadence_step": 0,
+        "message": final_message,
+        "whatsapp_url": whatsapp_url,
+        "log_id": log_entry.id,
+        "logged_at": now_utc.isoformat(),
+    }
+
+
+def apply_quote_daily_queue_result(
+    db: Session,
+    tenant_id: int,
+    actor: UserModel,
+    quote_id: int,
+    *,
+    note: str,
+    channel: str,
+    stage: Optional[str] = None,
+    next_action_at: Optional[str] = None,
+    ip_address: Optional[str] = None,
+) -> dict:
+    """Explicit write contract for Tu Dia en NURA follow-up results on COMMERCE quotes.
+
+    Preserves `quote.notes` (commercial quote terms) untouched; stores the follow-up note
+    strictly in `FollowUpLogModel`; clears `next_action_at` on `closed_won`/`closed_lost`;
+    and emits `COMMERCE_QUOTE_UPDATED` audit whenever `status` or `next_action_at` changes.
+    """
+    quote = (
+        db.query(CommerceQuoteModel)
+        .filter(CommerceQuoteModel.id == quote_id, CommerceQuoteModel.tenant_id == tenant_id)
+        .with_for_update()
+        .first()
+    )
+    if not quote:
+        raise CommerceNotFoundError("Quote not found.")
+
+    note_clean = (note or "").strip()
+    if not note_clean:
+        raise CommerceValidationError("Follow-up note cannot be empty.")
+
+    old_status = quote.status
+    old_next_action = _as_utc(quote.next_action_at)
+
+    target_status = old_status
+    if stage is not None and stage.strip():
+        cand_status = stage.strip().lower()
+        if cand_status not in VALID_COMMERCE_QUOTE_STATUSES:
+            raise CommerceValidationError(
+                f"Invalid quote status '{stage}'. Allowed: {', '.join(sorted(VALID_COMMERCE_QUOTE_STATUSES))}."
+            )
+        target_status = cand_status
+
+    parsed_next_action = _parse_iso_datetime_utc(next_action_at)
+    final_next_action_utc: Optional[datetime] = None
+
+    if target_status in OPEN_COMMERCE_QUOTE_STATUSES:
+        if parsed_next_action is not None:
+            final_next_action_utc = parsed_next_action
+        elif old_next_action is not None:
+            final_next_action_utc = old_next_action
+        else:
+            raise CommerceValidationError(
+                "next_action_at is required when quote status is 'quoted' or 'follow_up'."
+            )
+    else:
+        # Explicitly clear next_action_at when closing won or lost
+        final_next_action_utc = None
+
+    now_utc = datetime.now(timezone.utc)
+    updated_fields: list[str] = []
+    if target_status != old_status:
+        quote.status = target_status
+        updated_fields.append("status")
+    if final_next_action_utc != old_next_action:
+        quote.next_action_at = final_next_action_utc
+        updated_fields.append("next_action_at")
+
+    # Never overwrite quote.notes (commercial terms); touch updated_at on follow-up
+    quote.updated_at = now_utc
+
+    log_entry = FollowUpLogModel(
+        tenant_id=tenant_id,
+        entity_type="deal",
+        entity_id=quote.id,
+        user_id=actor.id,
+        channel=channel,
+        message_summary=note_clean,
+        created_at=now_utc,
+    )
+    db.add(log_entry)
+    db.flush()
+
+    if updated_fields:
+        record_audit_event(
+            db,
+            "COMMERCE_QUOTE_UPDATED",
+            "commerce_quote",
+            "SUCCESS",
+            actor=actor,
+            resource_id=quote.quote_number,
+            ip_address=ip_address,
+            details={
+                "quote_number": quote.quote_number,
+                "status": quote.status,
+                "updated_fields": ",".join(updated_fields),
+                "source": "daily_queue",
+            },
+            commit=False,
+        )
+
+    contact_type = "customer" if quote.customer_id is not None else "lead"
+    contact_name = None
+    lead_stage = None
+    if quote.customer_id is not None:
+        cust = (
+            db.query(CustomerModel)
+            .filter(CustomerModel.id == quote.customer_id, CustomerModel.tenant_id == tenant_id)
+            .first()
+        )
+        contact_name = cust.full_legal_name if cust else f"Cliente #{quote.customer_id}"
+    else:
+        ld = (
+            db.query(LeadModel)
+            .filter(LeadModel.id == quote.lead_id, LeadModel.tenant_id == tenant_id)
+            .first()
+        )
+        contact_name = ld.full_name if ld else f"Prospecto #{quote.lead_id}"
+        lead_stage = ld.stage if ld else None
+
+    return {
+        "log_id": log_entry.id,
+        "entity_type": "deal",
+        "entity_id": quote.id,
+        "quote_number": quote.quote_number,
+        "lead_id": quote.lead_id,
+        "lead_stage": lead_stage,
+        "customer_id": quote.customer_id,
+        "contact_type": contact_type,
+        "contact_name": contact_name,
+        "channel": channel,
+        "stage": quote.status,
+        "next_action_at": final_next_action_utc.isoformat() if final_next_action_utc else None,
+        "next_action_note": note_clean,
+        "last_contact_at": None,
+        "logged_at": now_utc.isoformat(),
+    }

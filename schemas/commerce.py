@@ -39,3 +39,9 @@ class CommerceQuoteUpdateRequest(BaseModel):
     status: Optional[str] = Field(default=None, max_length=20)
     next_action_at: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=2500)
+
+
+class CommerceQuoteWhatsAppEventRequest(BaseModel):
+    event: str = Field(..., min_length=5, max_length=32)
+    message: Optional[str] = Field(default=None, max_length=3000)
+    template_mode: Optional[str] = Field(default="share", max_length=20)

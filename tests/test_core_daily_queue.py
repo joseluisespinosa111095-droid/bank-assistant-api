@@ -831,15 +831,35 @@ def test_05_nudge_lead_cadence_and_loan_collections_and_missing_phone(dq_env):
 
     c_a, h_a = _login("owner@tenanta.com")
 
-    # CSRF required on nudge
+    # CSRF required on nudge and whatsapp-event
     assert c_a.post(f"/api/daily-queue/lead/{lead_id}/nudge").status_code == 403
+    assert c_a.post(
+        f"/api/daily-queue/lead/{lead_id}/whatsapp-event",
+        json={"event": "whatsapp_send_confirmed"},
+    ).status_code == 403
 
-    # Lead nudge cadence: 0->1, 1->2, 2->3, 3->3 (cap 3)
+    # Opening wa.me via /nudge logs whatsapp_open_requested and does NOT advance cadence_step or last_contact_at
+    r_open = c_a.post(f"/api/daily-queue/lead/{lead_id}/nudge", headers=h_a)
+    assert r_open.status_code == 200, r_open.text
+    open_data = r_open.json()
+    assert open_data["event"] == "whatsapp_open_requested"
+    assert open_data["entity_type"] == "lead"
+    assert open_data["entity_id"] == lead_id
+    assert open_data["cadence_step"] == 0
+    assert open_data["whatsapp_url"].startswith("https://wa.me/529847001122?text=")
+    assert unquote(open_data["whatsapp_url"].split("?text=", 1)[1]) == open_data["message"]
+
+    # Explicit manual confirmation via /whatsapp-event advances cadence: 0->1, 1->2, 2->3, 3->3 (cap 3)
     messages = []
     for expected_step in (1, 2, 3, 3):
-        r = c_a.post(f"/api/daily-queue/lead/{lead_id}/nudge", headers=h_a)
+        r = c_a.post(
+            f"/api/daily-queue/lead/{lead_id}/whatsapp-event",
+            json={"event": "whatsapp_send_confirmed"},
+            headers=h_a,
+        )
         assert r.status_code == 200, r.text
         data = r.json()
+        assert data["event"] == "whatsapp_send_confirmed"
         assert data["entity_type"] == "lead"
         assert data["entity_id"] == lead_id
         assert data["cadence_step"] == expected_step
@@ -853,8 +873,17 @@ def test_05_nudge_lead_cadence_and_loan_collections_and_missing_phone(dq_env):
     # Templates across steps 1, 2, 3 and general follow-up are distinct
     assert len(set(messages)) == 4
 
-    # Missing/invalid phone handled cleanly without error
-    r_np = c_a.post(f"/api/daily-queue/lead/{lead_no_phone_id}/nudge", headers=h_a)
+    # Missing/invalid phone handled cleanly without error: /nudge keeps step=0, send_confirmed advances step=1
+    r_np_open = c_a.post(f"/api/daily-queue/lead/{lead_no_phone_id}/nudge", headers=h_a)
+    assert r_np_open.status_code == 200, r_np_open.text
+    assert r_np_open.json()["whatsapp_url"] is None
+    assert r_np_open.json()["cadence_step"] == 0
+
+    r_np = c_a.post(
+        f"/api/daily-queue/lead/{lead_no_phone_id}/whatsapp-event",
+        json={"event": "whatsapp_send_confirmed"},
+        headers=h_a,
+    )
     assert r_np.status_code == 200, r_np.text
     assert r_np.json()["whatsapp_url"] is None
     assert r_np.json()["cadence_step"] == 1
@@ -863,6 +892,7 @@ def test_05_nudge_lead_cadence_and_loan_collections_and_missing_phone(dq_env):
     r_ln = c_a.post(f"/api/daily-queue/loan/{loan_id}/nudge", headers=h_a)
     assert r_ln.status_code == 200, r_ln.text
     ln_data = r_ln.json()
+    assert ln_data["event"] == "whatsapp_open_requested"
     assert ln_data["entity_type"] == "loan"
     assert ln_data["entity_id"] == loan_id
     assert ln_data["cadence_step"] == 0
@@ -879,17 +909,29 @@ def test_05_nudge_lead_cadence_and_loan_collections_and_missing_phone(dq_env):
         assert lead_ref.cadence_step == 3
         assert lead_ref.last_contact_at is not None
 
-        lead_logs = (
+        lead_open_logs = (
             db.query(FollowUpLogModel)
             .filter(
                 FollowUpLogModel.tenant_id == dq_env["t_a"],
                 FollowUpLogModel.entity_type == "lead",
                 FollowUpLogModel.entity_id == lead_id,
-                FollowUpLogModel.channel == "whatsapp",
+                FollowUpLogModel.channel == "whatsapp_open_requested",
             )
             .all()
         )
-        assert len(lead_logs) == 4
+        assert len(lead_open_logs) == 1
+
+        lead_confirmed_logs = (
+            db.query(FollowUpLogModel)
+            .filter(
+                FollowUpLogModel.tenant_id == dq_env["t_a"],
+                FollowUpLogModel.entity_type == "lead",
+                FollowUpLogModel.entity_id == lead_id,
+                FollowUpLogModel.channel == "whatsapp_send_confirmed",
+            )
+            .all()
+        )
+        assert len(lead_confirmed_logs) == 4
 
         loan_logs = (
             db.query(FollowUpLogModel)
@@ -897,7 +939,7 @@ def test_05_nudge_lead_cadence_and_loan_collections_and_missing_phone(dq_env):
                 FollowUpLogModel.tenant_id == dq_env["t_a"],
                 FollowUpLogModel.entity_type == "loan",
                 FollowUpLogModel.entity_id == loan_id,
-                FollowUpLogModel.channel == "whatsapp",
+                FollowUpLogModel.channel == "whatsapp_open_requested",
             )
             .all()
         )

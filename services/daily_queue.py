@@ -9,27 +9,20 @@ Enforces strict tenant isolation (`tenant_id`), zero cross-module leakage when a
 and the "zero orphan leads" rule on active follow-up results.
 """
 from datetime import datetime, time, timedelta, timezone
-from decimal import Decimal
-import re
 from typing import Optional
-from urllib.parse import quote
 
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from core.config import (
     CLOSED_LEAD_STAGES,
-    OPEN_COMMERCE_QUOTE_STATUSES,
     QUALIFIED_OR_LATER_STAGES,
-    VALID_COMMERCE_QUOTE_STATUSES,
     VALID_FOLLOW_UP_CHANNELS,
     VALID_LEAD_STAGES,
 )
 from core.utils import get_crm_timezone, get_local_day_bounds_utc
 from models import (
     BrokerCaseModel,
-    CommerceQuoteItemModel,
-    CommerceQuoteModel,
     CustomerModel,
     FollowUpLogModel,
     InteractionModel,
@@ -40,12 +33,34 @@ from models import (
     TenantModel,
     UserModel,
 )
+from services.commerce import (
+    CommerceNotFoundError,
+    CommerceValidationError,
+    apply_quote_daily_queue_result,
+    list_open_quotes_for_daily_queue,
+    mark_quote_whatsapp_event,
+)
 from services.modules import (
     BROKER_MODULE_CODE,
     COMMERCE_MODULE_CODE,
     CORE_MODULE_CODE,
     LENDING_MODULE_CODE,
     get_enabled_module_codes,
+)
+from services.whatsapp_helper import (
+    VALID_WHATSAPP_EVENTS,
+    WHATSAPP_EVENT_OPEN_REQUESTED,
+    WHATSAPP_EVENT_PREPARED,
+    WHATSAPP_EVENT_SEND_CONFIRMED,
+    build_broker_case_nudge_message,
+    build_commerce_quote_followup_message as build_commerce_quote_nudge_message,
+    build_customer_appointment_nudge_message,
+    build_lead_nudge_message,
+    build_loan_nudge_message,
+    build_whatsapp_url,
+    format_mxn_from_cents as _format_mxn_from_cents,
+    normalize_whatsapp_phone,
+    short_client_name as _short_client_name,
 )
 
 MAX_CADENCE_STEP = 3
@@ -111,156 +126,6 @@ def _parse_iso_datetime_utc(raw_value: Optional[str]) -> Optional[datetime]:
         return dt.astimezone(timezone.utc)
     except Exception as exc:
         raise DailyQueueValidationError(f"Invalid next_action_at datetime format: {raw_value}") from exc
-
-
-def _format_mxn_from_cents(cents: Optional[int], currency: str = "MXN") -> str:
-    val = int(cents or 0) / 100.0
-    return f"${val:,.2f} {currency}"
-
-
-def _short_client_name(full_name: Optional[str], first_name: Optional[str] = None) -> str:
-    if first_name and first_name.strip():
-        return first_name.strip()
-    raw = (full_name or "").strip()
-    if not raw:
-        return "cliente"
-    return raw.split()[0]
-
-
-def normalize_whatsapp_phone(raw_phone: Optional[str]) -> Optional[str]:
-    if not raw_phone or not str(raw_phone).strip():
-        return None
-    digits = re.sub(r"\D", "", str(raw_phone))
-    if len(digits) < 10 or len(digits) > 15:
-        return None
-    if len(digits) == 10:
-        return f"52{digits}"
-    return digits
-
-
-def build_whatsapp_url(raw_phone: Optional[str], message: str) -> Optional[str]:
-    wa_digits = normalize_whatsapp_phone(raw_phone)
-    if not wa_digits:
-        return None
-    encoded_text = quote(message, safe="")
-    return f"https://wa.me/{wa_digits}?text={encoded_text}"
-
-
-def build_lead_nudge_message(
-    *,
-    client_name: str,
-    concept: str,
-    amount_cents: int,
-    currency: str,
-    previous_cadence_step: int,
-    next_cadence_step: int,
-    org_name: str,
-) -> str:
-    amount_clause = f" por {_format_mxn_from_cents(amount_cents, currency)}" if amount_cents and amount_cents > 0 else ""
-    sender = f" de {org_name}" if org_name else ""
-
-    if previous_cadence_step <= 0 and next_cadence_step == 1:
-        return (
-            f"Hola {client_name}, te saludamos{sender}. Damos seguimiento a tu solicitud de "
-            f"{concept}{amount_clause}. ¿Tienes unos minutos hoy para revisarla?"
-        )
-    if previous_cadence_step == 1 and next_cadence_step == 2:
-        return (
-            f"Hola {client_name}, ¿cómo vas? Seguimos al pendiente de tu solicitud de "
-            f"{concept}{amount_clause}. Avísanos si tienes alguna duda o si prefieres que lo retomemos hoy."
-        )
-    if previous_cadence_step == 2 and next_cadence_step == 3:
-        return (
-            f"Hola {client_name}, queremos confirmar si aún te interesa avanzar con "
-            f"{concept}{amount_clause} antes de cerrar el seguimiento. Quedamos a tus órdenes."
-        )
-    return (
-        f"Hola {client_name}, te escribimos{sender} para retomar tu seguimiento sobre "
-        f"{concept}{amount_clause}. ¿Cuándo te queda mejor que lo revisemos?"
-    )
-
-
-def build_loan_nudge_message(
-    *,
-    client_name: str,
-    loan_number: str,
-    product_name: str,
-    amount_cents: int,
-    currency: str,
-    due_date_iso: str,
-    is_overdue: bool,
-) -> str:
-    amount_txt = _format_mxn_from_cents(amount_cents, currency)
-    if is_overdue:
-        return (
-            f"Hola {client_name}, te recordamos amablemente que tu pago de {product_name} "
-            f"({loan_number}) por {amount_txt} venció el {due_date_iso}. "
-            f"Si ya realizaste tu pago, por favor compártenos tu comprobante."
-        )
-    return (
-        f"Hola {client_name}, te recordamos amablemente que tu próximo pago de {product_name} "
-        f"({loan_number}) por {amount_txt} vence el {due_date_iso}. "
-        f"Quedamos atentos para cualquier duda."
-    )
-
-
-def build_broker_case_nudge_message(
-    *,
-    client_name: str,
-    case_number: str,
-    product_type: str,
-    amount_cents: int,
-    currency: str,
-    status: str,
-) -> str:
-    amount_clause = f" por {_format_mxn_from_cents(amount_cents, currency)}" if amount_cents and amount_cents > 0 else ""
-    if status == "OFFERS_RECEIVED":
-        return (
-            f"Hola {client_name}, ya tenemos ofertas listas para tu expediente {case_number} "
-            f"de {product_type}{amount_clause}. ¿Tienes un espacio hoy para revisarlas juntos?"
-        )
-    return (
-        f"Hola {client_name}, damos seguimiento a tu expediente {case_number} de "
-        f"{product_type}{amount_clause}. Avísanos si necesitas apoyo con algún documento o duda."
-    )
-
-
-def build_customer_appointment_nudge_message(
-    *,
-    client_name: str,
-    activity_type: str,
-    scheduled_local_dt: Optional[datetime],
-    org_name: str,
-) -> str:
-    sender = f" de {org_name}" if org_name else ""
-    when_clause = ""
-    if scheduled_local_dt is not None:
-        when_clause = f" para el {scheduled_local_dt.strftime('%Y-%m-%d')} a las {scheduled_local_dt.strftime('%H:%M')}"
-    if (activity_type or "").upper() == "MEETING":
-        return (
-            f"Hola {client_name}, te saludamos{sender}. Te recordamos nuestra cita en persona "
-            f"programada{when_clause}. Avísanos si necesitas confirmar o ajustar el horario."
-        )
-    return (
-        f"Hola {client_name}, te saludamos{sender}. Te recordamos nuestra llamada "
-        f"programada{when_clause}. ¿Te sigue quedando bien ese horario?"
-    )
-
-
-def build_commerce_quote_nudge_message(
-    *,
-    client_name: str,
-    quote_number: str,
-    amount_cents: int,
-    currency: str,
-    org_name: str,
-) -> str:
-    sender = f" de {org_name}" if org_name else ""
-    amount_txt = _format_mxn_from_cents(amount_cents, currency)
-    return (
-        f"Hola {client_name}, te saludamos{sender}. Damos seguimiento a tu cotización "
-        f"{quote_number} por {amount_txt}. ¿Tienes alguna duda o te gustaría que avancemos con el siguiente paso?"
-    )
 
 
 def _fetch_latest_logs_map(db: Session, tenant_id: int) -> dict[tuple[str, int], FollowUpLogModel]:
@@ -480,113 +345,24 @@ def get_daily_queue(db: Session, *, tenant_id: int) -> dict:
                 item_stale["urgency_label"] = f"+{hours_since}h sin seguimiento"
                 cooling_entries.append((last_touch, item_stale))
 
-    # 2B. COMMERCE open quotes (ONLY when COMMERCE module is enabled)
+    # 2B. COMMERCE open quotes via explicit COMMERCE contract (ONLY when COMMERCE module is enabled)
     if has_commerce:
-        open_quotes = (
-            db.query(CommerceQuoteModel)
-            .filter(
-                CommerceQuoteModel.tenant_id == tenant_id,
-                CommerceQuoteModel.status.in_(list(OPEN_COMMERCE_QUOTE_STATUSES)),
-            )
-            .order_by(CommerceQuoteModel.next_action_at.asc(), CommerceQuoteModel.id.asc())
-            .all()
+        latest_deal_logs = {
+            eid: row
+            for (etype, eid), row in latest_logs.items()
+            if etype == "deal"
+        }
+        deal_due, deal_cooling = list_open_quotes_for_daily_queue(
+            db,
+            tenant_id,
+            today_start_utc=today_start_utc,
+            today_end_utc=today_end_utc,
+            cooling_cutoff_utc=cooling_cutoff_utc,
+            now_utc=now_utc,
+            latest_logs_by_deal_id=latest_deal_logs,
         )
-        if open_quotes:
-            q_ids = [q.id for q in open_quotes]
-            q_lead_ids = {q.lead_id for q in open_quotes if q.lead_id is not None}
-            q_cust_ids = {q.customer_id for q in open_quotes if q.customer_id is not None}
-
-            q_leads = (
-                {
-                    l.id: l
-                    for l in db.query(LeadModel)
-                    .filter(LeadModel.tenant_id == tenant_id, LeadModel.id.in_(q_lead_ids))
-                    .all()
-                }
-                if q_lead_ids
-                else {}
-            )
-            q_custs = (
-                {
-                    c.id: c
-                    for c in db.query(CustomerModel)
-                    .filter(CustomerModel.tenant_id == tenant_id, CustomerModel.id.in_(q_cust_ids))
-                    .all()
-                }
-                if q_cust_ids
-                else {}
-            )
-            q_lines_map: dict[int, list[CommerceQuoteItemModel]] = {}
-            for ln in (
-                db.query(CommerceQuoteItemModel)
-                .filter(CommerceQuoteItemModel.quote_id.in_(q_ids))
-                .order_by(CommerceQuoteItemModel.id.asc())
-                .all()
-            ):
-                q_lines_map.setdefault(ln.quote_id, []).append(ln)
-
-            for quote in open_quotes:
-                if quote.customer_id is not None:
-                    cust = q_custs.get(quote.customer_id)
-                    c_type = "customer"
-                    c_name = cust.full_legal_name if cust else f"Cliente #{quote.customer_id}"
-                    c_phone = cust.phone_primary if cust else None
-                    c_code = cust.customer_number if cust else None
-                else:
-                    ld = q_leads.get(quote.lead_id)
-                    c_type = "lead"
-                    c_name = ld.full_name if ld else f"Prospecto #{quote.lead_id}"
-                    c_phone = ld.phone_primary if ld else None
-                    c_code = ld.lead_number if ld else None
-
-                lines = q_lines_map.get(quote.id, [])
-                if len(lines) == 1:
-                    title_txt = f"Cotización · {lines[0].description}"
-                elif len(lines) > 1:
-                    title_txt = f"Cotización · {lines[0].description} (+{len(lines) - 1} más)"
-                else:
-                    title_txt = "Cotización comercial"
-
-                dec_amt = Decimal(str(quote.total_amount or 0))
-                amt_cents = int((dec_amt * Decimal("100")).quantize(Decimal("1")))
-                amt_float = float(dec_amt.quantize(Decimal("0.01")))
-                next_utc = _as_utc(quote.next_action_at)
-                updated_utc = _as_utc(quote.updated_at) or _as_utc(quote.created_at)
-                latest_log = latest_logs.get(("deal", quote.id))
-
-                deal_item = {
-                    "source_module": COMMERCE_MODULE_CODE,
-                    "entity_type": "deal",
-                    "entity_id": quote.id,
-                    "interaction_id": None,
-                    "contact_type": c_type,
-                    "activity_type": None,
-                    "reference_code": quote.quote_number,
-                    "contact_code": c_code,
-                    "client_name": c_name,
-                    "phone": c_phone,
-                    "title": title_txt,
-                    "stage_or_status": quote.status,
-                    "amount": amt_float,
-                    "amount_cents": amt_cents if amt_cents > 0 else None,
-                    "currency": "MXN",
-                    "last_note": (latest_log.message_summary if latest_log else None) or quote.notes,
-                    "next_action_at": next_utc.isoformat() if next_utc else None,
-                    "last_contact_at": updated_utc.isoformat() if updated_utc else None,
-                    "cadence_step": 0,
-                    "due_date": None,
-                }
-
-                if next_utc is not None and next_utc <= today_end_utc:
-                    item_due = dict(deal_item)
-                    item_due["urgency_label"] = "Atrasado" if next_utc < today_start_utc else "Vence hoy"
-                    due_today_entries.append((next_utc, item_due))
-
-                if updated_utc is not None and updated_utc < cooling_cutoff_utc:
-                    item_cool = dict(deal_item)
-                    hours_since = int((now_utc - updated_utc).total_seconds() // 3600)
-                    item_cool["urgency_label"] = f"+{hours_since}h sin avance"
-                    cooling_entries.append((updated_utc, item_cool))
+        due_today_entries.extend(deal_due)
+        cooling_entries.extend(deal_cooling)
 
     due_today_entries.sort(key=lambda pair: pair[0])
     cooling_entries.sort(key=lambda pair: pair[0])
@@ -718,15 +494,49 @@ def _validate_entity_type_and_module(db: Session, tenant_id: int, entity_type: s
     return clean_type
 
 
-def execute_nudge(
+def record_whatsapp_event(
     db: Session,
     *,
     tenant_id: int,
     user: UserModel,
     entity_type: str,
     entity_id: int,
+    event_type: str,
+    message_text: Optional[str] = None,
+    ip_address: Optional[str] = None,
 ) -> dict:
+    """Strict 3-event WhatsApp lifecycle across Tu Dia en NURA entities.
+
+    - `whatsapp_prepared`: builds/returns editable message and logs preparation; NO cadence or schedule advance.
+    - `whatsapp_open_requested`: builds wa.me link and logs open intent; NO cadence, last_contact_at, or schedule advance.
+    - `whatsapp_send_confirmed`: explicit manual declaration by the rep; advances lead cadence_step
+      and logs effective commercial follow-up while preserving any agreed `next_action_at`.
+    """
     clean_type = _validate_entity_type_and_module(db, tenant_id, entity_type)
+    clean_event = (event_type or "").strip().lower()
+    if clean_event not in VALID_WHATSAPP_EVENTS:
+        raise DailyQueueValidationError(
+            f"Invalid WhatsApp event '{event_type}'. Allowed: {', '.join(VALID_WHATSAPP_EVENTS)}."
+        )
+
+    if clean_type == "deal":
+        try:
+            return mark_quote_whatsapp_event(
+                db,
+                tenant_id,
+                user,
+                entity_id,
+                event_type=clean_event,
+                message_text=message_text,
+                template_mode="followup",
+                ip_address=ip_address,
+                commit=False,
+            )
+        except CommerceNotFoundError as exc:
+            raise DailyQueueNotFoundError(exc.message) from exc
+        except CommerceValidationError as exc:
+            raise DailyQueueValidationError(exc.message) from exc
+
     now_utc = datetime.now(timezone.utc)
     _, _, _, today_local = get_local_day_bounds_utc()
 
@@ -735,7 +545,8 @@ def execute_nudge(
 
     cadence_step = 0
     raw_phone: Optional[str] = None
-    message: str = ""
+    default_message: str = ""
+    contact_name: Optional[str] = None
 
     if clean_type == "lead":
         lead = (
@@ -750,7 +561,8 @@ def execute_nudge(
         prev_step = int(lead.cadence_step or 0)
         next_step = min(prev_step + 1, MAX_CADENCE_STEP)
         client_short = _short_client_name(lead.full_name, lead.first_name)
-        message = build_lead_nudge_message(
+        contact_name = lead.full_name
+        default_message = build_lead_nudge_message(
             client_name=client_short,
             concept=lead.product_interest or "tu solicitud",
             amount_cents=int(lead.requested_amount_cents or 0),
@@ -760,11 +572,14 @@ def execute_nudge(
             org_name=org_name,
         )
         raw_phone = lead.phone_primary
-        lead.last_contact_at = now_utc
-        lead.last_contacted_at = now_utc
-        lead.cadence_step = next_step
-        lead.updated_at = now_utc
-        cadence_step = next_step
+        if clean_event == WHATSAPP_EVENT_SEND_CONFIRMED:
+            lead.last_contact_at = now_utc
+            lead.last_contacted_at = now_utc
+            lead.cadence_step = next_step
+            lead.updated_at = now_utc
+            cadence_step = next_step
+        else:
+            cadence_step = prev_step
 
     elif clean_type == "customer":
         customer = (
@@ -800,7 +615,8 @@ def execute_nudge(
                 sched_local = utc_dt.astimezone(crm_tz)
 
         client_short = _short_client_name(customer.full_legal_name, customer.first_name)
-        message = build_customer_appointment_nudge_message(
+        contact_name = customer.full_legal_name
+        default_message = build_customer_appointment_nudge_message(
             client_name=client_short,
             activity_type=act_type,
             scheduled_local_dt=sched_local,
@@ -841,7 +657,8 @@ def execute_nudge(
             else int(loan.remaining_contract_total_cents or 0)
         )
         client_short = _short_client_name(customer.full_legal_name, customer.first_name)
-        message = build_loan_nudge_message(
+        contact_name = customer.full_legal_name
+        default_message = build_loan_nudge_message(
             client_name=client_short,
             loan_number=loan.loan_number,
             product_name=loan.product_name,
@@ -868,7 +685,8 @@ def execute_nudge(
             raise DailyQueueNotFoundError("Broker case not found.")
         case, customer = row
         client_short = _short_client_name(customer.full_legal_name, customer.first_name)
-        message = build_broker_case_nudge_message(
+        contact_name = customer.full_legal_name
+        default_message = build_broker_case_nudge_message(
             client_name=client_short,
             case_number=case.case_number,
             product_type=case.product_type,
@@ -879,84 +697,80 @@ def execute_nudge(
         raw_phone = customer.phone_primary
         cadence_step = 0
 
-    elif clean_type == "deal":
-        quote = (
-            db.query(CommerceQuoteModel)
-            .filter(CommerceQuoteModel.id == entity_id, CommerceQuoteModel.tenant_id == tenant_id)
-            .with_for_update()
-            .first()
-        )
-        if not quote:
-            raise DailyQueueNotFoundError("Quote not found.")
-        if quote.customer_id is not None:
-            cust = (
-                db.query(CustomerModel)
-                .filter(CustomerModel.id == quote.customer_id, CustomerModel.tenant_id == tenant_id)
-                .first()
-            )
-            client_short = _short_client_name(cust.full_legal_name if cust else None, cust.first_name if cust else None)
-            raw_phone = cust.phone_primary if cust else None
-        else:
-            ld = (
-                db.query(LeadModel)
-                .filter(LeadModel.id == quote.lead_id, LeadModel.tenant_id == tenant_id)
-                .first()
-            )
-            client_short = _short_client_name(ld.full_name if ld else None, ld.first_name if ld else None)
-            raw_phone = ld.phone_primary if ld else None
-
-        amt_cents = int((Decimal(str(quote.total_amount or 0)) * Decimal("100")).quantize(Decimal("1")))
-        message = build_commerce_quote_nudge_message(
-            client_name=client_short,
-            quote_number=quote.quote_number,
-            amount_cents=amt_cents,
-            currency="MXN",
-            org_name=org_name,
-        )
-        quote.updated_at = now_utc
-        cadence_step = 0
-
+    custom_msg = (message_text or "").strip()
+    message = custom_msg if custom_msg else default_message
     whatsapp_url = build_whatsapp_url(raw_phone, message)
 
+    log_id: Optional[int] = None
     if clean_type == "customer":
-        db.add(
-            InteractionModel(
-                tenant_id=tenant_id,
-                lead_id=None,
-                customer_id=entity_id,
-                interaction_type="WHATSAPP",
-                direction="OUTBOUND",
-                visibility="INTERNAL",
-                outcome="FOLLOW_UP_REQUIRED",
-                content=message,
-                next_follow_up_at=None,
-                next_follow_up_type=None,
-                created_by_user_id=user.id,
-                created_at=now_utc,
-            )
+        inter_entry = InteractionModel(
+            tenant_id=tenant_id,
+            lead_id=None,
+            customer_id=entity_id,
+            interaction_type="WHATSAPP",
+            direction="OUTBOUND",
+            visibility="INTERNAL",
+            outcome=clean_event.upper(),
+            content=message,
+            next_follow_up_at=None,
+            next_follow_up_type=None,
+            created_by_user_id=user.id,
+            created_at=now_utc,
         )
+        db.add(inter_entry)
         db.flush()
+        log_id = inter_entry.id
     else:
         log_entry = FollowUpLogModel(
             tenant_id=tenant_id,
             entity_type=clean_type,
             entity_id=entity_id,
             user_id=user.id,
-            channel="whatsapp",
+            channel=clean_event,
             message_summary=message,
             created_at=now_utc,
         )
         db.add(log_entry)
         db.flush()
+        log_id = log_entry.id
 
     return {
+        "event": clean_event,
         "entity_type": clean_type,
         "entity_id": entity_id,
+        "contact_name": contact_name,
+        "phone": raw_phone,
         "cadence_step": cadence_step,
         "message": message,
         "whatsapp_url": whatsapp_url,
+        "log_id": log_id,
         "logged_at": now_utc.isoformat(),
     }
+
+
+def execute_nudge(
+    db: Session,
+    *,
+    tenant_id: int,
+    user: UserModel,
+    entity_type: str,
+    entity_id: int,
+    ip_address: Optional[str] = None,
+) -> dict:
+    """Opens a wa.me nudge link by recording `whatsapp_open_requested`.
+
+    Does NOT advance `cadence_step`, mark a follow-up completed, or alter `next_action_at`
+    until an explicit `whatsapp_send_confirmed` event is recorded.
+    """
+    return record_whatsapp_event(
+        db,
+        tenant_id=tenant_id,
+        user=user,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        event_type=WHATSAPP_EVENT_OPEN_REQUESTED,
+        ip_address=ip_address,
+    )
 
 
 def record_follow_up_result(
@@ -973,6 +787,7 @@ def record_follow_up_result(
     stage: Optional[str] = None,
     lost_reason: Optional[str] = None,
     interaction_id: Optional[int] = None,
+    ip_address: Optional[str] = None,
 ) -> dict:
     clean_type = _validate_entity_type_and_module(db, tenant_id, entity_type)
     note_clean = (note or "").strip()
@@ -1143,44 +958,22 @@ def record_follow_up_result(
         resulting_stage = case.status
 
     elif clean_type == "deal":
-        quote = (
-            db.query(CommerceQuoteModel)
-            .filter(CommerceQuoteModel.id == entity_id, CommerceQuoteModel.tenant_id == tenant_id)
-            .with_for_update()
-            .first()
-        )
-        if not quote:
-            raise DailyQueueNotFoundError("Quote not found.")
-
-        target_status = quote.status
-        if stage is not None and stage.strip():
-            cand_status = stage.strip().lower()
-            if cand_status not in VALID_COMMERCE_QUOTE_STATUSES:
-                raise DailyQueueValidationError(
-                    f"Invalid quote status '{stage}'. Allowed: {', '.join(sorted(VALID_COMMERCE_QUOTE_STATUSES))}."
-                )
-            target_status = cand_status
-
-        parsed_next_action = _parse_iso_datetime_utc(next_action_at)
-        if target_status in OPEN_COMMERCE_QUOTE_STATUSES:
-            if parsed_next_action is not None:
-                quote.next_action_at = parsed_next_action
-                final_next_action_utc = parsed_next_action
-            elif quote.next_action_at is not None:
-                final_next_action_utc = _as_utc(quote.next_action_at)
-            else:
-                raise DailyQueueValidationError(
-                    "next_action_at is required when quote status is 'quoted' or 'follow_up'."
-                )
-        else:
-            quote.next_action_at = parsed_next_action
-            final_next_action_utc = parsed_next_action
-
-        quote.status = target_status
-        quote.notes = (next_action_note or "").strip() or note_clean
-        quote.updated_at = now_utc
-        final_next_action_note = quote.notes
-        resulting_stage = quote.status
+        try:
+            return apply_quote_daily_queue_result(
+                db,
+                tenant_id,
+                user,
+                entity_id,
+                note=note_clean,
+                channel=channel_clean,
+                stage=stage,
+                next_action_at=next_action_at,
+                ip_address=ip_address,
+            )
+        except CommerceNotFoundError as exc:
+            raise DailyQueueNotFoundError(exc.message) from exc
+        except CommerceValidationError as exc:
+            raise DailyQueueValidationError(exc.message) from exc
 
     log_entry = FollowUpLogModel(
         tenant_id=tenant_id,
