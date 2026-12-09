@@ -66,28 +66,32 @@
                         tr.onclick = () => openLeadDetail(l.id);
 
                         const badgeClass = getStageBadgeStyle(l.stage);
+                        const isEsLead = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+                        const phoneLinkHtml = (typeof renderPhoneLink === 'function')
+                            ? renderPhoneLink(l.phone_primary, 'Sin teléfono')
+                            : escapeHtml((typeof formatPhoneDisplay === 'function') ? (formatPhoneDisplay(l.phone_primary) || l.phone_primary || 'Sin teléfono') : (l.phone_primary || 'Sin teléfono'));
                         const followUpText = l.next_follow_up_at
                             ? formatDateTimeShort(l.next_follow_up_at)
-                            : (l.last_interaction_outcome ? `Last: ${l.last_interaction_outcome}` : 'No call scheduled');
+                            : (l.last_interaction_outcome ? `${isEsLead ? 'Último' : 'Last'}: ${tEnum(l.last_interaction_outcome)}` : (isEsLead ? 'Sin llamada programada' : 'No call scheduled'));
 
                         tr.innerHTML = `
                             <td class="py-3.5 px-4 font-mono font-bold text-blue-700">${escapeHtml(l.lead_number)}</td>
                             <td class="py-3.5 px-4">
                                 <p class="font-bold text-slate-900">${escapeHtml(l.full_name)}</p>
-                                <p class="text-[10px] text-slate-500">${escapeHtml(l.entity_type)} • Priority: ${escapeHtml(l.priority)}</p>
+                                <p class="text-[10px] text-slate-500">${escapeHtml(tEnum(l.entity_type))} • ${isEsLead ? 'Prioridad' : 'Priority'}: ${escapeHtml(tEnum(l.priority))}</p>
                             </td>
                             <td class="py-3.5 px-4">
-                                <p class="font-medium text-slate-800">${escapeHtml(l.phone_primary)}</p>
-                                <p class="text-[10px] text-slate-500">${escapeHtml(l.source)}</p>
+                                <p class="font-medium text-slate-800">${phoneLinkHtml}</p>
+                                <p class="text-[10px] text-slate-500">${escapeHtml(tEnum(l.source))}</p>
                             </td>
-                            <td class="py-3.5 px-4 font-semibold text-slate-700">${escapeHtml(l.product_interest)}</td>
+                            <td class="py-3.5 px-4 font-semibold text-slate-700">${escapeHtml(tEnum(l.product_interest))}</td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900">${NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents)}</td>
                             <td class="py-3.5 px-4">
-                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${escapeHtml(l.stage)}</span>
+                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${escapeHtml(tEnum(l.stage))}</span>
                             </td>
                             <td class="py-3.5 px-4 text-[11px] text-slate-600">${escapeHtml(followUpText)}</td>
                             <td class="py-3.5 px-4 text-right">
-                                <button type="button" class="nura-table-action">Open →</button>
+                                <button type="button" class="nura-table-action">${isEsLead ? 'Abrir →' : 'Open →'}</button>
                             </td>
                         `;
                         tbody.appendChild(tr);
@@ -148,16 +152,20 @@
                 data.items.forEach(l => {
                     const card = document.createElement('div');
                     card.className = 'fintech-card p-4 bg-white space-y-3 flex flex-col justify-between';
-                    const followStr = l.next_follow_up_at ? formatDateTimeShort(l.next_follow_up_at) : 'New Lead (First Contact Pending)';
+                    const phoneLinkHtml = (typeof renderPhoneLink === 'function')
+                        ? renderPhoneLink(l.phone_primary, 'Sin teléfono')
+                        : escapeHtml((typeof formatPhoneDisplay === 'function') ? (formatPhoneDisplay(l.phone_primary) || l.phone_primary || 'Sin teléfono') : (l.phone_primary || 'Sin teléfono'));
+                    const telHrefClean = (typeof sanitizeTelHref === 'function') ? sanitizeTelHref(l.phone_primary) : String(l.phone_primary || '').replace(/[^\d+]/g, '');
+                    const followStr = l.next_follow_up_at ? formatDateTimeShort(l.next_follow_up_at) : 'Prospecto Nuevo (1er Contacto Pendiente)';
                     card.innerHTML = `
                         <div class="flex items-start justify-between gap-2">
                             <div>
                                 <div class="flex items-center gap-1.5">
                                     <span class="font-mono text-[11px] font-bold text-blue-700">${escapeHtml(l.lead_number)}</span>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${getStageBadgeStyle(l.stage)}">${escapeHtml(l.stage)}</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${getStageBadgeStyle(l.stage)}">${escapeHtml(tEnum(l.stage))}</span>
                                 </div>
                                 <h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(l.full_name)}</h4>
-                                <p class="text-xs text-slate-600 font-medium">${escapeHtml(l.phone_primary)} • ${escapeHtml(l.product_interest)}</p>
+                                <p class="text-xs text-slate-600 font-medium">${phoneLinkHtml} • ${escapeHtml(tEnum(l.product_interest))}</p>
                             </div>
                             <div class="text-right">
                                 <p class="text-xs font-extrabold font-mono text-slate-900">${NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents)}</p>
@@ -165,9 +173,9 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
-                            <a href="tel:${escapeHtml(l.phone_primary)}" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-center">📞 Dial</a>
-                            <button type="button" class="btn-quick-log py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">Log Call</button>
-                            <button type="button" class="btn-open-lead py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Details →</button>
+                            <a href="tel:${escapeHtml(telHrefClean || l.phone_primary)}" onclick="event.stopPropagation()" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-center">📞 Llamar</a>
+                            <button type="button" class="btn-quick-log py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">Registrar Llamada</button>
+                            <button type="button" class="btn-open-lead py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Detalles →</button>
                         </div>
                     `;
                     card.querySelector('.btn-quick-log').onclick = async () => {
@@ -189,30 +197,34 @@
                 const l = await res.json();
                 currentSelectedLead = l;
 
+                const fmtPhone = (typeof formatPhoneDisplay === 'function') ? formatPhoneDisplay(l.phone_primary) : l.phone_primary;
+
                 document.getElementById('detail-lead-number-crumb').innerText = l.lead_number;
                 document.getElementById('detail-lead-title').innerText = l.full_name;
-                document.getElementById('detail-lead-stage-badge').innerText = l.stage;
+                document.getElementById('detail-lead-stage-badge').innerText = tEnum(l.stage);
                 document.getElementById('detail-lead-stage-badge').className = `text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border uppercase ${getStageBadgeStyle(l.stage)}`;
-                document.getElementById('detail-lead-priority-badge').innerText = `PRIORITY: ${l.priority}`;
+                document.getElementById('detail-lead-priority-badge').innerText = `PRIORIDAD: ${tEnum(l.priority)}`;
 
                 document.getElementById('ldet-number').innerText = l.lead_number;
                 document.getElementById('ldet-entity').innerText = l.entity_type === 'BUSINESS'
-                    ? `BUSINESS (Rep: ${l.legal_representative_name || 'N/A'})`
-                    : 'INDIVIDUAL';
-                document.getElementById('ldet-product').innerText = l.product_interest;
+                    ? `Persona Moral (Rep: ${l.legal_representative_name || 'N/D'})`
+                    : 'Persona Física';
+                document.getElementById('ldet-product').innerText = tEnum(l.product_interest);
                 document.getElementById('ldet-amount').innerText = NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents);
-                document.getElementById('ldet-phone').innerText = l.phone_primary;
-                document.getElementById('ldet-email').innerText = l.email || 'Not Provided';
-                document.getElementById('ldet-source').innerText = l.source;
+                document.getElementById('ldet-phone').innerHTML = (typeof renderPhoneLink === 'function')
+                    ? renderPhoneLink(l.phone_primary, 'No Proporcionado')
+                    : escapeHtml(fmtPhone || l.phone_primary || 'No Proporcionado');
+                document.getElementById('ldet-email').innerText = l.email || 'No Proporcionado';
+                document.getElementById('ldet-source').innerText = tEnum(l.source);
                 const curpCard = document.getElementById('ldet-curp-card');
                 if (curpCard) curpCard.classList.toggle('hidden', l.entity_type === 'BUSINESS');
                 const curpEl = document.getElementById('ldet-curp');
-                if (curpEl) curpEl.innerText = l.entity_type === 'BUSINESS' ? 'N/A' : (l.curp || 'Not Provided');
+                if (curpEl) curpEl.innerText = l.entity_type === 'BUSINESS' ? 'N/A' : (l.curp || 'No Proporcionado');
                 const fTypeIcon = l.next_follow_up_type === 'MEETING' ? '🤝 ' : (l.next_follow_up_at ? '📞 ' : '');
                 document.getElementById('ldet-followup').innerText = l.next_follow_up_at
                     ? `${fTypeIcon}${formatDateTimeShort(l.next_follow_up_at)}`
-                    : 'None Scheduled';
-                document.getElementById('ldet-notes').innerText = l.summary_notes || 'No summary notes provided.';
+                    : 'Sin programar';
+                document.getElementById('ldet-notes').innerText = l.summary_notes || 'Sin notas registradas.';
 
                 const isConverted = (l.stage === 'CONVERTED' && l.converted_customer_id);
                 const isLost = (l.stage === 'LOST');
@@ -245,10 +257,10 @@
                     div.className = 'p-2.5 rounded-xl bg-slate-50 border border-slate-100';
                     div.innerHTML = `
                         <div class="flex justify-between items-center">
-                            <span class="font-bold text-slate-800">${escapeHtml(h.from_stage || 'START')} → ${escapeHtml(h.to_stage)}</span>
+                            <span class="font-bold text-slate-800">${escapeHtml(h.from_stage ? tEnum(h.from_stage) : 'INICIO')} → ${escapeHtml(tEnum(h.to_stage))}</span>
                             <span class="text-[10px] text-slate-400">${escapeHtml(formatDateTimeShort(h.changed_at))}</span>
                         </div>
-                        <p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(h.reason_or_note || '')} • By ${escapeHtml(h.changed_by_name)}</p>
+                        <p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(h.reason_or_note || '')} • Por ${escapeHtml(h.changed_by_name)}</p>
                     `;
                     histEl.appendChild(div);
                 });
@@ -257,7 +269,7 @@
                 const intEl = document.getElementById('ldet-interactions-list');
                 intEl.innerHTML = '';
                 if (!l.interactions || l.interactions.length === 0) {
-                    intEl.innerHTML = '<p class="text-slate-400 py-6 text-center">No calls or notes logged yet. Click "+ Add Entry" to record your first interaction.</p>';
+                    intEl.innerHTML = '<p class="text-slate-400 py-6 text-center">Aún no hay llamadas ni notas registradas. Haz clic en "+ Agregar Registro" para capturar tu primera interacción.</p>';
                 } else {
                     l.interactions.forEach(i => {
                         const item = document.createElement('div');
@@ -265,13 +277,13 @@
                         item.innerHTML = `
                             <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-blue-100 text-blue-800">${escapeHtml(i.interaction_type)}</span>
-                                    ${i.outcome ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${escapeHtml(i.outcome)}</span>` : ''}
+                                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-blue-100 text-blue-800">${escapeHtml(tEnum(i.interaction_type))}</span>
+                                    ${i.outcome ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${escapeHtml(tEnum(i.outcome))}</span>` : ''}
                                 </div>
                                 <span class="text-[10px] text-slate-400">${escapeHtml(formatDateTimeShort(i.created_at))}</span>
                             </div>
                             <p class="text-xs text-slate-800 whitespace-pre-wrap pt-1">${escapeHtml(i.content)}</p>
-                            <p class="text-[10px] text-slate-500 pt-1">Logged by <strong>${escapeHtml(i.created_by_name)}</strong> (${escapeHtml(i.created_by_role)})</p>
+                            <p class="text-[10px] text-slate-500 pt-1">Registrado por <strong>${escapeHtml(i.created_by_name)}</strong> (${escapeHtml(tEnum(i.created_by_role))})</p>
                         `;
                         intEl.appendChild(item);
                     });
@@ -322,8 +334,11 @@
             const quoteBtn = document.getElementById('lead-dup-phone-quote-btn');
             if (!box || !existingContact) return;
             const kindLbl = existingContact.contact_type === 'customer' ? 'Cliente' : 'Prospecto';
+            const fmtDupPhone = (typeof formatPhoneDisplay === 'function')
+                ? (formatPhoneDisplay(existingContact.phone) || existingContact.phone)
+                : existingContact.phone;
             if (msgEl) {
-                msgEl.innerText = `Ya existe ${kindLbl.toLowerCase()} "${existingContact.name}" (${existingContact.code}) con el teléfono ${existingContact.phone}.`;
+                msgEl.innerText = `Ya existe ${kindLbl.toLowerCase()} "${existingContact.name}" (${existingContact.code}) con el teléfono ${fmtDupPhone}.`;
             }
             const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE') && typeof openCommerceQuoteModal === 'function';
             if (quoteBtn) {
@@ -373,7 +388,7 @@
 
             if (mode === 'edit' && currentSelectedLead) {
                 const l = currentSelectedLead;
-                document.getElementById('lead-modal-title').innerText = `Edit Lead ${l.lead_number}`;
+                document.getElementById('lead-modal-title').innerText = `Editar Prospecto ${l.lead_number}`;
                 document.getElementById('lf-entity-type').value = l.entity_type || 'INDIVIDUAL';
                 document.getElementById('lf-source').value = l.source || 'DIRECT_OUTREACH';
                 document.getElementById('lf-priority').value = l.priority || 'MEDIUM';
@@ -409,7 +424,7 @@
                 if (finWrap) finWrap.classList.toggle('hidden', hasCommerce && !hasLending);
                 if (saveQuoteBtn) saveQuoteBtn.classList.add('hidden');
             } else {
-                document.getElementById('lead-modal-title').innerText = 'Register New Lead';
+                document.getElementById('lead-modal-title').innerText = 'Registrar Nuevo Prospecto';
                 document.getElementById('lf-amount-pesos').value = '';
                 document.getElementById('lf-product').value = hasCommerce ? 'General' : 'Personal Loan';
                 if (document.getElementById('lf-followup-type')) {

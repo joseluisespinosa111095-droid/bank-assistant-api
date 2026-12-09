@@ -494,21 +494,25 @@ async function loadDashboardSummary() {
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : (c.verification_status === 'PENDING_VERIFICATION' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200');
 
+                        const custPhoneHtml = (typeof renderPhoneLink === 'function')
+                            ? renderPhoneLink(c.phone_primary, 'Sin teléfono')
+                            : escapeHtml((typeof formatPhoneDisplay === 'function') ? (formatPhoneDisplay(c.phone_primary) || c.phone_primary || 'Sin teléfono') : (c.phone_primary || 'Sin teléfono'));
+
                         tr.innerHTML = `
                             <td class="py-3.5 px-4 font-mono font-bold text-blue-700">${escapeHtml(c.customer_number)}</td>
                             <td class="py-3.5 px-4">
                                 <p class="font-bold text-slate-900">${escapeHtml(c.full_legal_name)}</p>
-                                <p class="text-[10px] text-slate-500">${c.entity_type === 'BUSINESS' ? `Business • Rep: ${escapeHtml(c.legal_representative_name || 'N/A')}` : `Individual • ${escapeHtml(c.email || 'No email')}`}</p>
+                                <p class="text-[10px] text-slate-500">${c.entity_type === 'BUSINESS' ? `Persona Moral • Rep: ${escapeHtml(c.legal_representative_name || 'N/D')}` : `Persona Física • ${escapeHtml(c.email || 'Sin correo')}`}</p>
                             </td>
-                            <td class="py-3.5 px-4 font-medium text-slate-700">${escapeHtml(c.phone_primary)}</td>
+                            <td class="py-3.5 px-4 font-medium text-slate-700">${custPhoneHtml}</td>
                             <td class="py-3.5 px-4">
-                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass}">${escapeHtml(c.status)}</span>
+                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass}">${escapeHtml(tEnum(c.status))}</span>
                             </td>
                             <td class="py-3.5 px-4">
-                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${kycBadgeClass}">${escapeHtml(c.verification_status || 'NOT_PROVIDED')}</span>
+                                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${kycBadgeClass}">${escapeHtml(tEnum(c.verification_status || 'NOT_PROVIDED'))}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right">
-                                <button type="button" class="nura-table-action">View Profile →</button>
+                                <button type="button" class="nura-table-action">Ver Perfil →</button>
                             </td>
                         `;
                         tbody.appendChild(tr);
@@ -558,16 +562,22 @@ async function loadDashboardSummary() {
 
                 document.getElementById('detail-cust-number-crumb').innerText = c.customer_number;
                 document.getElementById('detail-cust-title').innerText = c.full_legal_name;
-                document.getElementById('detail-cust-entity-badge').innerText = c.entity_type;
-                document.getElementById('detail-cust-status-badge').innerText = c.status;
-                document.getElementById('detail-verification-badge').innerText = c.verification_status;
+                document.getElementById('detail-cust-entity-badge').innerText = tEnum(c.entity_type);
+                document.getElementById('detail-cust-status-badge').innerText = tEnum(c.status);
+                document.getElementById('detail-verification-badge').innerText = tEnum(c.verification_status);
                 // Llenar datos de la tira de resumen rápido
                 const qsPhone = document.getElementById('cd-qs-phone');
                 const qsRfc = document.getElementById('cd-qs-rfc');
                 const qsBalance = document.getElementById('cd-qs-balance');
-                
-                if (qsPhone) qsPhone.innerText = c.phone_primary || 'No Phone';
-                if (qsRfc) qsRfc.innerText = c.tax_id_rfc || 'No RFC';
+                const fmtPrimaryPhone = (typeof formatPhoneDisplay === 'function') ? formatPhoneDisplay(c.phone_primary) : c.phone_primary;
+                const fmtSecondaryPhone = (typeof formatPhoneDisplay === 'function') ? formatPhoneDisplay(c.phone_secondary) : c.phone_secondary;
+
+                if (qsPhone) {
+                    qsPhone.innerHTML = (typeof renderPhoneLink === 'function')
+                        ? renderPhoneLink(c.phone_primary, 'Sin Teléfono')
+                        : escapeHtml(fmtPrimaryPhone || 'Sin Teléfono');
+                }
+                if (qsRfc) qsRfc.innerText = c.tax_id_rfc || 'Sin RFC';
 
                 const hasLending = (typeof hasModule === 'function') && hasModule('LENDING');
                 const hasBroker = (typeof hasModule === 'function') && hasModule('BROKER');
@@ -599,20 +609,31 @@ async function loadDashboardSummary() {
                     document.getElementById('ctab-panel-broker')?.classList.add('hidden');
                 }
 
-                const valOrNP = v => (v && String(v).trim()) ? String(v) : 'Not Provided';
+                const custInfoHeading = document.getElementById('cust-info-heading');
+                if (custInfoHeading) {
+                    custInfoHeading.innerText = (hasLending && !hasCommerce)
+                        ? 'Información Registrada del Acreditado'
+                        : 'Información Registrada del Cliente';
+                }
+
+                const valOrNP = v => (v && String(v).trim()) ? String(v) : 'No Proporcionado';
                 document.getElementById('det-customer-number').innerText = c.customer_number;
                 document.getElementById('det-full-name').innerText = c.full_legal_name;
                 document.getElementById('det-dob').innerText = valOrNP(c.date_of_birth);
-                document.getElementById('det-phone-primary').innerText = c.phone_primary;
-                document.getElementById('det-phone-secondary').innerText = valOrNP(c.phone_secondary);
+                document.getElementById('det-phone-primary').innerHTML = (typeof renderPhoneLink === 'function')
+                    ? renderPhoneLink(c.phone_primary, 'No Proporcionado')
+                    : escapeHtml(fmtPrimaryPhone || valOrNP(c.phone_primary));
+                document.getElementById('det-phone-secondary').innerHTML = (c.phone_secondary && typeof renderPhoneLink === 'function')
+                    ? renderPhoneLink(c.phone_secondary, 'No Proporcionado')
+                    : escapeHtml(fmtSecondaryPhone ? fmtSecondaryPhone : valOrNP(c.phone_secondary));
                 document.getElementById('det-email').innerText = valOrNP(c.email);
                 document.getElementById('det-address').innerText = valOrNP(c.address_full);
                 document.getElementById('det-emp-status').innerText = valOrNP(c.employment_status);
                 document.getElementById('det-employer').innerText = valOrNP(c.employer_or_business_name);
                 document.getElementById('det-occupation').innerText = valOrNP(c.occupation_or_industry);
                 document.getElementById('det-emp-address').innerText = valOrNP(c.employment_address);
-                const sinceDate = c.customer_since ? c.customer_since.split('T')[0] : 'N/A';
-                document.getElementById('det-since-rfc').innerText = `Since ${sinceDate} • RFC: ${valOrNP(c.tax_id_rfc)}`;
+                const sinceDate = c.customer_since ? c.customer_since.split('T')[0] : 'N/D';
+                document.getElementById('det-since-rfc').innerText = `Desde ${sinceDate} • RFC: ${valOrNP(c.tax_id_rfc)}`;
 
                 const curpCard = document.getElementById('det-curp-card');
                 const curpValEl = document.getElementById('det-curp');
@@ -871,7 +892,7 @@ async function loadDashboardSummary() {
 
             if (mode === 'edit' && currentSelectedCustomer) {
                 const c = currentSelectedCustomer;
-                document.getElementById('customer-modal-title').innerText = `Edit Customer ${c.customer_number}`;
+                document.getElementById('customer-modal-title').innerText = `Editar Cliente ${c.customer_number}`;
                 document.getElementById('cf-entity-type').value = c.entity_type || 'INDIVIDUAL';
                 document.getElementById('cf-status').value = c.status || 'ACTIVE';
                 document.getElementById('cf-verification').value = c.verification_status || 'PENDING_VERIFICATION';
@@ -901,7 +922,7 @@ async function loadDashboardSummary() {
                 document.getElementById('cf-address').value = c.address_full || '';
                 document.getElementById('cf-emp-address').value = c.employment_address || '';
             } else {
-                document.getElementById('customer-modal-title').innerText = 'Register New Customer';
+                document.getElementById('customer-modal-title').innerText = 'Registrar Nuevo Cliente';
             }
 
             toggleCustomerModalEntityFields();

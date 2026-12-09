@@ -896,7 +896,7 @@
                                 <span class="font-semibold text-slate-900 text-xs truncate">${escapeHtml(c.full_legal_name)}</span>
                                 <span class="font-mono text-slate-500 text-[11px]">${escapeHtml(c.customer_number)}</span>
                             </div>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Tel. ${escapeHtml(c.phone_primary || 'N/D')} · ${activeCount} ${loansLabel}</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Tel. ${escapeHtml((typeof formatPhoneDisplay === 'function' ? formatPhoneDisplay(c.phone_primary) : c.phone_primary) || 'N/D')} · ${activeCount} ${loansLabel}</p>
                         </div>
                         <button type="button" class="py-1.5 px-3 rounded-lg text-xs font-medium shrink-0 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
                             Seleccionar

@@ -97,6 +97,9 @@
         const noPhoneHint = !item.phone
             ? `<span class="text-[10px] text-amber-700 font-semibold">${isEs ? 'Sin teléfono registrado' : 'No phone on file'}</span>`
             : '';
+        const phoneLinkHtml = item.phone
+            ? `<span class="inline-flex items-center gap-1 text-slate-600 font-medium">📞 ${typeof renderPhoneLink === 'function' ? renderPhoneLink(item.phone) : _esc(item.phone)}</span>`
+            : '';
 
         const contactBadge = item.contact_type === 'customer'
             ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-violet-50 text-violet-700 border-violet-200">${isEs ? 'Cliente' : 'Client'}</span>`
@@ -123,15 +126,18 @@
                                 ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(item.urgency_label)}</span>` : ''}
                             </div>
                             <h4 class="text-sm font-bold text-slate-900 mt-1.5 truncate">${_esc(item.client_name)}</h4>
-                            <p class="text-xs text-slate-600 truncate">${_esc(item.title || '')}</p>
+                            <p class="text-xs text-slate-600 truncate">${_esc(item.entity_type === 'lead' && typeof tEnum === 'function' ? tEnum(item.title) : (item.title || ''))}</p>
                         </div>
                         ${amountStr ? `<div class="text-right shrink-0"><p class="text-xs font-extrabold font-mono text-slate-900">${_esc(amountStr)}</p></div>` : ''}
                     </div>
 
-                    <p class="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 line-clamp-2">${_esc(noteText)}</p>
+                    <div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${_esc(noteText)}</p>
+                    </div>
 
                     <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
                         <span>${dateLabel}</span>
+                        ${phoneLinkHtml}
                         ${item.entity_type === 'lead' ? `<span class="font-semibold text-slate-600">${_esc(_cadenceLabel(item.cadence_step, isEs))}</span>` : ''}
                         ${noPhoneHint}
                     </div>
@@ -140,22 +146,22 @@
                 ${canAct ? `
                 <div class="space-y-2 pt-2 border-t border-slate-100">
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
-                            <span>${waBtnLabel}</span>
+                        <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-w-0 min-h-[40px] py-2 px-2.5 sm:px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
+                            <span class="truncate">${waBtnLabel}</span>
                         </button>
-                        <button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})" class="flex-1 min-h-[40px] py-2 px-3 rounded-xl nura-btn-secondary text-xs flex items-center justify-center gap-1.5">
-                            <span>${resBtnLabel}</span>
+                        <button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})" class="flex-1 min-w-0 min-h-[40px] py-2 px-2.5 sm:px-3 rounded-xl nura-btn-secondary text-xs flex items-center justify-center gap-1.5">
+                            <span class="truncate">${resBtnLabel}</span>
                         </button>
                     </div>
                     ${item.entity_type === 'deal' ? `
                     <div class="grid grid-cols-3 gap-1.5" data-dq-deal-quick-actions="${Number(item.entity_id)}">
-                        <button type="button" onclick="quickRescheduleDealDays(${Number(item.entity_id)}, 3, this)" class="py-1.5 px-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold transition">
+                        <button type="button" onclick="quickRescheduleDealDays(${Number(item.entity_id)}, 3, this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? 'Reagendar +3d' : '+3d Follow-up'}
                         </button>
-                        <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_won', this)" class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition">
+                        <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_won', this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? '✓ Ganada' : '✓ Won'}
                         </button>
-                        <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_lost', this)" class="py-1.5 px-2 rounded-lg bg-red-50/70 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold transition">
+                        <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_lost', this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-red-50/70 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? '✕ Perdida' : '✕ Lost'}
                         </button>
                     </div>
@@ -166,14 +172,17 @@
         `;
     }
 
-    function _renderList(containerId, items, blockType, emptyTitle, emptySubtitle) {
+    function _renderList(containerId, items, blockType, emptyTitle, emptySubtitle, emptyActionHtml = '') {
         const el = document.getElementById(containerId);
         if (!el) return;
         if (!Array.isArray(items) || items.length === 0) {
             el.innerHTML = `
-                <div class="fintech-card p-6 bg-white text-center space-y-1">
-                    <p class="text-xs font-bold text-slate-700">${_esc(emptyTitle)}</p>
-                    <p class="text-[11px] text-slate-400">${_esc(emptySubtitle)}</p>
+                <div class="fintech-card p-6 bg-white text-center space-y-2">
+                    <div class="space-y-1">
+                        <p class="text-xs font-bold text-slate-700">${_esc(emptyTitle)}</p>
+                        <p class="text-[11px] text-slate-400">${_esc(emptySubtitle)}</p>
+                    </div>
+                    ${emptyActionHtml ? `<div class="pt-1">${emptyActionHtml}</div>` : ''}
                 </div>
             `;
             return;
@@ -191,6 +200,17 @@
         const collectionsDue = Array.isArray(data.collections_due) ? data.collections_due : [];
         const enabledModules = Array.isArray(data.enabled_modules) ? data.enabled_modules : [];
         const hasLending = enabledModules.includes('LENDING');
+        const hasCommerce = enabledModules.includes('COMMERCE');
+        const canWrite = Boolean(
+            typeof currentUser !== 'undefined' &&
+            currentUser &&
+            ['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR'].includes(currentUser.role)
+        );
+        const dueEmptyAction = canWrite
+            ? (hasCommerce && typeof openCommerceQuoteModal === 'function'
+                ? `<button type="button" onclick="openCommerceQuoteModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nueva Cotización</button>`
+                : `<button type="button" onclick="openLeadFormModal('create')" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nuevo Prospecto</button>`)
+            : '';
 
         const setCount = (id, val) => {
             const node = document.getElementById(id);
@@ -226,7 +246,8 @@
             dueToday,
             'due',
             isEs ? 'Sin pendientes vencidos para hoy' : 'Nothing due today',
-            isEs ? 'Todos tus prospectos y citas programadas tienen fecha posterior.' : 'All open prospects and scheduled appointments are for later dates.'
+            isEs ? 'Todos tus prospectos, citas y cotizaciones están al día.' : 'All open prospects, appointments, and quotes are up to date.',
+            dueEmptyAction
         );
         _renderList(
             'dq-cooling-down-list',

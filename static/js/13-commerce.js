@@ -88,8 +88,15 @@
         return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
     }
 
+    function _fmtPhone(rawPhone) {
+        if (!rawPhone) return '';
+        if (typeof formatPhoneDisplay === 'function') return formatPhoneDisplay(rawPhone);
+        return String(rawPhone).trim();
+    }
+
     function _localDateTimeFromOffsetDays(days, fixedHour = null) {
-        const d = new Date(Date.now() + Number(days) * 24 * 60 * 60 * 1000);
+        const d = new Date();
+        d.setDate(d.getDate() + Number(days));
         if (fixedHour !== null) {
             d.setHours(fixedHour, 0, 0, 0);
         }
@@ -141,16 +148,26 @@
     function setCommerceStatusFilter(statusVal) {
         commState.statusFilter = statusVal || 'all';
         _syncStatusFilterPills();
-        loadCommerceQuotes();
+        if (commState.quotesPayload) {
+            renderCommerceQuotes(commState.quotesPayload);
+        } else {
+            loadCommerceQuotes();
+        }
     }
 
     function debounceCommerceQuoteSearch() {
         clearTimeout(commState.searchTimer);
-        commState.searchTimer = setTimeout(() => loadCommerceQuotes(), 240);
+        commState.searchTimer = setTimeout(() => {
+            if (commState.quotesPayload) {
+                renderCommerceQuotes(commState.quotesPayload);
+            } else {
+                loadCommerceQuotes();
+            }
+        }, 120);
     }
 
     function _syncStatusFilterPills() {
-        const statuses = ['all', 'quoted', 'follow_up', 'closed_won', 'closed_lost'];
+        const statuses = ['all', 'open', 'closed_won', 'closed_lost'];
         statuses.forEach(st => {
             const btn = document.getElementById(`comm-filter-${st}`);
             if (!btn) return;
@@ -166,16 +183,8 @@
         const errBox = document.getElementById('comm-error-box');
         if (errBox) errBox.classList.add('hidden');
 
-        const searchVal = (document.getElementById('comm-quote-search')?.value || '').trim();
-        const params = new URLSearchParams();
-        if (commState.statusFilter && commState.statusFilter !== 'all') {
-            params.set('status', commState.statusFilter);
-        }
-        if (searchVal) params.set('search', searchVal);
-
-        const qs = params.toString() ? `?${params.toString()}` : '';
         try {
-            const res = await fetch(`/api/commerce/quotes${qs}`, {
+            const res = await fetch('/api/commerce/quotes', {
                 credentials: 'same-origin',
                 headers: _headersJson(false),
             });
@@ -197,6 +206,36 @@
         }
     }
 
+    function _filterCommerceQuotesClientSide(allItems) {
+        const filter = commState.statusFilter || 'all';
+        const searchRaw = (document.getElementById('comm-quote-search')?.value || '').trim().toLowerCase();
+        const searchDigits = searchRaw.replace(/\D/g, '');
+
+        return allItems.filter(q => {
+            if (filter === 'open') {
+                if (q.status !== 'quoted' && q.status !== 'follow_up') return false;
+            } else if (filter === 'closed_won' || filter === 'closed_lost') {
+                if (q.status !== filter) return false;
+            } else if (filter === 'quoted' || filter === 'follow_up') {
+                if (q.status !== filter) return false;
+            }
+
+            if (searchRaw) {
+                const haystack = [
+                    q.quote_number || '',
+                    q.contact_name || '',
+                    q.contact_code || '',
+                    q.notes || '',
+                ].join(' ').toLowerCase();
+                const phoneDigits = String(q.contact_phone || '').replace(/\D/g, '');
+                const matchesText = haystack.includes(searchRaw);
+                const matchesDigits = Boolean(searchDigits && phoneDigits && phoneDigits.includes(searchDigits));
+                if (!matchesText && !matchesDigits) return false;
+            }
+            return true;
+        });
+    }
+
     function renderCommerceQuotes(data) {
         if (!data || typeof data !== 'object') return;
         commState.quotesById.clear();
@@ -204,7 +243,10 @@
         const openAmt = Number(data.open_pipeline_amount || 0);
         const openCount = Number(data.open_quotes_count || 0);
         const counts = data.counts || {};
-        const items = Array.isArray(data.items) ? data.items : [];
+        const allItems = Array.isArray(data.items) ? data.items : [];
+        allItems.forEach(q => {
+            if (q && q.id !== undefined) commState.quotesById.set(Number(q.id), q);
+        });
 
         const kpiEl = document.getElementById('comm-kpi-open-pipeline');
         if (kpiEl) kpiEl.innerText = _fmtMXN(openAmt);
@@ -224,9 +266,8 @@
         setTxt('comm-kpi-won', counts.closed_won || 0);
         setTxt('comm-kpi-lost', counts.closed_lost || 0);
 
-        setTxt('comm-cnt-all', counts.all || 0);
-        setTxt('comm-cnt-quoted', counts.quoted || 0);
-        setTxt('comm-cnt-follow_up', counts.follow_up || 0);
+        setTxt('comm-cnt-all', counts.all || allItems.length || 0);
+        setTxt('comm-cnt-open', (counts.quoted || 0) + (counts.follow_up || 0));
         setTxt('comm-cnt-closed_won', counts.closed_won || 0);
         setTxt('comm-cnt-closed_lost', counts.closed_lost || 0);
 
@@ -235,12 +276,24 @@
         const tbody = document.getElementById('comm-quotes-tbody');
         if (!tbody) return;
 
+        const items = _filterCommerceQuotesClientSide(allItems);
+        const canWrite = _canWriteCommerce();
+
         if (items.length === 0) {
+            const hasSearchOrFilter = Boolean(
+                (commState.statusFilter && commState.statusFilter !== 'all') ||
+                (document.getElementById('comm-quote-search')?.value || '').trim()
+            );
             tbody.innerHTML = `
                 <tr>
                     <td colspan="5" class="py-12 px-4 text-center">
-                        <p class="text-sm font-semibold text-slate-700">Sin cotizaciones en esta vista</p>
-                        <p class="text-xs text-slate-400 mt-1">Crea una nueva cotización para enviarla por WhatsApp y dar seguimiento.</p>
+                        <p class="text-sm font-semibold text-slate-700">${hasSearchOrFilter ? 'No se encontraron cotizaciones con este filtro' : 'Aún no tienes cotizaciones registradas'}</p>
+                        <p class="text-xs text-slate-400 mt-1">${hasSearchOrFilter ? 'Prueba cambiando el filtro o limpiando la búsqueda.' : 'Crea tu primera cotización para enviarla por WhatsApp y dar seguimiento.'}</p>
+                        ${canWrite ? `
+                        <div class="mt-4">
+                            <button type="button" onclick="openCommerceQuoteModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nueva Cotización</button>
+                        </div>
+                        ` : ''}
                     </td>
                 </tr>
             `;
@@ -248,10 +301,8 @@
         }
 
         const nowMs = Date.now();
-        const canWrite = _canWriteCommerce();
 
         tbody.innerHTML = items.map(q => {
-            commState.quotesById.set(Number(q.id), q);
             const meta = STATUS_META[q.status] || { label: q.status, badge: 'bg-slate-100 text-slate-600 border-slate-200' };
             const isCustomer = q.contact_type === 'customer';
             const contactBadge = isCustomer
@@ -260,6 +311,10 @@
 
             const lineCount = Array.isArray(q.items) ? q.items.length : 0;
             const lineLabel = lineCount === 1 ? '1 concepto' : `${lineCount} conceptos`;
+            const formattedPhone = _fmtPhone(q.contact_phone);
+            const phoneLinkHtml = (typeof renderPhoneLink === 'function')
+                ? renderPhoneLink(q.contact_phone, 'Sin teléfono')
+                : (formattedPhone ? _esc(formattedPhone) : 'Sin teléfono');
 
             const isOpen = q.status === 'quoted' || q.status === 'follow_up';
             const nextMs = q.next_action_at ? new Date(q.next_action_at).getTime() : NaN;
@@ -283,7 +338,7 @@
                             ${contactBadge}
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5 font-mono">
-                            ${q.contact_code ? _esc(q.contact_code) : ''}${q.contact_code && q.contact_phone ? ' · ' : ''}${q.contact_phone ? _esc(q.contact_phone) : 'Sin teléfono'}
+                            ${q.contact_code ? `${_esc(q.contact_code)} · ` : ''}${phoneLinkHtml}
                         </p>
                     </td>
                     <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap">
@@ -338,7 +393,7 @@
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Datos del ${contactTypeLabel}</p>
                         <p class="text-sm font-bold text-slate-900">${_esc(quote.contact_name || '')}</p>
                         ${quote.contact_code ? `<p class="text-slate-600 font-mono">${_esc(quote.contact_code)}</p>` : ''}
-                        ${quote.contact_phone ? `<p class="text-slate-600">Tel: ${_esc(quote.contact_phone)}</p>` : ''}
+                        ${quote.contact_phone ? `<p class="text-slate-600">Tel: ${_esc(_fmtPhone(quote.contact_phone))}</p>` : ''}
                     </div>
                     <div class="space-y-1 text-right">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Detalle de Cotización</p>
@@ -376,6 +431,8 @@
                     <p class="text-slate-700 whitespace-pre-line leading-relaxed">${_esc(quote.notes)}</p>
                 </div>
                 ` : ''}
+
+                <p class="text-[11px] text-slate-500 italic pt-1">Cotización informativa. Vigencia sugerida: 15 días.</p>
             </div>
         `;
     }
@@ -390,13 +447,22 @@
                     credentials: 'same-origin',
                     headers: _headersJson(false),
                 });
+                if (res.status === 401) {
+                    if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                    return;
+                }
                 if (res.ok) {
                     quote = await res.json();
                     commState.quotesById.set(Number(quote.id), quote);
                 }
             } catch (_) {}
         }
-        if (!quote) return;
+        if (!quote) {
+            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast('No se pudo cargar la cotización para imprimir.', { type: 'error' });
+            }
+            return;
+        }
         const html = buildCommerceQuotePrintHtml(quote);
         if (typeof executePrint === 'function') {
             executePrint('COTIZACIÓN COMERCIAL', quote.quote_number || `COT-${quote.id}`, html);
@@ -499,12 +565,18 @@
         const noPhoneWarn = document.getElementById('wap-no-phone-warn');
         const msgEl = document.getElementById('wap-message');
         const printBtn = document.getElementById('wap-print-btn');
+        const copyBtn = document.getElementById('wap-copy-btn');
         const openBtn = document.getElementById('wap-open-btn');
         const confirmBtn = document.getElementById('wap-confirm-btn');
 
         _setWapError('');
         _setWapStatus('');
         noPhoneWarn?.classList.add('hidden');
+        if (copyBtn) {
+            copyBtn.disabled = true;
+            copyBtn.innerText = 'Copiar mensaje';
+            copyBtn.className = 'py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition';
+        }
 
         if (titleEl) {
             titleEl.innerText = opts.justCreated
@@ -521,9 +593,11 @@
         }
         if (subEl) {
             if (wapState.quoteObj) {
-                subEl.innerText = `${wapState.quoteObj.quote_number || ''} · ${wapState.quoteObj.contact_name || ''}${wapState.quoteObj.contact_phone ? ` · ${wapState.quoteObj.contact_phone}` : ''}`;
+                const fPhone = _fmtPhone(wapState.quoteObj.contact_phone);
+                subEl.innerText = `${wapState.quoteObj.quote_number || ''} · ${wapState.quoteObj.contact_name || ''}${fPhone ? ` · ${fPhone}` : ''}`;
             } else if (opts.item) {
-                subEl.innerText = `${opts.item.client_name || ''}${opts.item.reference_code ? ` · ${opts.item.reference_code}` : ''}${opts.item.phone ? ` · ${opts.item.phone}` : ''}`;
+                const fPhone = _fmtPhone(opts.item.phone);
+                subEl.innerText = `${opts.item.client_name || ''}${opts.item.reference_code ? ` · ${opts.item.reference_code}` : ''}${fPhone ? ` · ${fPhone}` : ''}`;
             } else {
                 subEl.innerText = 'Preparando mensaje...';
             }
@@ -556,10 +630,12 @@
                 const bits = [];
                 if (data.quote_number) bits.push(data.quote_number);
                 if (data.contact_name) bits.push(data.contact_name);
-                if (data.phone) bits.push(data.phone);
+                const fPhone = _fmtPhone(data.phone);
+                if (fPhone) bits.push(fPhone);
                 if (bits.length) subEl.innerText = bits.join(' · ');
             }
             if (noPhoneWarn) noPhoneWarn.classList.toggle('hidden', wapState.hasValidPhone);
+            if (copyBtn) copyBtn.disabled = false;
             if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
             if (confirmBtn) confirmBtn.disabled = false;
         } catch (err) {
@@ -577,11 +653,65 @@
         document.getElementById('whatsapp-prepare-modal')?.classList.add('hidden');
     }
 
+    let wapCopyResetTimer = null;
+    async function handleWhatsAppCopyMessageClick() {
+        const msgEl = document.getElementById('wap-message');
+        const copyBtn = document.getElementById('wap-copy-btn');
+        const text = (msgEl?.value || '').trim();
+        if (!text) return;
+
+        let copied = false;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
+                await navigator.clipboard.writeText(text);
+                copied = true;
+            } catch (_) {}
+        }
+        if (!copied) {
+            try {
+                const tmp = document.createElement('textarea');
+                tmp.value = text;
+                tmp.setAttribute('readonly', '');
+                tmp.style.position = 'fixed';
+                tmp.style.opacity = '0';
+                document.body.appendChild(tmp);
+                tmp.select();
+                copied = document.execCommand('copy');
+                document.body.removeChild(tmp);
+            } catch (_) {}
+        }
+
+        if (copied && copyBtn) {
+            clearTimeout(wapCopyResetTimer);
+            copyBtn.innerText = '¡Copiado!';
+            copyBtn.className = 'py-2 px-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold text-xs transition';
+            wapCopyResetTimer = setTimeout(() => {
+                copyBtn.innerText = 'Copiar mensaje';
+                copyBtn.className = 'py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition';
+            }, 1800);
+        } else if (!copied && typeof NuraUI !== 'undefined' && NuraUI.toast) {
+            NuraUI.toast('No se pudo copiar automáticamente; selecciona el texto manualmente.', { type: 'warning' });
+        }
+    }
+
     async function handleWhatsAppPrintQuoteClick() {
-        if (wapState.quoteObj) {
-            await printCommerceQuote(wapState.quoteObj);
-        } else if (wapState.quoteId) {
-            await printCommerceQuote(wapState.quoteId);
+        const printBtn = document.getElementById('wap-print-btn');
+        const prevTxt = printBtn ? printBtn.innerText : '';
+        if (printBtn) {
+            printBtn.disabled = true;
+            printBtn.innerText = 'Preparando PDF...';
+        }
+        try {
+            if (wapState.quoteObj) {
+                await printCommerceQuote(wapState.quoteObj);
+            } else if (wapState.quoteId) {
+                await printCommerceQuote(wapState.quoteId);
+            }
+        } finally {
+            if (printBtn) {
+                printBtn.disabled = false;
+                printBtn.innerText = prevTxt || 'Imprimir / PDF';
+            }
         }
     }
 
@@ -610,7 +740,7 @@
             if (data.whatsapp_url) {
                 window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
                 _setWapStatus(
-                    'WhatsApp abierto (whatsapp_open_requested). Este paso NO avanza la cadencia ni marca la cotización como enviada; pulsa «Confirmar envío» cuando lo hayas enviado.',
+                    'WhatsApp abierto. Este paso no marca la cotización como enviada ni avanza la cadencia; pulsa «Confirmar envío» cuando lo hayas enviado.',
                     'info'
                 );
             } else {
@@ -1243,6 +1373,15 @@
         document.getElementById('cc-name')?.focus();
     }
 
+    function focusCommerceCatalogCreate() {
+        resetCommerceCatalogForm();
+        const input = document.getElementById('cc-name');
+        if (input) {
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            input.focus();
+        }
+    }
+
     async function loadCommerceCatalogList() {
         const listEl = document.getElementById('cc-items-list');
         if (listEl) listEl.innerHTML = '<p class="py-6 text-center text-xs text-slate-400">Cargando catálogo...</p>';
@@ -1250,17 +1389,23 @@
         _populateCatalogPicker();
         if (!listEl) return;
 
+        const canWrite = _canWriteCommerce();
         if (items.length === 0) {
             listEl.innerHTML = `
-                <div class="py-8 text-center">
-                    <p class="text-xs font-semibold text-slate-600">Tu catálogo aún está vacío</p>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Agrega tus productos o servicios arriba para cotizar en 2 clics.</p>
+                <div class="py-8 px-4 text-center space-y-2.5">
+                    <div class="space-y-0.5">
+                        <p class="text-xs font-semibold text-slate-700">Tu catálogo aún está vacío</p>
+                        <p class="text-[11px] text-slate-400">Agrega tus productos o servicios para cotizar en 2 clics.</p>
+                    </div>
+                    ${canWrite ? `
+                    <div>
+                        <button type="button" onclick="focusCommerceCatalogCreate()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nuevo Servicio</button>
+                    </div>
+                    ` : ''}
                 </div>
             `;
             return;
         }
-
-        const canWrite = _canWriteCommerce();
         listEl.innerHTML = items.map(it => {
             const isProd = it.item_type === 'product';
             const typeBadge = isProd
@@ -1385,8 +1530,10 @@
     window.openWhatsAppPrepareModal = openWhatsAppPrepareModal;
     window.closeWhatsAppPrepareModal = closeWhatsAppPrepareModal;
     window.handleWhatsAppPrintQuoteClick = handleWhatsAppPrintQuoteClick;
+    window.handleWhatsAppCopyMessageClick = handleWhatsAppCopyMessageClick;
     window.handleWhatsAppOpenClick = handleWhatsAppOpenClick;
     window.handleWhatsAppConfirmSendClick = handleWhatsAppConfirmSendClick;
+    window.focusCommerceCatalogCreate = focusCommerceCatalogCreate;
     window.promptVoluntaryLeadConversion = promptVoluntaryLeadConversion;
     window.closeCommerceWonConvertModal = closeCommerceWonConvertModal;
     window.confirmVoluntaryLeadConversionFromQuote = confirmVoluntaryLeadConversionFromQuote;

@@ -89,6 +89,7 @@
                     // --- Enums, Statuses, Roles & Catalogs (Visual Representation Only) ---
                     "enum.INDIVIDUAL": "INDIVIDUAL",
                     "enum.BUSINESS": "BUSINESS",
+                    "enum.General": "General",
                     "enum.Personal Loan": "Personal Loan",
                     "enum.Business Loan": "Business Loan",
                     "enum.OWNER_ADMIN": "OWNER_ADMIN",
@@ -790,6 +791,7 @@
                     // --- Enums, Statuses, Roles & Catalogs (Visual Representation Only) ---
                     "enum.INDIVIDUAL": "PERSONA FÍSICA",
                     "enum.BUSINESS": "PERSONA MORAL",
+                    "enum.General": "General",
                     "enum.Personal Loan": "Préstamo Personal",
                     "enum.Business Loan": "Préstamo Empresarial",
                     "enum.OWNER_ADMIN": "OWNER_ADMIN (Socio Administrador)",
@@ -1668,8 +1670,13 @@
                 "📥 Export CSV": "📥 Exportar CSV",
                 "Stage: All Pipeline Stages": "Etapa: Todas las Etapas del Pipeline",
                 "Product: All Credit Products": "Producto: Todos los Productos de Crédito",
+                "General": "General",
                 "Personal Loan": "Préstamo Personal",
                 "Business Loan": "Préstamo Empresarial",
+                "QUALIFIED (Requires Amount > $0)": "CALIFICADO (Requiere Monto > $0)",
+                "NURTURE (Requires Next Follow-up Date)": "SEGUIMIENTO (Requiere Próxima Fecha)",
+                "LOST (Requires Lost Reason)": "DESCARTADO (Requiere Motivo)",
+                "INTERNAL NOTE": "NOTA INTERNA",
                 "Lead Number": "No. Prospecto",
                 "Prospect / Entity": "Prospecto / Entidad",
                 "Phone & Source": "Teléfono y Origen",
@@ -1726,6 +1733,7 @@
                 "Current Outstanding Balance": "Saldo Insoluto Actual",
                 "Active Loans": "Préstamos Activos",
                 "Customer Status": "Estatus del Cliente",
+                "KYC Verification": "Verificación KYC",
                 "Last Payment Date": "Fecha Último Pago",
                 "Loading customers...": "Cargando clientes...",
                 "← Back to Customers Directory": "← Volver al Directorio de Clientes",
@@ -2599,6 +2607,55 @@
         function translateApiError(rawMsg) {
             return NuraI18n.translateApiError(rawMsg);
         }
+
+        function formatPhoneDisplay(rawPhone) {
+            if (rawPhone === null || rawPhone === undefined) return '';
+            const raw = String(rawPhone).trim();
+            if (!raw) return '';
+            const digits = raw.replace(/\D/g, '');
+            if (digits.length === 10) {
+                return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+            }
+            if (digits.length === 12 && digits.startsWith('52')) {
+                return `+52 ${digits.slice(2, 5)}-${digits.slice(5, 8)}-${digits.slice(8)}`;
+            }
+            if (digits.length === 13 && digits.startsWith('521')) {
+                return `+52 ${digits.slice(3, 6)}-${digits.slice(6, 9)}-${digits.slice(9)}`;
+            }
+            if (digits.length === 11 && digits.startsWith('1')) {
+                return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+            }
+            return raw;
+        }
+        function sanitizeTelHref(rawPhone) {
+            if (rawPhone === null || rawPhone === undefined) return '';
+            const trimmed = String(rawPhone).trim();
+            if (!trimmed) return '';
+            const hasLeadingPlus = trimmed.startsWith('+');
+            const digits = trimmed.replace(/\D/g, '');
+            if (digits.length < 7) return '';
+            return `${hasLeadingPlus ? '+' : ''}${digits}`;
+        }
+
+        function renderPhoneLink(phone, fallbackText = 'Sin teléfono') {
+            const telTarget = sanitizeTelHref(phone);
+            const display = formatPhoneDisplay(phone);
+            const _esc = (val) => (typeof escapeHtml === 'function')
+                ? escapeHtml(val)
+                : String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            if (!telTarget || !display) {
+                return _esc(fallbackText);
+            }
+            return `<a href="tel:${telTarget}" class="phone-tel-link" onclick="event.stopPropagation()">${_esc(display)}</a>`;
+        }
+        window.formatPhoneDisplay = formatPhoneDisplay;
+        window.sanitizeTelHref = sanitizeTelHref;
+        window.renderPhoneLink = renderPhoneLink;
 
         document.addEventListener('DOMContentLoaded', () => {
             try {

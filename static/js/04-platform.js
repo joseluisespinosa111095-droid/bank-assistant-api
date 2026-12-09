@@ -430,7 +430,10 @@
 
             // 3. White-label Print Headers (Simulator & Global Print Container)
             const contactParts = [];
-            if (bizPhone) contactParts.push(`Tel: ${bizPhone}`);
+            const formattedBizPhone = bizPhone
+                ? ((typeof formatPhoneDisplay === 'function' ? formatPhoneDisplay(bizPhone) : bizPhone) || bizPhone)
+                : '';
+            if (formattedBizPhone) contactParts.push(`Tel: ${formattedBizPhone}`);
             if (bizAddress) contactParts.push(bizAddress);
             const contactLine = contactParts.join(' · ');
 

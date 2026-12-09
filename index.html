@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>NURA CRM | Modular Commercial &amp; Financial CRM</title>
+    <title>NURA · Gestión Comercial</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -24,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261208-d1">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261209-pd2">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -311,13 +312,13 @@
             </aside>
 
             <!-- MAIN WORKSPACE AREA -->
-            <div class="flex-1 lg:pl-64 flex flex-col min-h-screen pb-28 lg:pb-12">
+            <div class="flex-1 min-w-0 max-w-full lg:pl-64 flex flex-col min-h-screen pb-28 lg:pb-12">
 
                 <!-- TOP HEADER BAR -->
                 <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-3.5 no-print">
                     <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-3 sm:gap-4">
                         <div class="flex items-center gap-3 min-w-0 flex-1">
-                            <button type="button" id="mobile-drawer-open-btn" onclick="openMobileDrawer()" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false" class="lg:hidden p-2 -ml-1 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-sm shrink-0">
+                            <button type="button" id="mobile-drawer-open-btn" onclick="openMobileDrawer()" aria-label="Abrir menú de navegación" aria-controls="app-sidebar" aria-expanded="false" class="lg:hidden p-2 -ml-1 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-sm shrink-0">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
                             </button>
                             <div class="relative shrink-0 lg:hidden">
@@ -552,7 +553,7 @@
                                         <h3 id="dash-core-funnel-heading" class="text-xs font-bold text-slate-900 uppercase tracking-wider">Customers & Origination Funnel</h3>
                                         <p class="text-[11px] text-slate-500">Live Customers &amp; Leads connected</p>
                                     </div>
-                                    <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-brand-600 hover:underline">Open Pipeline →</button>
+                                    <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-brand-600 hover:underline whitespace-nowrap shrink-0">Open Pipeline →</button>
                                 </div>
 
                                 <div class="grid grid-cols-3 gap-2.5">
@@ -579,7 +580,7 @@
                                         <span class="text-slate-300">|</span>
                                         <span>Upcoming (7d): <strong id="dash-calls-upcoming-count" class="text-slate-800">0</strong></span>
                                     </div>
-                                    <button type="button" onclick="switchTab('leads'); switchLeadsSubView('call-list');" class="text-[11px] font-semibold text-brand-600 hover:underline">Call Queue →</button>
+                                    <button type="button" onclick="switchTab('leads'); switchLeadsSubView('call-list');" class="text-[11px] font-semibold text-brand-600 hover:underline whitespace-nowrap shrink-0">Call Queue →</button>
                                 </div>
 
                                 <div class="pt-2 border-t border-slate-100">
@@ -694,10 +695,10 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="loadDailyQueue()" class="nura-btn-secondary py-2 px-3.5 rounded-xl text-xs">
-                                    Refresh
+                                    Actualizar
                                 </button>
                                 <button type="button" onclick="openLeadFormModal('create')" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
-                                    + New Lead
+                                    + Nuevo Prospecto
                                 </button>
                             </div>
                         </div>
@@ -924,14 +925,14 @@
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 text-xs text-slate-500">
-                                        <button type="button" onclick="closeLeadDetailView()" class="nura-btn-ghost px-2 py-1 rounded-lg">← Back to Leads & Pipeline</button>
+                                        <button type="button" onclick="closeLeadDetailView()" class="nura-btn-ghost px-2 py-1 rounded-lg">← Volver a Prospectos y Pipeline</button>
                                         <span>/</span>
                                         <span id="detail-lead-number-crumb" class="font-bold font-mono text-slate-800">LD-00001</span>
                                     </div>
                                     <div class="flex items-center gap-2.5 flex-wrap">
-                                        <h2 id="detail-lead-title" class="text-xl font-extrabold text-slate-900">Prospect Name</h2>
-                                        <span id="detail-lead-stage-badge" class="bg-blue-50 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">NEW</span>
-                                        <span id="detail-lead-priority-badge" class="bg-slate-100 text-slate-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">MEDIUM</span>
+                                        <h2 id="detail-lead-title" class="text-xl font-extrabold text-slate-900">Nombre del Prospecto</h2>
+                                        <span id="detail-lead-stage-badge" class="bg-blue-50 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">NUEVO</span>
+                                        <span id="detail-lead-priority-badge" class="bg-slate-100 text-slate-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">MEDIA</span>
                                     </div>
                                 </div>
                                 <div id="lead-detail-actions" class="flex flex-wrap items-center gap-2">
@@ -939,16 +940,16 @@
                                         + Crear Cotización
                                     </button>
                                     <button type="button" id="btn-lead-log-call" onclick="openLeadInteractionModal()" class="py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm">
-                                        📞 Log Call / Note
+                                        📞 Registrar Llamada / Nota
                                     </button>
                                     <button type="button" id="btn-lead-change-stage" onclick="openLeadStageModal()" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
-                                        Change Stage
+                                        Cambiar Etapa
                                     </button>
                                     <button type="button" id="btn-lead-edit" onclick="openLeadFormModal('edit')" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
-                                        Edit Lead
+                                        Editar Prospecto
                                     </button>
                                     <button type="button" id="btn-lead-convert" onclick="openLeadConvertModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
-                                        Convert to Customer →
+                                        Convertir a Cliente →
                                     </button>
                                 </div>
                             </div>
@@ -956,49 +957,49 @@
                             <!-- Converted Customer Banner (Shown when stage === CONVERTED) -->
                             <div id="lead-converted-banner" class="hidden fintech-card p-4 bg-emerald-50 border border-emerald-200 flex items-center justify-between">
                                 <div class="text-xs text-emerald-900">
-                                    <p class="font-bold">✓ Prospect Converted to Customer</p>
-                                    <p class="text-[11px] text-emerald-800 mt-0.5">All historical calls and notes are linked to the customer record.</p>
+                                    <p class="font-bold">✓ Prospecto Convertido a Cliente</p>
+                                    <p class="text-[11px] text-emerald-800 mt-0.5">Todo el historial de llamadas y notas está vinculado al expediente del cliente.</p>
                                 </div>
                                 <button type="button" id="btn-view-converted-customer" class="py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs">
-                                    Open Customer Profile →
+                                    Abrir Perfil del Cliente →
                                 </button>
                             </div>
 
                             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                                 <!-- Lead Summary Fields (5 cols) -->
                                 <div class="lg:col-span-5 fintech-card p-5 bg-white space-y-4">
-                                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2.5">Prospect Qualification Details</h3>
+                                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2.5">Detalles del Prospecto</h3>
                                     <div class="grid grid-cols-2 gap-3 text-xs">
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Lead Number</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">No. Prospecto</p>
                                             <p id="ldet-number" class="font-bold font-mono text-slate-900 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Entity Type</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Tipo de Persona</p>
                                             <p id="ldet-entity" class="font-bold text-slate-900 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Product Interest</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Producto de Interés</p>
                                             <p id="ldet-product" class="font-bold text-blue-700 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Requested Amount</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Monto Solicitado</p>
                                             <p id="ldet-amount" class="font-extrabold font-mono text-slate-900 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Primary Phone</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Teléfono Principal</p>
                                             <p id="ldet-phone" class="font-bold text-slate-900 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Email Address</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Correo Electrónico</p>
                                             <p id="ldet-email" class="font-semibold text-slate-700 mt-0.5 truncate">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Lead Source</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Origen del Prospecto</p>
                                             <p id="ldet-source" class="font-semibold text-slate-700 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Next Scheduled Call</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Próxima Llamada / Cita</p>
                                             <p id="ldet-followup" class="font-bold text-amber-700 mt-0.5">—</p>
                                         </div>
                                         <div id="ldet-curp-card" class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -1006,14 +1007,14 @@
                                             <p id="ldet-curp" class="font-mono font-bold text-slate-800 mt-0.5">—</p>
                                         </div>
                                         <div class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Summary / Qualification Notes</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Notas de Resumen</p>
                                             <p id="ldet-notes" class="text-slate-700 mt-0.5 whitespace-pre-wrap">—</p>
                                         </div>
                                     </div>
 
                                     <!-- Stage History Timeline -->
                                     <div class="pt-3 border-t border-slate-100 space-y-2">
-                                        <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stage Transition History</h4>
+                                        <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Historial de Cambios de Etapa</h4>
                                         <div id="ldet-stage-history" class="space-y-2 text-xs max-h-[220px] overflow-y-auto pr-1"></div>
                                     </div>
                                 </div>
@@ -1022,10 +1023,10 @@
                                 <div class="lg:col-span-7 fintech-card p-5 bg-white space-y-4">
                                     <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                                         <div>
-                                            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Call Logs & Interactions History</h3>
-                                            <p class="text-[11px] text-slate-500">Automatically preserved and linked when converted to Customer</p>
+                                            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Historial de Llamadas e Interacciones</h3>
+                                            <p class="text-[11px] text-slate-500">Se conserva y vincula automáticamente al convertirse en Cliente</p>
                                         </div>
-                                        <button type="button" onclick="openLeadInteractionModal()" class="text-xs font-bold text-brand-600 hover:underline">+ Add Entry</button>
+                                        <button type="button" onclick="openLeadInteractionModal()" class="text-xs font-bold text-brand-600 hover:underline">+ Agregar Registro</button>
                                     </div>
                                     <div id="ldet-interactions-list" class="space-y-3 text-xs max-h-[460px] overflow-y-auto pr-1"></div>
                                 </div>
@@ -1113,25 +1114,25 @@
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 text-xs text-slate-500">
                                         <button type="button" onclick="closeCustomerProfileView()" class="nura-btn-ghost px-2 py-1 rounded-lg flex items-center gap-1">
-                                            <span>← Back to Customers Directory</span>
+                                            <span>← Volver al Directorio de Clientes</span>
                                         </button>
                                         <span>/</span>
                                         <span id="detail-cust-number-crumb" class="font-bold font-mono text-slate-800">CUST-00001</span>
                                     </div>
                                     <div class="flex items-center gap-2.5 flex-wrap">
-                                        <h2 id="detail-cust-title" class="text-xl font-extrabold text-slate-900">Customer Name</h2>
-                                        <span id="detail-cust-entity-badge" class="bg-blue-50 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">INDIVIDUAL</span>
-                                        <span id="detail-cust-status-badge" class="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">ACTIVE</span>
+                                        <h2 id="detail-cust-title" class="text-xl font-extrabold text-slate-900">Nombre del Cliente</h2>
+                                        <span id="detail-cust-entity-badge" class="bg-blue-50 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">PERSONA FÍSICA</span>
+                                        <span id="detail-cust-status-badge" class="bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">ACTIVO</span>
                                     </div>
-                                    <!-- NUEVA TIRA DE DATOS RÁPIDOS -->
+                                    <!-- TIRA DE DATOS RÁPIDOS -->
                                     <div id="cd-quick-stats" class="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-600 font-medium">
-                                        <span class="flex items-center gap-1">📞 <span id="cd-qs-phone">N/A</span></span>
+                                        <span class="flex items-center gap-1">📞 <span id="cd-qs-phone">Sin Teléfono</span></span>
                                         <span class="text-slate-300 hidden sm:inline">|</span>
-                                        <span class="flex items-center gap-1 font-mono">📄 <span id="cd-qs-rfc">N/A</span></span>
+                                        <span class="flex items-center gap-1 font-mono">📄 <span id="cd-qs-rfc">Sin RFC</span></span>
                                         <span id="cd-qs-balance-sep" data-responsive-display="true" class="lending-only-ui text-slate-300 hidden sm:inline">|</span>
-                                        <span id="cd-qs-balance-wrap" class="lending-only-ui flex items-center gap-1 text-slate-900 font-bold">Balance: <span id="cd-qs-balance" class="font-mono text-slate-400">$0.00 MXN</span></span>
+                                        <span id="cd-qs-balance-wrap" class="lending-only-ui flex items-center gap-1 text-slate-900 font-bold">Saldo: <span id="cd-qs-balance" class="font-mono text-slate-400">$0.00 MXN</span></span>
                                         <span id="cd-qs-broker-sep" data-responsive-display="true" class="broker-only-ui text-slate-300 hidden sm:inline">|</span>
-                                        <span id="cd-qs-broker-wrap" class="broker-only-ui flex items-center gap-1 text-indigo-800 font-bold">Broker Funded: <span id="cd-qs-broker-funded" class="font-mono text-indigo-700">$0.00 MXN</span></span>
+                                        <span id="cd-qs-broker-wrap" class="broker-only-ui flex items-center gap-1 text-indigo-800 font-bold">Fondeado Broker: <span id="cd-qs-broker-funded" class="font-mono text-indigo-700">$0.00 MXN</span></span>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
@@ -1139,78 +1140,78 @@
                                         + Crear Cotización
                                     </button>
                                     <button type="button" id="btn-edit-customer" onclick="openCustomerFormModal('edit')" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
-                                        Edit Customer Information
+                                        Editar Información del Cliente
                                     </button>
                                 </div>
                             </div>
 
                             <!-- Profile Sub-Tabs Navigation -->
                             <div class="flex gap-1.5 overflow-x-auto no-scrollbar bg-slate-200/70 p-1.5 rounded-2xl text-xs" role="tablist">
-                                <button type="button" id="ctab-btn-personal" role="tab" aria-selected="true" onclick="switchCustomerProfileTab('personal')" class="py-2 px-4 rounded-xl font-semibold bg-white text-slate-900 shadow-sm whitespace-nowrap">A. Personal Information</button>
-                                <button type="button" id="ctab-btn-summary" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('summary')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">B. Credit Summary</button>
-                                <button type="button" id="ctab-btn-loans" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('loans')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">C. Loans (0)</button>
+                                <button type="button" id="ctab-btn-personal" role="tab" aria-selected="true" onclick="switchCustomerProfileTab('personal')" class="py-2 px-4 rounded-xl font-semibold bg-white text-slate-900 shadow-sm whitespace-nowrap">A. Información Personal</button>
+                                <button type="button" id="ctab-btn-summary" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('summary')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">B. Resumen Crediticio</button>
+                                <button type="button" id="ctab-btn-loans" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('loans')" class="lending-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">C. Préstamos (0)</button>
                                 <button type="button" id="ctab-btn-broker" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('broker')" class="broker-only-ui py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">Broker (0)</button>
-                                <button type="button" id="ctab-btn-interactions" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('interactions')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">D. Interactions & Notes</button>
-                                <button type="button" id="ctab-btn-documents" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('documents')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">E. Documents (KYC)</button>
+                                <button type="button" id="ctab-btn-interactions" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('interactions')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">D. Interacciones y Notas</button>
+                                <button type="button" id="ctab-btn-documents" role="tab" aria-selected="false" onclick="switchCustomerProfileTab('documents')" class="py-2 px-4 rounded-xl font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap">E. Documentos (KYC)</button>
                             </div>
 
                             <!-- TAB A: PERSONAL / CORPORATE INFORMATION -->
                             <div id="ctab-panel-personal" class="fintech-card p-5 bg-white space-y-5">
                                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div>
-                                        <h3 class="text-sm font-bold text-slate-900" id="cust-info-heading">Registered Borrower Information</h3>
-                                        <p class="text-[11px] text-slate-500">Live record</p>
+                                        <h3 class="text-sm font-bold text-slate-900" id="cust-info-heading">Información Registrada del Cliente</h3>
+                                        <p class="text-[11px] text-slate-500">Registro en vivo</p>
                                     </div>
-                                    <span id="detail-verification-badge" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">PENDING_VERIFICATION</span>
+                                    <span id="detail-verification-badge" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">VERIFICACIÓN PENDIENTE</span>
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Customer Number (Immutable)</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Número de Cliente (Inmutable)</p>
                                         <p id="det-customer-number" class="font-bold text-slate-900 mt-1 font-mono">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Full Legal Name / Razón Social</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Nombre Completo / Razón Social</p>
                                         <p id="det-full-name" class="font-bold text-slate-900 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Date of Birth / Incorporation</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Fecha de Nacimiento / Constitución</p>
                                         <p id="det-dob" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Primary Phone Number</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Teléfono Principal</p>
                                         <p id="det-phone-primary" class="font-bold text-slate-900 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Additional Phone Number</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Teléfono Adicional</p>
                                         <p id="det-phone-secondary" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Email Address</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Correo Electrónico</p>
                                         <p id="det-email" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="sm:col-span-2 lg:col-span-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Full Residential / Fiscal Address</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Domicilio Residencial / Fiscal</p>
                                         <p id="det-address" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Employment / Activity Status</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Estatus Laboral / Actividad</p>
                                         <p id="det-emp-status" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Employer or Business Name</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Empresa o Negocio</p>
                                         <p id="det-employer" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Occupation / Industry</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Ocupación / Giro</p>
                                         <p id="det-occupation" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="sm:col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Employment / Business Address</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Domicilio Laboral / Comercial</p>
                                         <p id="det-emp-address" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Customer Since & Tax ID (RFC)</p>
+                                        <p class="text-[10px] font-bold text-slate-400 uppercase">Cliente Desde y RFC</p>
                                         <p id="det-since-rfc" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
                                     <div id="det-curp-card" class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -1220,18 +1221,18 @@
                                 </div>
 
                                 <div id="det-business-block" class="hidden pt-4 border-t border-slate-200 space-y-3">
-                                    <h4 class="text-xs font-bold text-blue-700 uppercase tracking-wider">Corporate / Business Borrower Details (Persona Moral)</h4>
+                                    <h4 class="text-xs font-bold text-blue-700 uppercase tracking-wider">Datos de Cliente Corporativo (Persona Moral)</h4>
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                                         <div class="p-3 rounded-xl bg-blue-50/40 border border-blue-200/60">
-                                            <p class="text-[10px] font-bold text-slate-500 uppercase">Trade Name (Nombre Comercial)</p>
+                                            <p class="text-[10px] font-bold text-slate-500 uppercase">Nombre Comercial</p>
                                             <p id="det-trade-name" class="font-bold text-slate-900 mt-1">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-blue-50/40 border border-blue-200/60">
-                                            <p class="text-[10px] font-bold text-slate-500 uppercase">Authorized Legal Representative</p>
+                                            <p class="text-[10px] font-bold text-slate-500 uppercase">Representante Legal Autorizado</p>
                                             <p id="det-legal-rep" class="font-bold text-slate-900 mt-1">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-blue-50/40 border border-blue-200/60">
-                                            <p class="text-[10px] font-bold text-slate-500 uppercase">Corporate Tax ID (RFC)</p>
+                                            <p class="text-[10px] font-bold text-slate-500 uppercase">RFC Corporativo</p>
                                             <p id="det-corp-rfc" class="font-bold text-slate-900 mt-1">—</p>
                                         </div>
                                     </div>
@@ -2504,13 +2505,13 @@
                         <div id="comm-error-box" role="alert" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
 
                         <!-- Single Prominent Minimalist KPI: Dinero en el aire -->
-                        <div class="rounded-2xl bg-white border border-slate-200 px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+                        <div class="rounded-2xl bg-white border border-slate-200 px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 sm:gap-5">
                             <div>
                                 <p class="text-xs font-medium text-slate-500">Dinero en el aire</p>
-                                <p id="comm-kpi-open-pipeline" class="text-3xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">$0.00 MXN</p>
+                                <p id="comm-kpi-open-pipeline" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">$0.00 MXN</p>
                                 <p id="comm-kpi-open-sub" class="text-xs text-slate-500 mt-1">0 cotizaciones abiertas (Cotizado y Seguimiento)</p>
                             </div>
-                            <div class="grid grid-cols-4 gap-4 sm:gap-6 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-6">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-6">
                                 <div>
                                     <p class="text-[11px] font-medium text-slate-500">Cotizado</p>
                                     <p id="comm-kpi-quoted" class="text-lg font-semibold text-slate-900 tabular-nums mt-0.5">0</p>
@@ -2530,16 +2531,15 @@
                             </div>
                         </div>
 
-                        <!-- Filters & Search -->
+                        <!-- Filters & Search (Client-Side Fast Filter) -->
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                            <div class="flex flex-wrap items-center gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar cotizaciones por estatus">
                                 <button type="button" id="comm-filter-all" onclick="setCommerceStatusFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition">Todas (<span id="comm-cnt-all">0</span>)</button>
-                                <button type="button" id="comm-filter-quoted" onclick="setCommerceStatusFilter('quoted')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Cotizado (<span id="comm-cnt-quoted">0</span>)</button>
-                                <button type="button" id="comm-filter-follow_up" onclick="setCommerceStatusFilter('follow_up')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Seguimiento (<span id="comm-cnt-follow_up">0</span>)</button>
-                                <button type="button" id="comm-filter-closed_won" onclick="setCommerceStatusFilter('closed_won')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Ganado (<span id="comm-cnt-closed_won">0</span>)</button>
-                                <button type="button" id="comm-filter-closed_lost" onclick="setCommerceStatusFilter('closed_lost')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Perdido (<span id="comm-cnt-closed_lost">0</span>)</button>
+                                <button type="button" id="comm-filter-open" onclick="setCommerceStatusFilter('open')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Abiertas (<span id="comm-cnt-open">0</span>)</button>
+                                <button type="button" id="comm-filter-closed_won" onclick="setCommerceStatusFilter('closed_won')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Ganadas (<span id="comm-cnt-closed_won">0</span>)</button>
+                                <button type="button" id="comm-filter-closed_lost" onclick="setCommerceStatusFilter('closed_lost')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Perdidas (<span id="comm-cnt-closed_lost">0</span>)</button>
                             </div>
-                            <input type="text" id="comm-quote-search" oninput="debounceCommerceQuoteSearch()" placeholder="Buscar folio, contacto o nota..." class="w-full sm:w-64 fintech-input bg-white rounded-xl px-3.5 py-1.5 text-xs">
+                            <input type="text" id="comm-quote-search" oninput="debounceCommerceQuoteSearch()" placeholder="Buscar por contacto o folio (COT-XXXXX)..." class="w-full sm:w-72 fintech-input bg-white rounded-xl px-3.5 py-1.5 text-xs">
                         </div>
 
                         <!-- Clean Quotes Table -->
@@ -2894,157 +2894,160 @@
         <!-- ================================================================= -->
 
         <!-- LEAD CREATE / EDIT MODAL -->
-        <div id="lead-form-modal" role="dialog" aria-modal="true" aria-labelledby="lead-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-3xl p-6 w-full max-w-[620px] max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div>
-                        <h3 id="lead-modal-title" class="font-bold text-slate-900 text-base">Register New Lead</h3>
-                        <p class="text-[11px] text-slate-500">Assigns a unique <code>LD-XXXXX</code> identifier and checks active duplicate phones</p>
+        <div id="lead-form-modal" role="dialog" aria-modal="true" aria-labelledby="lead-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-3 sm:p-4 no-print">
+            <div class="bg-white rounded-3xl w-full max-w-[620px] max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">
+                    <div class="min-w-0">
+                        <h3 id="lead-modal-title" class="font-bold text-slate-900 text-base">Registrar Nuevo Prospecto</h3>
+                        <p class="text-[11px] text-slate-500">Asigna un identificador único <code>LD-XXXXX</code> y verifica teléfonos duplicados activos</p>
                     </div>
-                    <button type="button" onclick="closeLeadFormModal()" class="h-8 w-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
+                    <button type="button" onclick="closeLeadFormModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">✕</button>
                 </div>
 
-                <div id="lead-form-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
-                <div id="lead-dup-phone-alert" role="alert" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-2">
-                    <p id="lead-dup-phone-msg" class="font-semibold leading-snug"></p>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <button type="button" id="lead-dup-phone-quote-btn" onclick="useDuplicateContactAndQuote()" class="py-1.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-sm">
-                            Usar y cotizar con este contacto
-                        </button>
-                    </div>
-                </div>
+                <form id="lead-form" onsubmit="handleLeadFormSubmit(event)" class="flex-1 overflow-y-auto flex flex-col text-xs">
+                    <div class="p-4 sm:p-6 space-y-4 flex-1">
+                        <div id="lead-form-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+                        <div id="lead-dup-phone-alert" role="alert" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-2">
+                            <p id="lead-dup-phone-msg" class="font-semibold leading-snug"></p>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <button type="button" id="lead-dup-phone-quote-btn" onclick="useDuplicateContactAndQuote()" class="py-1.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition shadow-sm">
+                                    Usar y cotizar con este contacto
+                                </button>
+                            </div>
+                        </div>
 
-                <form id="lead-form" onsubmit="handleLeadFormSubmit(event)" class="space-y-4 text-xs">
-                    <!-- SECTION 1: IDENTITY -->
+                        <!-- SECTION 1: IDENTIDAD -->
                     <div class="space-y-3">
-                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Identity</h4>
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Identidad</h4>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div class="sm:col-span-2">
-                                <label for="lf-entity-type" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Entity Type *</label>
+                                <label for="lf-entity-type" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tipo de Persona *</label>
                                 <select id="lf-entity-type" onchange="toggleLeadModalEntityFields()" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                    <option value="INDIVIDUAL">Individual (Persona Física)</option>
-                                    <option value="BUSINESS">Business (Persona Moral)</option>
+                                    <option value="INDIVIDUAL">Persona Física (Individual)</option>
+                                    <option value="BUSINESS">Persona Moral (Empresa)</option>
                                 </select>
                             </div>
 
                             <div id="lf-individual-name-group" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label for="lf-first-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">First Name *</label>
-                                    <input type="text" id="lf-first-name" required maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="First name">
+                                    <label for="lf-first-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Nombre *</label>
+                                    <input type="text" id="lf-first-name" required maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Primer nombre">
                                 </div>
                                 <div>
-                                    <label for="lf-middle-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Middle Name</label>
-                                    <input type="text" id="lf-middle-name" maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional">
+                                    <label for="lf-middle-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Segundo Nombre</label>
+                                    <input type="text" id="lf-middle-name" maxlength="50" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Opcional">
                                 </div>
                                 <div>
-                                    <label for="lf-last-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Last Name *</label>
-                                    <input type="text" id="lf-last-name" required maxlength="75" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Last name(s)">
+                                    <label for="lf-last-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Apellidos *</label>
+                                    <input type="text" id="lf-last-name" required maxlength="75" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Apellidos">
                                 </div>
                                 <p id="lf-legacy-name-hint" class="hidden sm:col-span-3 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></p>
                             </div>
 
                             <div id="lf-business-name-group" class="hidden sm:col-span-2">
-                                <label for="lf-full-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Legal Entity Name (Razón Social) *</label>
-                                <input type="text" id="lf-full-name" minlength="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Legal entity name">
+                                <label for="lf-full-name" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Denominación o Razón Social *</label>
+                                <input type="text" id="lf-full-name" minlength="3" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Nombre o Razón Social">
                             </div>
 
                             <div id="lf-business-group" class="hidden sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-blue-50/50 border border-blue-200/70">
                                 <div>
-                                    <label for="lf-legal-rep" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Legal Representative</label>
-                                    <input type="text" id="lf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Authorized representative">
+                                    <label for="lf-legal-rep" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Representante Legal</label>
+                                    <input type="text" id="lf-legal-rep" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Representante legal autorizado">
                                 </div>
                                 <div>
-                                    <label for="lf-trade-name" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Trade Name (Nombre Comercial)</label>
-                                    <input type="text" id="lf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Commercial name">
+                                    <label for="lf-trade-name" class="block text-[11px] font-bold text-blue-800 uppercase mb-1">Nombre Comercial</label>
+                                    <input type="text" id="lf-trade-name" class="w-full fintech-input bg-white rounded-xl p-2.5 text-xs" placeholder="Nombre comercial">
                                 </div>
                             </div>
 
                             <div id="lf-curp-group">
-                                <label for="lf-curp" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
-                                <input type="text" id="lf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
+                                <label for="lf-curp" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">CURP (Opcional)</label>
+                                <input type="text" id="lf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="CURP opcional de 18 caracteres">
                             </div>
                             <div>
-                                <label for="lf-rfc" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tax ID (RFC) (Optional)</label>
-                                <input type="text" id="lf-rfc" maxlength="20" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional RFC">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- SECTION 2: CONTACT INFORMATION -->
-                    <div class="border-t border-slate-100 pt-3 space-y-3">
-                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Contact Information</h4>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label for="lf-phone" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Primary Phone Number *</label>
-                                <input type="text" id="lf-phone" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="10-digit phone (e.g., 55 1234 5678)">
-                            </div>
-                            <div>
-                                <label for="lf-email" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Email Address</label>
-                                <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="prospect@email.com">
+                                <label for="lf-rfc" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">RFC (Opcional)</label>
+                                <input type="text" id="lf-rfc" maxlength="20" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="RFC opcional">
                             </div>
                         </div>
                     </div>
 
-                    <!-- SECTION 3: COMMERCIAL & QUALIFICATION -->
+                    <!-- SECTION 2: INFORMACIÓN DE CONTACTO -->
                     <div class="border-t border-slate-100 pt-3 space-y-3">
-                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Commercial &amp; Qualification</h4>
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Información de Contacto</h4>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="lf-source" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Lead Source *</label>
+                                <label for="lf-phone" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Teléfono Principal *</label>
+                                <input type="text" id="lf-phone" required class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Teléfono a 10 dígitos (ej. 661-116-5042)">
+                            </div>
+                            <div>
+                                <label for="lf-email" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Correo Electrónico</label>
+                                <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="prospecto@correo.com">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 3: COMERCIAL Y SEGUIMIENTO -->
+                    <div class="border-t border-slate-100 pt-3 space-y-3">
+                        <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Comercial y Seguimiento</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="lf-source" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Origen del Prospecto *</label>
                                 <select id="lf-source" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                    <option value="DIRECT_OUTREACH">DIRECT_OUTREACH</option>
-                                    <option value="REFERRAL">REFERRAL</option>
-                                    <option value="INBOUND_CALL">INBOUND_CALL</option>
-                                    <option value="CAMPAIGN">CAMPAIGN</option>
-                                    <option value="WEBSITE">WEBSITE</option>
-                                    <option value="REPEAT_BORROWER">REPEAT_BORROWER</option>
-                                    <option value="OTHER">OTHER</option>
+                                    <option value="DIRECT_OUTREACH">Contacto Directo</option>
+                                    <option value="REFERRAL">Referido</option>
+                                    <option value="INBOUND_CALL">Llamada Entrante</option>
+                                    <option value="CAMPAIGN">Campaña</option>
+                                    <option value="WEBSITE">Sitio Web</option>
+                                    <option value="REPEAT_BORROWER">Cliente Recurrente</option>
+                                    <option value="OTHER">Otro</option>
                                 </select>
                             </div>
                             <div>
-                                <label for="lf-priority" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Priority *</label>
+                                <label for="lf-priority" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Prioridad *</label>
                                 <select id="lf-priority" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                    <option value="MEDIUM">MEDIUM</option>
-                                    <option value="HIGH">HIGH</option>
-                                    <option value="LOW">LOW</option>
+                                    <option value="MEDIUM">Media</option>
+                                    <option value="HIGH">Alta</option>
+                                    <option value="LOW">Baja</option>
                                 </select>
                             </div>
                             <div id="lf-financial-fields-wrap" class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label for="lf-product" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Product Interest</label>
+                                    <label for="lf-product" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Producto de Interés</label>
                                     <select id="lf-product" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                         <option value="General">General</option>
-                                        <option value="Personal Loan">Personal Loan</option>
-                                        <option value="Business Loan">Business Loan</option>
+                                        <option value="Personal Loan">Préstamo Personal</option>
+                                        <option value="Business Loan">Préstamo Empresarial</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label for="lf-amount-pesos" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Requested Amount (MXN Pesos)</label>
+                                    <label for="lf-amount-pesos" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Monto Solicitado (Pesos MXN)</label>
                                     <input type="number" id="lf-amount-pesos" min="0" step="100" placeholder="0.00" class="w-full fintech-input rounded-xl p-2.5 text-xs font-bold">
                                 </div>
                             </div>
                             <div>
-                                <label for="lf-followup" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Date/Time</label>
+                                <label for="lf-followup" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Fecha/Hora de Próximo Seguimiento</label>
                                 <input type="datetime-local" id="lf-followup" class="w-full fintech-input rounded-xl p-2.5 text-xs">
                             </div>
                             <div>
-                                <label for="lf-followup-type" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Next Follow-up Activity</label>
+                                <label for="lf-followup-type" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tipo de Próxima Actividad</label>
                                 <select id="lf-followup-type" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
-                                    <option value="CALL">Phone Call</option>
-                                    <option value="MEETING">In-Person Appointment</option>
+                                    <option value="CALL">Llamada Telefónica</option>
+                                    <option value="MEETING">Cita en Persona</option>
                                 </select>
                             </div>
                             <div class="sm:col-span-2">
-                                <label for="lf-notes" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Initial Qualification Notes</label>
-                                <textarea id="lf-notes" rows="2" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Context, credit need, or referral details..."></textarea>
+                                <label for="lf-notes" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Notas Iniciales</label>
+                                <textarea id="lf-notes" rows="2" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Contexto, necesidad comercial o detalles del referido..."></textarea>
                             </div>
                         </div>
                     </div>
 
-                    <div class="sticky bottom-0 bg-white border-t border-slate-100 pt-3 pb-1 z-10 flex flex-wrap justify-end gap-2">
-                        <button type="button" onclick="closeLeadFormModal()" class="nura-btn-secondary py-2.5 px-4 rounded-xl text-xs">Cancel</button>
+                    </div>
+
+                    <div class="sticky bottom-0 bg-white border-t border-slate-100 px-4 sm:px-6 py-3.5 z-10 flex flex-wrap justify-end gap-2 shrink-0">
+                        <button type="button" onclick="closeLeadFormModal()" class="nura-btn-secondary py-2.5 px-4 rounded-xl text-xs">Cancelar</button>
                         <button type="button" id="lf-submit-quote-btn" onclick="submitLeadAndQuote()" class="commerce-only-ui hidden py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold text-xs transition">Guardar y cotizar</button>
-                        <button type="submit" id="lf-submit-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs">Save Lead</button>
+                        <button type="submit" id="lf-submit-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs">Guardar Prospecto</button>
                     </div>
                 </form>
             </div>
@@ -4781,7 +4784,7 @@
                         <h3 id="dq-result-modal-title" class="font-bold text-slate-900 text-base">Registrar resultado</h3>
                         <p id="dq-res-target-label" class="text-[11px] text-slate-500 mt-0.5"></p>
                     </div>
-                    <button type="button" onclick="closeDailyQueueResultModal()" aria-label="Close" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
+                    <button type="button" onclick="closeDailyQueueResultModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="dq-result-form" onsubmit="handleDailyQueueResultSubmit(event)" class="p-6 space-y-4 text-xs">
                     <input type="hidden" id="dq-res-entity-type">
@@ -4811,15 +4814,15 @@
                             <label for="dq-res-stage" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Etapa del prospecto (opcional)</label>
                             <select id="dq-res-stage" onchange="syncDailyQueueResultStageUI()" class="w-full fintech-input rounded-xl px-3 py-2.5 text-xs">
                                 <option value="">Mantener etapa actual</option>
-                                <option value="NEW">NEW</option>
-                                <option value="CONTACT_ATTEMPTED">CONTACT_ATTEMPTED</option>
-                                <option value="CONTACTED">CONTACTED</option>
-                                <option value="QUALIFIED">QUALIFIED</option>
-                                <option value="APPLICATION_STARTED">APPLICATION_STARTED</option>
-                                <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                                <option value="APPROVED">APPROVED</option>
-                                <option value="NURTURE">NURTURE</option>
-                                <option value="LOST">LOST (Cerrado perdido)</option>
+                                <option value="NEW">Nuevo</option>
+                                <option value="CONTACT_ATTEMPTED">Intento de contacto</option>
+                                <option value="CONTACTED">Contactado</option>
+                                <option value="QUALIFIED">Calificado</option>
+                                <option value="APPLICATION_STARTED">Solicitud iniciada</option>
+                                <option value="UNDER_REVIEW">En revisión</option>
+                                <option value="APPROVED">Aprobado</option>
+                                <option value="NURTURE">En seguimiento</option>
+                                <option value="LOST">Descartado (Cerrado perdido)</option>
                             </select>
                         </div>
 
@@ -4890,14 +4893,14 @@
 
         <!-- NURA COMMERCE: NUEVA COTIZACION MODAL (MINIMALISTA) -->
         <div id="commerce-quote-modal" role="dialog" aria-modal="true" aria-labelledby="commerce-quote-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-3 sm:p-4 no-print">
-            <div class="bg-white rounded-2xl w-full max-w-[680px] max-h-[92vh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div class="bg-white rounded-2xl w-full max-w-[680px] max-h-[92dvh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
+                <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
                     <h3 id="commerce-quote-modal-title" class="font-bold text-slate-900 text-base tracking-tight">Nueva Cotización</h3>
                     <button type="button" onclick="closeCommerceQuoteModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">✕</button>
                 </div>
 
                 <form id="cq-form" onsubmit="handleCommerceQuoteSubmit(event)" class="flex-1 overflow-y-auto flex flex-col">
-                    <div class="p-6 space-y-4 flex-1 text-xs">
+                    <div class="p-4 sm:p-6 space-y-4 flex-1 text-xs">
                         <div id="cq-error" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
 
                         <!-- Contact Kind Segmented Selector (Prospecto | Cliente) -->
@@ -4923,7 +4926,7 @@
                                 <button type="button" onclick="addCommerceQuoteLine()" class="text-[11px] font-medium text-brand-600 hover:text-brand-700 transition">+ Concepto libre</button>
                             </div>
                             <div class="flex gap-2">
-                                <select id="cq-catalog-picker" class="flex-1 fintech-input bg-white rounded-xl px-3 py-2 text-xs"></select>
+                                <select id="cq-catalog-picker" class="flex-1 min-w-0 fintech-input bg-white rounded-xl px-3 py-2 text-xs"></select>
                                 <button type="button" onclick="addCommerceQuoteLineFromCatalog()" class="py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs shrink-0 transition">
                                     + Agregar
                                 </button>
@@ -4966,7 +4969,7 @@
                         </div>
                     </div>
 
-                    <div class="sticky bottom-0 bg-white border-t border-slate-100 px-6 py-3.5 flex items-center justify-end gap-2 shrink-0">
+                    <div class="sticky bottom-0 bg-white border-t border-slate-100 px-4 sm:px-6 py-3.5 flex items-center justify-end gap-2 shrink-0">
                         <button type="button" onclick="closeCommerceQuoteModal()" class="py-2 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-xs transition">Cancelar</button>
                         <button type="submit" id="cq-submit-btn" class="btn-primary py-2 px-5 rounded-xl text-xs shadow-sm">Crear Cotización</button>
                     </div>
@@ -5070,8 +5073,8 @@
 
         <!-- WHATSAPP 3-EVENT PREPARE / OPEN / CONFIRM MODAL (COMMERCE + TU DIA) -->
         <div id="whatsapp-prepare-modal" role="dialog" aria-modal="true" aria-labelledby="wap-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[110] hidden flex items-center justify-center p-3 sm:p-4 no-print">
-            <div class="bg-white rounded-2xl w-full max-w-[560px] max-h-[92vh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div class="bg-white rounded-2xl w-full max-w-[560px] max-h-[92dvh] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
+                <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
                     <div class="min-w-0">
                         <h3 id="wap-title" class="font-bold text-slate-900 text-base">Preparar envío por WhatsApp</h3>
                         <p id="wap-subtitle" class="text-[11px] text-slate-500 mt-0.5 truncate"></p>
@@ -5079,7 +5082,7 @@
                     <button type="button" onclick="closeWhatsAppPrepareModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">✕</button>
                 </div>
 
-                <div class="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+                <div class="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs">
                     <div id="wap-created-banner" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold"></div>
                     <div id="wap-no-phone-warn" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
                         Este contacto no tiene un teléfono válido registrado para abrir WhatsApp. Puedes copiar el mensaje o actualizar el teléfono primero.
@@ -5099,15 +5102,15 @@
                     </p>
                 </div>
 
-                <div class="px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-2">
                         <button type="button" id="wap-print-btn" onclick="handleWhatsAppPrintQuoteClick()" class="hidden py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
                             Imprimir / PDF
                         </button>
                     </div>
                     <div class="flex items-center gap-2 flex-wrap justify-end">
-                        <button type="button" onclick="closeWhatsAppPrepareModal()" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 font-medium text-xs transition">
-                            Cerrar
+                        <button type="button" id="wap-copy-btn" onclick="handleWhatsAppCopyMessageClick()" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
+                            Copiar mensaje
                         </button>
                         <button type="button" id="wap-open-btn" onclick="handleWhatsAppOpenClick()" class="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm">
                             Abrir WhatsApp
@@ -5194,18 +5197,18 @@
 
     <script src="/static/js/00-ui-kit.js?v=20261206-disp1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261206-sim2"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261209-pd2"></script>
     <script src="/static/js/03-core-auth.js?v=20261206-sim1"></script>
-    <script src="/static/js/04-platform.js?v=20261206-sim3"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261208-d1"></script>
-    <script src="/static/js/06-leads.js?v=20261208-d1"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261206-sim2"></script>
+    <script src="/static/js/04-platform.js?v=20261209-pd1"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=20261209-pd2"></script>
+    <script src="/static/js/06-leads.js?v=20261209-pd2"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261209-pd1"></script>
     <script src="/static/js/08-team-assistant.js?v=20261128-uxa"></script>
     <script src="/static/js/09-extensions.js?v=20261206-sim2"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261206-disp1"></script>
-    <script src="/static/js/12-daily-queue.js?v=20261208-d1"></script>
-    <script src="/static/js/13-commerce.js?v=20261208-d1"></script>
+    <script src="/static/js/12-daily-queue.js?v=20261209-pd3"></script>
+    <script src="/static/js/13-commerce.js?v=20261209-pd2"></script>
 </body>
 </html>
