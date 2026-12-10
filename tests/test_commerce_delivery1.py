@@ -680,3 +680,183 @@ def test_05_zero_migrations_019_head_and_quote_pdf_print_rules():
     css_src = (REPO_ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
     assert ".print-commerce-quote-table tfoot { display: table-row-group !important; }" in css_src
 
+
+def test_06_a1_qualified_zero_amount_allowed_in_commerce_rejected_in_lending(d1_env):
+    """A1: QUALIFIED+ with $0 amount succeeds in CORE+COMMERCE and keeps 422 guard in CORE+LENDING."""
+    SessionLocal = d1_env["SessionLocal"]
+    db = SessionLocal()
+    try:
+        default_org = db.query(TenantModel).filter(TenantModel.slug == "default-org").one()
+        lending_user = UserModel(
+            tenant_id=default_org.id,
+            email="lending.owner@default.mx",
+            full_name="Lending Owner",
+            password_hash=main.pwd_context.hash("StrongPass123!"),
+            role="OWNER_ADMIN",
+            is_superadmin=False,
+            is_active=True,
+        )
+        db.add(lending_user)
+        db.commit()
+    finally:
+        db.close()
+
+    c_comm, h_comm = _login("ventas@tallernorte.mx")
+    c_lend, h_lend = _login("lending.owner@default.mx")
+
+    # 1. CORE + COMMERCE (no LENDING): create with $0, PATCH to QUALIFIED -> 200 OK; daily queue -> 200 OK
+    r_c_lead = c_comm.post(
+        "/api/leads",
+        json={"first_name": "Valeria", "last_name": "Comercial", "phone_primary": "5588001122"},
+        headers=h_comm,
+    )
+    assert r_c_lead.status_code == 200, r_c_lead.text
+    c_lead_id = r_c_lead.json()["id"]
+    assert r_c_lead.json()["requested_amount_cents"] == 0
+
+    r_c_qual = c_comm.patch(
+        f"/api/leads/{c_lead_id}",
+        json={"stage": "QUALIFIED"},
+        headers=h_comm,
+    )
+    assert r_c_qual.status_code == 200, r_c_qual.text
+    assert r_c_qual.json()["stage"] == "QUALIFIED"
+
+    r_c_dq = c_comm.post(
+        f"/api/daily-queue/lead/{c_lead_id}/result",
+        json={
+            "note": "Prospecto calificado comercialmente sin monto de credito",
+            "channel": "call",
+            "stage": "QUALIFIED",
+            "next_action_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+        },
+        headers=h_comm,
+    )
+    assert r_c_dq.status_code == 200, r_c_dq.text
+    assert r_c_dq.json()["stage"] == "QUALIFIED"
+
+    # Also creating directly in QUALIFIED with $0 succeeds in CORE + COMMERCE
+    r_c_direct = c_comm.post(
+        "/api/leads",
+        json={"first_name": "Directo", "last_name": "Comercial", "phone_primary": "5588001133", "stage": "QUALIFIED"},
+        headers=h_comm,
+    )
+    assert r_c_direct.status_code == 200, r_c_direct.text
+    assert r_c_direct.json()["stage"] == "QUALIFIED"
+
+    # 2. CORE + LENDING (default-org): $0 amount MUST still be rejected with 422 on create, PATCH, and daily queue
+    r_l_direct = c_lend.post(
+        "/api/leads",
+        json={"first_name": "Directo", "last_name": "Credito", "phone_primary": "5588002211", "stage": "QUALIFIED"},
+        headers=h_lend,
+    )
+    assert r_l_direct.status_code == 422, r_l_direct.text
+
+    r_l_lead = c_lend.post(
+        "/api/leads",
+        json={"first_name": "Mateo", "last_name": "Credito", "phone_primary": "5588002222"},
+        headers=h_lend,
+    )
+    assert r_l_lead.status_code == 200, r_l_lead.text
+    l_lead_id = r_l_lead.json()["id"]
+
+    r_l_patch = c_lend.patch(
+        f"/api/leads/{l_lead_id}",
+        json={"stage": "QUALIFIED"},
+        headers=h_lend,
+    )
+    assert r_l_patch.status_code == 422, r_l_patch.text
+
+    r_l_dq = c_lend.post(
+        f"/api/daily-queue/lead/{l_lead_id}/result",
+        json={
+            "note": "Intento calificar sin monto en LENDING",
+            "channel": "call",
+            "stage": "QUALIFIED",
+            "next_action_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(),
+        },
+        headers=h_lend,
+    )
+    assert r_l_dq.status_code == 422, r_l_dq.text
+
+
+def test_07_b4_daily_queue_preserves_last_note_when_whatsapp_prepared_abandoned(d1_env):
+    """B4: Abandoned whatsapp_prepared must never overwrite a real follow-up note or quote.notes in Tu Dia."""
+    c_a, h_a = _login("ventas@tallernorte.mx")
+    lead_id = c_a.post(
+        "/api/leads",
+        json={"first_name": "Elena", "last_name": "Negociacion", "phone_primary": "5577112233"},
+        headers=h_a,
+    ).json()["id"]
+
+    due_now = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    initial_terms = "Entrega en 48 horas con instalacion incluida."
+    q1 = c_a.post(
+        "/api/commerce/quotes",
+        json={
+            "lead_id": lead_id,
+            "next_action_at": due_now,
+            "notes": initial_terms,
+            "items": [{"description": "Kit Solar Basico", "quantity": 1, "unit_price": 8500}],
+        },
+        headers=h_a,
+    )
+    assert q1.status_code == 201, q1.text
+    q1_id = q1.json()["id"]
+
+    # 1. Abandon whatsapp_prepared right after creation -> Tu Dia still shows quote.notes, NOT WhatsApp template
+    r_prep_1 = c_a.post(
+        f"/api/commerce/quotes/{q1_id}/whatsapp-events",
+        json={"event": "whatsapp_prepared"},
+        headers=h_a,
+    )
+    assert r_prep_1.status_code == 200, r_prep_1.text
+
+    dq1 = c_a.get("/api/daily-queue").json()
+    deal1 = next(it for it in dq1["due_today"] if it["entity_type"] == "deal" and it["entity_id"] == q1_id)
+    assert deal1["last_note"] == initial_terms
+
+    # 2. Record a real negotiation follow-up note, then abandon another whatsapp_prepared
+    negotiation_note = "Pide 5% de descuento si cierra hoy antes de las 5pm"
+    r_res = c_a.post(
+        f"/api/daily-queue/deal/{q1_id}/result",
+        json={
+            "note": negotiation_note,
+            "channel": "call",
+            "stage": "follow_up",
+            "next_action_at": due_now,
+        },
+        headers=h_a,
+    )
+    assert r_res.status_code == 200, r_res.text
+
+    r_prep_2 = c_a.post(
+        f"/api/commerce/quotes/{q1_id}/whatsapp-events",
+        json={"event": "whatsapp_prepared", "message": "Mensaje borrador abandonado"},
+        headers=h_a,
+    )
+    assert r_prep_2.status_code == 200, r_prep_2.text
+
+    dq2 = c_a.get("/api/daily-queue").json()
+    deal2 = next(it for it in dq2["due_today"] if it["entity_type"] == "deal" and it["entity_id"] == q1_id)
+    assert deal2["last_note"] == negotiation_note
+
+
+def test_08_block_a_b_frontend_structure_contracts():
+    """Verify A3 modal Escape handlers, B1 sidebar catalog, B2 mobile COMMERCE bar, and B3 quote duplication."""
+    ui_kit_js = (REPO_ROOT / "static" / "js" / "00-ui-kit.js").read_text(encoding="utf-8")
+    assert "'whatsapp-prepare-modal': 'closeWhatsAppPrepareModal'" in ui_kit_js
+    assert "'commerce-won-convert-modal': 'closeCommerceWonConvertModal'" in ui_kit_js
+    assert "'daily-queue-result-modal': 'closeDailyQueueResultModal'" in ui_kit_js
+
+    index_html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'id="side-btn-commerce-catalog"' in index_html
+    assert 'id="btn-daily-queue"' in index_html
+    assert 'id="btn-commerce"' in index_html
+    assert 'id="team-reset-link-box"' in index_html
+
+    commerce_js = (REPO_ROOT / "static" / "js" / "13-commerce.js").read_text(encoding="utf-8")
+    assert "async function duplicateCommerceQuote(" in commerce_js
+    assert "function openCommerceCatalogFromNav()" in commerce_js
+
+

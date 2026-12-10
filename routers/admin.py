@@ -1,13 +1,18 @@
 import json
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from core.config import VALID_ROLES, logger, pwd_context
-from core.security import get_client_ip, mask_email_for_audit
+from core.schema_guard import is_auth_security_schema_ready
+from core.security import get_client_ip, hash_token, mask_email_for_audit
 from dependencies.auth import require_roles, verify_csrf
 from dependencies.db import get_db
-from models import AuditLogModel, SessionModel, UserModel
+from models import AuditLogModel, PasswordResetTokenModel, SessionModel, UserModel
 from schemas.auth import UserRegister, UserUpdateByAdmin
 from services.audit import record_audit_event
 
@@ -164,6 +169,100 @@ def update_team_user(
         db.rollback()
         logger.error(f"User update failed: {type(e).__name__}")
         raise HTTPException(status_code=500, detail="Could not update user.")
+
+
+@router.post("/api/admin/users/{target_user_id}/reset-password", dependencies=[Depends(verify_csrf)])
+def admin_issue_password_reset_link(
+    target_user_id: int,
+    request: Request,
+    admin: UserModel = Depends(require_roles("OWNER_ADMIN")),
+    db: Session = Depends(get_db)
+):
+    """OWNER_ADMIN assisted password reset (tenant-isolated, reuses PasswordResetTokenModel)."""
+    ip = get_client_ip(request)
+    if not is_auth_security_schema_ready(db):
+        raise HTTPException(status_code=503, detail="Password recovery service is not active yet.")
+
+    now_utc = datetime.now(timezone.utc)
+    expires_in_minutes = 30
+    expires_at = now_utc + timedelta(minutes=expires_in_minutes)
+
+    try:
+        target = (
+            db.query(UserModel)
+            .filter(UserModel.id == target_user_id, UserModel.tenant_id == admin.tenant_id)
+            .with_for_update()
+            .first()
+        )
+        if not target:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        if not target.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot issue a password reset link for an inactive user. Reactivate the account first."
+            )
+
+        # Invalidate all prior unconsumed reset tokens for this user so single-active constraint holds
+        db.execute(
+            text("""
+                UPDATE password_reset_tokens
+                SET used_at = :now_utc
+                WHERE user_id = :user_id
+                  AND used_at IS NULL
+            """),
+            {"now_utc": now_utc, "user_id": target.id}
+        )
+
+        raw_token = secrets.token_urlsafe(32)
+        token_hash_val = hash_token(raw_token)
+
+        db.add(PasswordResetTokenModel(
+            user_id=target.id,
+            token_hash=token_hash_val,
+            created_at=now_utc,
+            expires_at=expires_at,
+            used_at=None,
+            request_ip=ip
+        ))
+
+        revoked_sessions = (
+            db.query(SessionModel)
+            .filter(SessionModel.user_id == target.id)
+            .delete(synchronize_session=False)
+        )
+
+        record_audit_event(
+            db, "ADMIN_PASSWORD_RESET_ISSUED", "user", "SUCCESS",
+            actor=admin, resource_id=str(target.id), ip_address=ip,
+            details={
+                "target_user_id": target.id,
+                "expires_in_minutes": expires_in_minutes,
+                "sessions_revoked": revoked_sessions,
+            },
+            commit=False
+        )
+        db.commit()
+
+        base_url = os.getenv("PASSWORD_RESET_BASE_URL", "").strip().rstrip("/")
+        if not base_url:
+            base_url = f"{request.url.scheme}://{request.url.netloc}".rstrip("/")
+        reset_url = f"{base_url}/?reset_token={raw_token}"
+
+        return {
+            "user_id": target.id,
+            "email": target.email,
+            "reset_url": reset_url,
+            "expires_in_minutes": expires_in_minutes,
+            "sessions_revoked": revoked_sessions,
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Admin password reset failed: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not generate password reset link.")
 
 
 @router.get("/api/admin/audit-logs")

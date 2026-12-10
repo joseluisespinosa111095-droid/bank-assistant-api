@@ -53,12 +53,24 @@
                 document.getElementById('calllist-today-count').innerText = String(counts.today);
                 document.getElementById('calllist-upcoming-count').innerText = String(counts.upcoming);
 
+                const hasCreditVertical = Boolean(
+                    typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+                );
+                const leadColSpan = hasCreditVertical ? 8 : 6;
+                const isEsLeadList = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+
                 tbody.innerHTML = '';
                 if (!data.items || data.items.length === 0) {
-                    tbody.innerHTML = NuraUI.tableEmptyState(8, 'No leads found', {
-                        subtitle: 'Click "+ New Lead" to register a prospect.',
-                        icon: 'users'
-                    });
+                    tbody.innerHTML = NuraUI.tableEmptyState(
+                        leadColSpan,
+                        isEsLeadList ? 'Sin prospectos registrados' : 'No leads found',
+                        {
+                            subtitle: isEsLeadList
+                                ? 'Haz clic en "+ Nuevo Prospecto" para registrar uno.'
+                                : 'Click "+ New Lead" to register a prospect.',
+                            icon: 'users'
+                        }
+                    );
                 } else {
                     data.items.forEach(l => {
                         const tr = document.createElement('tr');
@@ -84,8 +96,8 @@
                                 <p class="font-medium text-slate-800">${phoneLinkHtml}</p>
                                 <p class="text-[10px] text-slate-500">${escapeHtml(tEnum(l.source))}</p>
                             </td>
-                            <td class="py-3.5 px-4 font-semibold text-slate-700">${escapeHtml(tEnum(l.product_interest))}</td>
-                            <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900">${NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents)}</td>
+                            <td class="py-3.5 px-4 font-semibold text-slate-700 ${hasCreditVertical ? '' : 'hidden module-hidden'}">${escapeHtml(tEnum(l.product_interest))}</td>
+                            <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-900 ${hasCreditVertical ? '' : 'hidden module-hidden'}">${NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents)}</td>
                             <td class="py-3.5 px-4">
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">${escapeHtml(tEnum(l.stage))}</span>
                             </td>
@@ -100,7 +112,9 @@
 
                 const startIdx = currentLeadsTotal === 0 ? 0 : (page - 1) * data.page_size + 1;
                 const endIdx = Math.min(page * data.page_size, currentLeadsTotal);
-                document.getElementById('leads-pagination-info').innerText = `Showing ${startIdx}–${endIdx} of ${currentLeadsTotal} leads`;
+                document.getElementById('leads-pagination-info').innerText = isEsLeadList
+                    ? `Mostrando ${startIdx}–${endIdx} de ${currentLeadsTotal} prospectos`
+                    : `Showing ${startIdx}–${endIdx} of ${currentLeadsTotal} leads`;
                 document.getElementById('lead-prev-btn').disabled = page <= 1;
                 document.getElementById('lead-next-btn').disabled = endIdx >= currentLeadsTotal;
             } catch (err) {
@@ -149,6 +163,9 @@
                     return;
                 }
 
+                const hasCreditVertical = Boolean(
+                    typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+                );
                 data.items.forEach(l => {
                     const card = document.createElement('div');
                     card.className = 'fintech-card p-4 bg-white space-y-3 flex flex-col justify-between';
@@ -165,10 +182,10 @@
                                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${getStageBadgeStyle(l.stage)}">${escapeHtml(tEnum(l.stage))}</span>
                                 </div>
                                 <h4 class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(l.full_name)}</h4>
-                                <p class="text-xs text-slate-600 font-medium">${phoneLinkHtml} • ${escapeHtml(tEnum(l.product_interest))}</p>
+                                <p class="text-xs text-slate-600 font-medium">${phoneLinkHtml}${hasCreditVertical ? ` • ${escapeHtml(tEnum(l.product_interest))}` : ''}</p>
                             </div>
                             <div class="text-right">
-                                <p class="text-xs font-extrabold font-mono text-slate-900">${NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents)}</p>
+                                ${hasCreditVertical ? `<p class="text-xs font-extrabold font-mono text-slate-900">${NuraFinancialEngine.formatMXNFromCents(l.requested_amount_cents)}</p>` : ''}
                                 <p class="text-[10px] text-amber-700 font-semibold mt-0.5">${escapeHtml(followStr)}</p>
                             </div>
                         </div>
@@ -216,8 +233,19 @@
                     : escapeHtml(fmtPhone || l.phone_primary || 'No Proporcionado');
                 document.getElementById('ldet-email').innerText = l.email || 'No Proporcionado';
                 document.getElementById('ldet-source').innerText = tEnum(l.source);
+                const hasCreditVertical = Boolean(
+                    typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+                );
+                document.getElementById('ldet-product-card')?.classList.toggle('hidden', !hasCreditVertical);
+                document.getElementById('ldet-product-card')?.classList.toggle('module-hidden', !hasCreditVertical);
+                document.getElementById('ldet-amount-card')?.classList.toggle('hidden', !hasCreditVertical);
+                document.getElementById('ldet-amount-card')?.classList.toggle('module-hidden', !hasCreditVertical);
                 const curpCard = document.getElementById('ldet-curp-card');
-                if (curpCard) curpCard.classList.toggle('hidden', l.entity_type === 'BUSINESS');
+                if (curpCard) {
+                    const hideCurp = !hasCreditVertical || l.entity_type === 'BUSINESS';
+                    curpCard.classList.toggle('hidden', hideCurp);
+                    curpCard.classList.toggle('module-hidden', !hasCreditVertical);
+                }
                 const curpEl = document.getElementById('ldet-curp');
                 if (curpEl) curpEl.innerText = l.entity_type === 'BUSINESS' ? 'N/A' : (l.curp || 'No Proporcionado');
                 const fTypeIcon = l.next_follow_up_type === 'MEETING' ? '🤝 ' : (l.next_follow_up_at ? '📞 ' : '');
@@ -303,10 +331,16 @@
 
         function toggleLeadModalEntityFields() {
             const isBiz = document.getElementById('lf-entity-type').value === 'BUSINESS';
+            const hasCreditVertical = Boolean(
+                typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+            );
             document.getElementById('lf-business-group')?.classList.toggle('hidden', !isBiz);
             document.getElementById('lf-business-name-group')?.classList.toggle('hidden', !isBiz);
             document.getElementById('lf-individual-name-group')?.classList.toggle('hidden', isBiz);
-            document.getElementById('lf-curp-group')?.classList.toggle('hidden', isBiz);
+            document.getElementById('lf-curp-group')?.classList.toggle('hidden', isBiz || !hasCreditVertical);
+            document.getElementById('lf-curp-group')?.classList.toggle('module-hidden', !hasCreditVertical);
+            document.getElementById('lf-rfc-group')?.classList.toggle('hidden', !hasCreditVertical);
+            document.getElementById('lf-rfc-group')?.classList.toggle('module-hidden', !hasCreditVertical);
 
             const firstEl = document.getElementById('lf-first-name');
             const lastEl = document.getElementById('lf-last-name');
@@ -440,6 +474,10 @@
 
             toggleLeadModalEntityFields();
             document.getElementById('lead-form-modal').classList.remove('hidden');
+            requestAnimationFrame(() => {
+                const isBizFocus = document.getElementById('lf-entity-type')?.value === 'BUSINESS';
+                document.getElementById(isBizFocus ? 'lf-full-name' : 'lf-first-name')?.focus();
+            });
         }
 
         function closeLeadFormModal() {
@@ -514,45 +552,57 @@
             const url = isEdit ? `/api/leads/${currentSelectedLead.id}` : '/api/leads';
             const method = isEdit ? 'PATCH' : 'POST';
 
-            await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
-                try {
-                    const res = await fetch(url, {
-                        method,
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-                        body: JSON.stringify(payload)
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (res.status === 409 && data && data.detail && typeof data.detail === 'object' && data.detail.code === 'DUPLICATE_PHONE' && data.detail.existing_contact) {
-                        showLeadDuplicatePhoneAlert(data.detail.existing_contact);
-                        return;
-                    }
-                    if (!res.ok) {
-                        const msg = typeof data.detail === 'string'
-                            ? data.detail
-                            : (data.detail && data.detail.message ? data.detail.message : JSON.stringify(data.detail || `HTTP ${res.status}`));
-                        throw new Error(msg);
-                    }
-                    closeLeadFormModal();
-                    await loadLeads(currentLeadsPage);
-                    if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
-                    if (typeof loadDailyQueue === 'function') loadDailyQueue();
+            const submitBtnEl = document.getElementById('lf-submit-btn');
+            const quoteBtnEl = document.getElementById('lf-submit-quote-btn');
+            const siblingBtn = (btn === quoteBtnEl) ? submitBtnEl : quoteBtnEl;
+            if ((submitBtnEl && submitBtnEl.disabled) || (quoteBtnEl && quoteBtnEl.disabled)) {
+                return;
+            }
+            if (siblingBtn) siblingBtn.disabled = true;
 
-                    if (!isEdit && submitAction === 'save_and_quote' && typeof openCommerceQuoteModal === 'function') {
-                        NuraUI.toast(isEs ? 'Prospecto guardado. Prepara su cotización.' : 'Lead saved. Ready to quote.', { type: 'success' });
-                        openCommerceQuoteModal('lead', Number(data.id));
-                        return;
-                    }
+            try {
+                await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
+                    try {
+                        const res = await fetch(url, {
+                            method,
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+                            body: JSON.stringify(payload)
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.status === 409 && data && data.detail && typeof data.detail === 'object' && data.detail.code === 'DUPLICATE_PHONE' && data.detail.existing_contact) {
+                            showLeadDuplicatePhoneAlert(data.detail.existing_contact);
+                            return;
+                        }
+                        if (!res.ok) {
+                            const msg = typeof data.detail === 'string'
+                                ? data.detail
+                                : (data.detail && data.detail.message ? data.detail.message : JSON.stringify(data.detail || `HTTP ${res.status}`));
+                            throw new Error(msg);
+                        }
+                        closeLeadFormModal();
+                        await loadLeads(currentLeadsPage);
+                        if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+                        if (typeof loadDailyQueue === 'function') loadDailyQueue();
 
-                    switchTab('leads');
-                    await openLeadDetail(data.id);
-                    if (isEdit) {
-                        NuraUI.toast(isEs ? 'Prospecto actualizado' : 'Lead updated', { type: 'success' });
+                        if (!isEdit && submitAction === 'save_and_quote' && typeof openCommerceQuoteModal === 'function') {
+                            NuraUI.toast(isEs ? 'Prospecto guardado. Prepara su cotización.' : 'Lead saved. Ready to quote.', { type: 'success' });
+                            openCommerceQuoteModal('lead', Number(data.id));
+                            return;
+                        }
+
+                        switchTab('leads');
+                        await openLeadDetail(data.id);
+                        if (isEdit) {
+                            NuraUI.toast(isEs ? 'Prospecto actualizado' : 'Lead updated', { type: 'success' });
+                        }
+                    } catch (err) {
+                        errBox.innerText = err.message;
+                        errBox.classList.remove('hidden');
                     }
-                } catch (err) {
-                    errBox.innerText = err.message;
-                    errBox.classList.remove('hidden');
-                }
-            });
+                });
+            } finally {
+                if (siblingBtn) siblingBtn.disabled = false;
+            }
         }
 
         function openLeadStageModal() {

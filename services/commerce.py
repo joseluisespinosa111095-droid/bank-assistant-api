@@ -872,6 +872,26 @@ def list_open_quotes_for_daily_queue(
     ):
         q_lines_map.setdefault(ln.quote_id, []).append(ln)
 
+    # B4: Prioritize the latest real follow-up log (channel != 'whatsapp_prepared') over an
+    # abandoned whatsapp_prepared entry so opening/closing the WhatsApp modal never hides
+    # the last negotiation note in Tu Dia en NURA.
+    non_prepared_logs = (
+        db.query(FollowUpLogModel)
+        .filter(
+            FollowUpLogModel.tenant_id == tenant_id,
+            FollowUpLogModel.entity_type == "deal",
+            FollowUpLogModel.entity_id.in_(q_ids),
+            FollowUpLogModel.channel != WHATSAPP_EVENT_PREPARED,
+        )
+        .order_by(desc(FollowUpLogModel.created_at), desc(FollowUpLogModel.id))
+        .all()
+    )
+    preferred_log_by_deal_id: dict[int, FollowUpLogModel] = {}
+    for row in non_prepared_logs:
+        eid = int(row.entity_id)
+        if eid not in preferred_log_by_deal_id:
+            preferred_log_by_deal_id[eid] = row
+
     for quote in open_quotes:
         if quote.customer_id is not None:
             cust = q_custs.get(quote.customer_id)
@@ -900,6 +920,17 @@ def list_open_quotes_for_daily_queue(
         next_utc = _as_utc(quote.next_action_at)
         updated_utc = _as_utc(quote.updated_at) or _as_utc(quote.created_at)
         latest_log = latest_logs_by_deal_id.get(quote.id)
+        preferred_log = preferred_log_by_deal_id.get(quote.id)
+        if preferred_log is not None:
+            resolved_last_note = preferred_log.message_summary
+        elif latest_log is not None and latest_log.channel != WHATSAPP_EVENT_PREPARED:
+            resolved_last_note = latest_log.message_summary
+        elif quote.notes:
+            resolved_last_note = quote.notes
+        elif latest_log is not None:
+            resolved_last_note = latest_log.message_summary
+        else:
+            resolved_last_note = None
 
         deal_item = {
             "source_module": "COMMERCE",
@@ -919,7 +950,7 @@ def list_open_quotes_for_daily_queue(
             "amount": amt_float,
             "amount_cents": amt_cents if amt_cents > 0 else None,
             "currency": "MXN",
-            "last_note": (latest_log.message_summary if latest_log else None) or quote.notes,
+            "last_note": resolved_last_note,
             "quote_notes": quote.notes,
             "next_action_at": next_utc.isoformat() if next_utc else None,
             "last_contact_at": updated_utc.isoformat() if updated_utc else None,

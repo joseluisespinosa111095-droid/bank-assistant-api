@@ -174,6 +174,15 @@ def login(user_data: UserLogin, request: Request, response: Response, db: Sessio
     return AuthLoginResponse(**login_payload)
 
 
+@router.get("/api/auth/recovery-mode")
+def get_password_recovery_mode():
+    """Public capability hint so login UI never promises an email delivery that is not active."""
+    return {
+        "email_delivery_enabled": EmailDeliveryService.is_email_delivery_configured(),
+        "admin_assisted_reset": True,
+    }
+
+
 @router.post("/api/auth/password-reset/request")
 def request_password_reset(
     payload: PasswordResetRequest,

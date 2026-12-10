@@ -21,6 +21,14 @@ class EmailDeliveryService:
     """
 
     @staticmethod
+    def is_email_delivery_configured() -> bool:
+        """Returns True only when a real production transactional email provider adapter is active."""
+        # No external transactional provider adapter (Resend/SendGrid/SES) is active yet.
+        # Returning False ensures the login recovery UI honestly guides users to admin-assisted reset
+        # instead of promising an email that will not be delivered.
+        return False
+
+    @staticmethod
     def send_password_reset_email(recipient_email: str, raw_token: str, fallback_base_url: str = "") -> bool:
         provider = os.getenv("EMAIL_PROVIDER", "NONE").strip().upper()
         base_url = os.getenv("PASSWORD_RESET_BASE_URL", "").strip().rstrip("/")

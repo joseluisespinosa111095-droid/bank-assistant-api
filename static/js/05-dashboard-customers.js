@@ -474,12 +474,24 @@ async function loadDashboardSummary() {
                 const dashCountEl = document.getElementById('dash-customers-count');
                 if (dashCountEl) dashCountEl.innerText = String(currentCustomersTotal);
 
+                const hasCreditVertical = Boolean(
+                    typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+                );
+                const colSpanCust = hasCreditVertical ? 6 : 5;
+                const isEsCust = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+
                 tbody.innerHTML = '';
                 if (!data.items || data.items.length === 0) {
-                    tbody.innerHTML = NuraUI.tableEmptyState(6, 'No customers found', {
-                        subtitle: 'Click "+ New Customer" or convert a qualified Lead.',
-                        icon: 'users'
-                    });
+                    tbody.innerHTML = NuraUI.tableEmptyState(
+                        colSpanCust,
+                        isEsCust ? 'Sin clientes registrados' : 'No customers found',
+                        {
+                            subtitle: isEsCust
+                                ? 'Haz clic en "+ Nuevo Cliente" o convierte un prospecto.'
+                                : 'Click "+ New Customer" or convert a qualified Lead.',
+                            icon: 'users'
+                        }
+                    );
                 } else {
                     data.items.forEach(c => {
                         const tr = document.createElement('tr');
@@ -508,7 +520,7 @@ async function loadDashboardSummary() {
                             <td class="py-3.5 px-4">
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass}">${escapeHtml(tEnum(c.status))}</span>
                             </td>
-                            <td class="py-3.5 px-4">
+                            <td class="py-3.5 px-4 ${hasCreditVertical ? '' : 'hidden module-hidden'}">
                                 <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${kycBadgeClass}">${escapeHtml(tEnum(c.verification_status || 'NOT_PROVIDED'))}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right">
@@ -521,7 +533,9 @@ async function loadDashboardSummary() {
 
                 const startIdx = currentCustomersTotal === 0 ? 0 : (page - 1) * data.page_size + 1;
                 const endIdx = Math.min(page * data.page_size, currentCustomersTotal);
-                document.getElementById('customers-pagination-info').innerText = `Showing ${startIdx}–${endIdx} of ${currentCustomersTotal} customers`;
+                document.getElementById('customers-pagination-info').innerText = isEsCust
+                    ? `Mostrando ${startIdx}–${endIdx} de ${currentCustomersTotal} clientes`
+                    : `Showing ${startIdx}–${endIdx} of ${currentCustomersTotal} customers`;
                 document.getElementById('cust-prev-btn').disabled = page <= 1;
                 document.getElementById('cust-next-btn').disabled = endIdx >= currentCustomersTotal;
             } catch (err) {
@@ -635,10 +649,18 @@ async function loadDashboardSummary() {
                 const sinceDate = c.customer_since ? c.customer_since.split('T')[0] : 'N/D';
                 document.getElementById('det-since-rfc').innerText = `Desde ${sinceDate} • RFC: ${valOrNP(c.tax_id_rfc)}`;
 
+                const hasCreditVertical = Boolean(hasLending || hasBroker);
+                const verBadgeEl = document.getElementById('detail-verification-badge');
+                if (verBadgeEl) {
+                    verBadgeEl.classList.toggle('hidden', !hasCreditVertical);
+                    verBadgeEl.classList.toggle('module-hidden', !hasCreditVertical);
+                }
                 const curpCard = document.getElementById('det-curp-card');
                 const curpValEl = document.getElementById('det-curp');
                 if (curpCard) {
-                    curpCard.classList.toggle('hidden', c.entity_type === 'BUSINESS');
+                    const hideCurp = !hasCreditVertical || c.entity_type === 'BUSINESS';
+                    curpCard.classList.toggle('hidden', hideCurp);
+                    curpCard.classList.toggle('module-hidden', !hasCreditVertical);
                 }
                 if (curpValEl) {
                     curpValEl.innerText = c.entity_type === 'BUSINESS' ? 'N/A' : valOrNP(c.curp);
@@ -869,12 +891,18 @@ async function loadDashboardSummary() {
         function toggleCustomerModalEntityFields() {
             const entityType = document.getElementById('cf-entity-type').value;
             const isBiz = entityType === 'BUSINESS';
+            const hasCreditVertical = Boolean(
+                typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+            );
             document.getElementById('cf-business-group').classList.toggle('hidden', !isBiz);
             document.getElementById('cf-legal-rep').required = isBiz;
-            // Persona física: nombre, segundo nombre (opcional), apellidos y CURP (opcional). Persona moral: razón social.
+            // Persona física: nombre, segundo nombre (opcional), apellidos y CURP (opcional en crédito). Persona moral: razón social.
             document.getElementById('cf-individual-name-group').classList.toggle('hidden', isBiz);
             document.getElementById('cf-business-name-group').classList.toggle('hidden', !isBiz);
-            document.getElementById('cf-curp-group')?.classList.toggle('hidden', isBiz);
+            document.getElementById('cf-curp-group')?.classList.toggle('hidden', isBiz || !hasCreditVertical);
+            document.getElementById('cf-curp-group')?.classList.toggle('module-hidden', !hasCreditVertical);
+            document.getElementById('cf-verification-wrap')?.classList.toggle('hidden', !hasCreditVertical);
+            document.getElementById('cf-verification-wrap')?.classList.toggle('module-hidden', !hasCreditVertical);
             const cfCurpEl = document.getElementById('cf-curp');
             if (cfCurpEl) cfCurpEl.required = false;
             document.getElementById('cf-first-name').required = !isBiz;
@@ -923,6 +951,13 @@ async function loadDashboardSummary() {
                 document.getElementById('cf-emp-address').value = c.employment_address || '';
             } else {
                 document.getElementById('customer-modal-title').innerText = 'Registrar Nuevo Cliente';
+                const hasCreditVertical = Boolean(
+                    typeof hasModule === 'function' && (hasModule('LENDING') || hasModule('BROKER'))
+                );
+                const cfVerEl = document.getElementById('cf-verification');
+                if (cfVerEl && !hasCreditVertical) {
+                    cfVerEl.value = 'NOT_PROVIDED';
+                }
             }
 
             toggleCustomerModalEntityFields();

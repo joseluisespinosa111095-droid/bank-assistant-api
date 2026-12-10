@@ -274,3 +274,140 @@ def test_03_admin_owner_protection_session_revocation_and_cross_tenant_audit(adm
     assert "USER_UPDATED" in log_types
     assert "PLATFORM_SECRET_EVT" not in log_types
     assert "TENANT_B_SECRET_EVT" not in log_types
+
+
+def test_04_a2_admin_assisted_password_reset_rbac_isolation_token_lifecycle(admin_env):
+    """A2: OWNER_ADMIN assisted reset link (RBAC, multi-tenant isolation, single-use token, session revocation)."""
+    from urllib.parse import parse_qs, urlparse
+    from models import PasswordResetTokenModel
+
+    # 1. Public recovery mode hint endpoint responds cleanly without exposing secrets
+    anon = TestClient(main.app, base_url="http://localhost:8000")
+    r_mode = anon.get("/api/auth/recovery-mode")
+    assert r_mode.status_code == 200
+    assert r_mode.json()["admin_assisted_reset"] is True
+    assert r_mode.json()["email_delivery_enabled"] is False
+
+    # 2. Non-owner roles receive 403 on admin password reset endpoint
+    for email in ("sales@team.nura.io", "advisor@team.nura.io", "ops@team.nura.io"):
+        client, hdr = _login(email)
+        assert client.post(
+            f"/api/admin/users/{admin_env['sales_id']}/reset-password",
+            headers=hdr,
+        ).status_code == 403
+
+    c_owner, h_owner = _login("owner1@team.nura.io")
+
+    # 3. Cross-tenant isolation: cannot reset a user from Tenant B -> 404
+    r_cross = c_owner.post(
+        f"/api/admin/users/{admin_env['b_owner_id']}/reset-password",
+        headers=h_owner,
+    )
+    assert r_cross.status_code == 404
+
+    # 4. Target sales user logs in (active session to verify immediate revocation)
+    c_sales, _ = _login("sales@team.nura.io")
+    assert c_sales.get("/api/auth/me").status_code == 200
+
+    # 5. OWNER_ADMIN issues reset link #1 -> revokes sales session & returns single-use link
+    r_reset1 = c_owner.post(
+        f"/api/admin/users/{admin_env['sales_id']}/reset-password",
+        headers=h_owner,
+    )
+    assert r_reset1.status_code == 200, r_reset1.text
+    p1 = r_reset1.json()
+    assert p1["expires_in_minutes"] == 30
+    assert "/?reset_token=" in p1["reset_url"]
+    assert p1["sessions_revoked"] >= 1
+    token1 = parse_qs(urlparse(p1["reset_url"]).query)["reset_token"][0]
+    assert len(token1) > 20
+
+    # Target user's prior session was revoked immediately
+    assert c_sales.get("/api/auth/me").status_code == 401
+
+    # 6. Issuing reset link #2 invalidates token #1
+    r_reset2 = c_owner.post(
+        f"/api/admin/users/{admin_env['sales_id']}/reset-password",
+        headers=h_owner,
+    )
+    assert r_reset2.status_code == 200, r_reset2.text
+    token2 = parse_qs(urlparse(r_reset2.json()["reset_url"]).query)["reset_token"][0]
+    assert token2 != token1
+
+    # Token #1 is rejected (400), token #2 succeeds (200), replay of token #2 is rejected (400)
+    assert anon.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": token1, "new_password": "NewPilotPass2026!"},
+    ).status_code == 400
+
+    r_confirm = anon.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": token2, "new_password": "NewPilotPass2026!"},
+    )
+    assert r_confirm.status_code == 200, r_confirm.text
+
+    assert anon.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": token2, "new_password": "AnotherPass2026!"},
+    ).status_code == 400
+
+    # Old password fails, new password works (clear IP login rate-limit bucket used by prior test logins)
+    from models import RateLimitModel
+
+    db_rl = admin_env["SessionLocal"]()
+    try:
+        db_rl.query(RateLimitModel).filter(RateLimitModel.bucket_key.like("LOGIN_IP:%")).delete(
+            synchronize_session=False
+        )
+        db_rl.commit()
+    finally:
+        db_rl.close()
+
+    c_check = TestClient(main.app, base_url="http://localhost:8000")
+    assert c_check.post(
+        "/api/auth/login",
+        json={"email": "sales@team.nura.io", "password": "StrongPass123!"},
+        headers={"Origin": "http://localhost:8000"},
+    ).status_code == 401
+    assert c_check.post(
+        "/api/auth/login",
+        json={"email": "sales@team.nura.io", "password": "NewPilotPass2026!"},
+        headers={"Origin": "http://localhost:8000"},
+    ).status_code == 200
+
+    # 7. Inactive user cannot receive reset link (400)
+    assert c_owner.patch(
+        f"/api/admin/users/{admin_env['sales_id']}",
+        json={"is_active": False},
+        headers=h_owner,
+    ).status_code == 200
+    assert c_owner.post(
+        f"/api/admin/users/{admin_env['sales_id']}/reset-password",
+        headers=h_owner,
+    ).status_code == 400
+
+    # 8. Audit trail recorded ADMIN_PASSWORD_RESET_ISSUED without leaking raw token
+    db = admin_env["SessionLocal"]()
+    try:
+        audits = (
+            db.query(AuditLogModel)
+            .filter(
+                AuditLogModel.tenant_id == admin_env["tenant_a"],
+                AuditLogModel.event_type == "ADMIN_PASSWORD_RESET_ISSUED",
+            )
+            .all()
+        )
+        assert len(audits) == 2
+        for a in audits:
+            assert token1 not in (a.details_json or "")
+            assert token2 not in (a.details_json or "")
+        tokens_db = (
+            db.query(PasswordResetTokenModel)
+            .filter(PasswordResetTokenModel.user_id == admin_env["sales_id"])
+            .all()
+        )
+        assert len(tokens_db) == 2
+        assert all(t.used_at is not None for t in tokens_db)
+    finally:
+        db.close()
+

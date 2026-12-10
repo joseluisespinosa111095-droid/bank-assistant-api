@@ -671,68 +671,65 @@
             body.next_action_at = isOpenDeal ? (dealNextAt || null) : null;
         }
 
-        const prevLabel = submitBtn ? submitBtn.innerText : '';
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.innerText = isEs ? 'Guardando...' : 'Saving...';
-        }
+        const _runSubmit = async () => {
+            try {
+                const csrf = typeof getCookie === 'function' ? getCookie('csrf_token') : null;
+                const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+                if (csrf) headers['X-CSRF-Token'] = csrf;
 
-        try {
-            const csrf = typeof getCookie === 'function' ? getCookie('csrf_token') : null;
-            const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
-            if (csrf) headers['X-CSRF-Token'] = csrf;
-
-            const res = await fetch(`/api/daily-queue/${encodeURIComponent(entityType)}/${entityId}/result`, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers,
-                body: JSON.stringify(body),
-            });
-            if (res.status === 401) {
-                closeDailyQueueResultModal();
-                if (typeof mostrarAuthView === 'function') mostrarAuthView();
-                return;
-            }
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data?.detail || `HTTP ${res.status}`);
-            }
-
-            closeDailyQueueResultModal();
-            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                NuraUI.toast(
-                    isEs ? 'Resultado de seguimiento registrado.' : 'Follow-up result saved.',
-                    { type: 'success' }
-                );
-            }
-            await loadDailyQueue();
-            if (typeof loadCrmCalendar === 'function') loadCrmCalendar();
-            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
-            if (entityType === 'deal' && typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
-            if (
-                entityType === 'deal' &&
-                data.stage === 'closed_won' &&
-                data.contact_type === 'lead' &&
-                data.lead_id &&
-                data.lead_stage !== 'CONVERTED' &&
-                typeof promptVoluntaryLeadConversion === 'function'
-            ) {
-                promptVoluntaryLeadConversion({
-                    leadId: data.lead_id,
-                    contactName: data.contact_name,
-                    quoteNumber: data.quote_number,
+                const res = await fetch(`/api/daily-queue/${encodeURIComponent(entityType)}/${entityId}/result`, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers,
+                    body: JSON.stringify(body),
                 });
+                if (res.status === 401) {
+                    closeDailyQueueResultModal();
+                    if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                    return;
+                }
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data?.detail || `HTTP ${res.status}`);
+                }
+
+                closeDailyQueueResultModal();
+                if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                    NuraUI.toast(
+                        isEs ? 'Resultado de seguimiento registrado.' : 'Follow-up result saved.',
+                        { type: 'success' }
+                    );
+                }
+                await loadDailyQueue();
+                if (typeof loadCrmCalendar === 'function') loadCrmCalendar();
+                if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+                if (entityType === 'deal' && typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
+                if (
+                    entityType === 'deal' &&
+                    data.stage === 'closed_won' &&
+                    data.contact_type === 'lead' &&
+                    data.lead_id &&
+                    data.lead_stage !== 'CONVERTED' &&
+                    typeof promptVoluntaryLeadConversion === 'function'
+                ) {
+                    promptVoluntaryLeadConversion({
+                        leadId: data.lead_id,
+                        contactName: data.contact_name,
+                        quoteNumber: data.quote_number,
+                    });
+                }
+            } catch (err) {
+                if (errBox) {
+                    errBox.innerText = err.message || (isEs ? 'No se pudo guardar el resultado.' : 'Could not save result.');
+                    errBox.classList.remove('hidden');
+                }
             }
-        } catch (err) {
-            if (errBox) {
-                errBox.innerText = err.message || (isEs ? 'No se pudo guardar el resultado.' : 'Could not save result.');
-                errBox.classList.remove('hidden');
-            }
-        } finally {
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerText = prevLabel;
-            }
+        };
+
+        if (typeof NuraUI !== 'undefined' && typeof NuraUI.withButtonLoading === 'function') {
+            await NuraUI.withButtonLoading(submitBtn, isEs ? 'Guardando...' : 'Saving...', _runSubmit);
+        } else {
+            await _runSubmit();
         }
     }
 

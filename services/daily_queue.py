@@ -46,6 +46,7 @@ from services.modules import (
     CORE_MODULE_CODE,
     LENDING_MODULE_CODE,
     get_enabled_module_codes,
+    is_module_enabled,
 )
 from services.whatsapp_helper import (
     VALID_WHATSAPP_EVENTS,
@@ -825,7 +826,11 @@ def record_follow_up_result(
                 raise DailyQueueValidationError(
                     "Use POST /api/leads/{id}/convert to convert a lead into a customer."
                 )
-            if candidate_stage in QUALIFIED_OR_LATER_STAGES and int(lead.requested_amount_cents or 0) <= 0:
+            if (
+                candidate_stage in QUALIFIED_OR_LATER_STAGES
+                and int(lead.requested_amount_cents or 0) <= 0
+                and is_module_enabled(db, tenant_id, LENDING_MODULE_CODE)
+            ):
                 raise DailyQueueValidationError(
                     f"Stage {candidate_stage} requires a requested amount greater than $0.00 MXN."
                 )

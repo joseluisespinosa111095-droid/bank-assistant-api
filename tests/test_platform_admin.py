@@ -582,6 +582,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
     }
     AUTH_OWN_ACCOUNT_ROUTES = {
         ("POST", "/api/auth/login"),
+        ("GET", "/api/auth/recovery-mode"),
         ("POST", "/api/auth/password-reset/request"),
         ("POST", "/api/auth/password-reset/confirm"),
         ("POST", "/api/auth/logout"),
@@ -605,6 +606,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("POST", "/api/auth/register"),
         ("GET", "/api/admin/users"),
         ("PATCH", "/api/admin/users/{target_user_id}"),
+        ("POST", "/api/admin/users/{target_user_id}/reset-password"),
         ("GET", "/api/admin/audit-logs"),
         ("GET", "/api/customers"),
         ("POST", "/api/customers"),

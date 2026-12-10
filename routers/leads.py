@@ -48,6 +48,7 @@ from schemas.core_crm import (
     LeadUpdateRequest,
 )
 from services.audit import record_audit_event
+from services.modules import LENDING_MODULE_CODE, is_module_enabled
 from services.whatsapp_helper import build_no_show_whatsapp
 from services.serializers_core import (
     compute_call_bucket,
@@ -268,7 +269,11 @@ def create_lead(
         )
 
     amount_cents = parse_pesos_to_cents(payload.requested_amount_pesos, payload.requested_amount_cents)
-    if stage in QUALIFIED_OR_LATER_STAGES and amount_cents <= 0:
+    if (
+        stage in QUALIFIED_OR_LATER_STAGES
+        and amount_cents <= 0
+        and is_module_enabled(db, current_user.tenant_id, LENDING_MODULE_CODE)
+    ):
         raise HTTPException(
             status_code=422,
             detail=f"Stage {stage} requires a requested loan amount greater than $0.00 MXN."
@@ -1408,7 +1413,11 @@ def update_lead(
                     status_code=422,
                     detail="A next_follow_up_at date is required when moving a lead to NURTURE."
                 )
-            if new_stage in QUALIFIED_OR_LATER_STAGES and (lead.requested_amount_cents or 0) <= 0:
+            if (
+                new_stage in QUALIFIED_OR_LATER_STAGES
+                and (lead.requested_amount_cents or 0) <= 0
+                and is_module_enabled(db, current_user.tenant_id, LENDING_MODULE_CODE)
+            ):
                 raise HTTPException(
                     status_code=422,
                     detail=f"Stage {new_stage} requires a requested amount greater than $0.00 MXN."

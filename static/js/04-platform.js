@@ -235,6 +235,89 @@
                         el.classList.toggle('hidden', !hasCommerce);
                     }
                 });
+
+                // A1: Hide strictly credit/KYC UI (CURP, KYC columns/badges, credit product/amount filters)
+                // whenever tenant has neither LENDING nor BROKER active.
+                const hasCreditVertical = Boolean(hasLending || hasBroker);
+                document.querySelectorAll('.credit-vertical-only').forEach(el => {
+                    el.classList.toggle('module-hidden', !hasCreditVertical);
+                    el.classList.toggle('hidden', !hasCreditVertical);
+                });
+                document.querySelectorAll('[data-credit-only-stage="true"], [data-credit-only-opt="true"]').forEach(opt => {
+                    opt.hidden = !hasCreditVertical;
+                    opt.disabled = !hasCreditVertical;
+                });
+                const leadsFilterBar = document.getElementById('leads-filter-bar');
+                const leadSearchWrap = document.getElementById('lead-search-wrap');
+                if (leadsFilterBar && leadSearchWrap) {
+                    leadsFilterBar.classList.toggle('sm:grid-cols-4', hasCreditVertical);
+                    leadsFilterBar.classList.toggle('sm:grid-cols-3', !hasCreditVertical);
+                }
+                const lsOptQualified = document.getElementById('ls-opt-qualified');
+                if (lsOptQualified) {
+                    if (hasLending) {
+                        lsOptQualified.textContent = isEs ? 'Calificado (Requiere Monto > $0)' : 'QUALIFIED (Requires Amount > $0)';
+                    } else {
+                        lsOptQualified.textContent = isEs ? 'Calificado' : 'Qualified';
+                    }
+                }
+                const custDirSubtitle = document.getElementById('cust-dir-subtitle');
+                if (custDirSubtitle) {
+                    if (!hasCreditVertical) {
+                        custDirSubtitle.innerHTML = isEs
+                            ? 'Clientes registrados (Personas Físicas y Morales) con identificadores únicos <code>CUST-XXXXX</code>'
+                            : 'Registered customers (Individuals &amp; Businesses) with unique <code>CUST-XXXXX</code> identifiers';
+                    } else {
+                        custDirSubtitle.innerHTML = isEs
+                            ? 'Acreditados registrados (Personas Físicas y Morales) con identificadores únicos <code>CUST-XXXXX</code>'
+                            : 'Registered borrowers (Individuals &amp; Businesses) with unique <code>CUST-XXXXX</code> identifiers';
+                    }
+                }
+                const custOptActive = document.getElementById('cust-opt-active');
+                if (custOptActive) {
+                    if (!hasCreditVertical) {
+                        custOptActive.textContent = isEs ? 'Cliente Activo' : 'Active Customer';
+                    } else {
+                        custOptActive.textContent = isEs ? 'Acreditado Activo' : 'Active Borrower';
+                    }
+                }
+                const custDocsTab = document.getElementById('ctab-btn-documents');
+                if (custDocsTab) {
+                    if (!hasCreditVertical) {
+                        custDocsTab.innerText = isEs ? 'Documentos' : 'Documents';
+                    } else {
+                        custDocsTab.innerText = isEs ? 'E. Documentos (KYC)' : 'E. Documents (KYC)';
+                    }
+                }
+
+                // B2: Mobile bottom nav adapted for COMMERCE daily flow (Panel, Tu Día, Cotizaciones, Prospectos, Menú)
+                // while keeping LENDING-only / CORE-only / BROKER bottom nav 100% intact.
+                const mobBtnHomeLabel = document.getElementById('mob-nav-home-label');
+                const mobBtnDaily = document.getElementById('btn-daily-queue');
+                const mobBtnComm = document.getElementById('btn-commerce');
+                const mobBtnCust = document.getElementById('btn-customers');
+                const mobBtnIa = document.getElementById('btn-ia');
+                if (mobBtnDaily) {
+                    mobBtnDaily.classList.toggle('hidden', !hasCommerce);
+                    mobBtnDaily.classList.toggle('module-hidden', !hasCommerce);
+                }
+                if (mobBtnComm) {
+                    mobBtnComm.classList.toggle('hidden', !hasCommerce);
+                    mobBtnComm.classList.toggle('module-hidden', !hasCommerce);
+                }
+                if (mobBtnCust) {
+                    mobBtnCust.classList.toggle('hidden', hasCommerce);
+                    mobBtnCust.classList.toggle('module-hidden', hasCommerce);
+                }
+                if (mobBtnIa) {
+                    mobBtnIa.classList.toggle('hidden', hasCommerce);
+                    mobBtnIa.classList.toggle('module-hidden', hasCommerce);
+                }
+                if (mobBtnHomeLabel) {
+                    mobBtnHomeLabel.innerText = hasCommerce
+                        ? (isEs ? 'Panel' : 'Home')
+                        : (isEs ? 'Panel Principal' : 'Dashboard');
+                }
                 const isHybridCommerceLending = Boolean(hasCommerce && hasLending);
                 const _setLabelText = (id, text) => {
                     const el = document.getElementById(id);

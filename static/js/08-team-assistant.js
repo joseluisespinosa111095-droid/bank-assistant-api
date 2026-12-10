@@ -15,12 +15,109 @@
 
         async function openTeamModal() {
             document.getElementById('team-form-msg').classList.add('hidden');
+            dismissTeamResetLinkBox();
             document.getElementById('team-modal').classList.remove('hidden');
             await loadTeamMembers();
         }
 
         function closeTeamModal() {
+            dismissTeamResetLinkBox();
             document.getElementById('team-modal').classList.add('hidden');
+        }
+
+        function dismissTeamResetLinkBox() {
+            const box = document.getElementById('team-reset-link-box');
+            const input = document.getElementById('team-reset-link-input');
+            if (box) box.classList.add('hidden');
+            if (input) input.value = '';
+        }
+
+        let teamResetCopyTimer = null;
+        async function copyTeamResetLink() {
+            const input = document.getElementById('team-reset-link-input');
+            const btn = document.getElementById('team-reset-copy-btn');
+            const link = (input?.value || '').trim();
+            if (!link) return;
+
+            let copied = false;
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                try {
+                    await navigator.clipboard.writeText(link);
+                    copied = true;
+                } catch (_) {}
+            }
+            if (!copied && input) {
+                try {
+                    input.select();
+                    copied = document.execCommand('copy');
+                } catch (_) {}
+            }
+            if (copied && btn) {
+                clearTimeout(teamResetCopyTimer);
+                btn.innerText = '¡Copiado!';
+                teamResetCopyTimer = setTimeout(() => {
+                    btn.innerText = 'Copiar enlace';
+                }, 2000);
+            } else if (!copied && typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                NuraUI.toast('Selecciona y copia el enlace manualmente.', { type: 'warning' });
+            }
+        }
+
+        async function issueAdminPasswordResetLink(userObj, btnEl) {
+            if (!userObj || !userObj.id) return;
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+            const display = userObj.full_name || userObj.email;
+            const confirmed = await NuraUI.confirm({
+                title: isEs ? 'Restablecer contraseña' : 'Reset Password',
+                message: isEs
+                    ? `¿Generar un enlace temporal (30 min) para que ${display} establezca una nueva contraseña? Sus sesiones actuales se cerrarán de inmediato.`
+                    : `Generate a temporary 30-minute password reset link for ${display}? Their active sessions will be revoked immediately.`,
+                confirmText: isEs ? 'Generar enlace' : 'Generate Link',
+                cancelText: isEs ? 'Cancelar' : 'Cancel',
+                variant: 'warning',
+                closeOnBackdrop: false
+            });
+            if (!confirmed) return;
+
+            const msgBox = document.getElementById('team-form-msg');
+            if (msgBox) msgBox.classList.add('hidden');
+
+            await NuraUI.withButtonLoading(btnEl, isEs ? 'Generando...' : 'Generating...', async () => {
+                try {
+                    const res = await fetch(`/api/admin/users/${Number(userObj.id)}/reset-password`, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-Token': getCookie('csrf_token')
+                        }
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        const rawDetail = typeof data.detail === 'string' ? data.detail : 'No se pudo generar el enlace.';
+                        throw new Error(typeof translateApiError === 'function' ? translateApiError(rawDetail) : rawDetail);
+                    }
+                    const box = document.getElementById('team-reset-link-box');
+                    const meta = document.getElementById('team-reset-link-meta');
+                    const input = document.getElementById('team-reset-link-input');
+                    if (meta) {
+                        meta.innerText = isEs
+                            ? `Para ${data.email || userObj.email} · Expira en ${data.expires_in_minutes || 30} min (un solo uso). Compártelo por WhatsApp o soporte.`
+                            : `For ${data.email || userObj.email} · Expires in ${data.expires_in_minutes || 30} min (single-use).`;
+                    }
+                    if (input) input.value = data.reset_url || '';
+                    if (box) {
+                        box.classList.remove('hidden');
+                        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                    NuraUI.toast(isEs ? 'Enlace de restablecimiento generado (30 min).' : 'Password reset link generated (30 min).', { type: 'success' });
+                } catch (err) {
+                    if (msgBox) {
+                        msgBox.className = 'text-xs p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-medium';
+                        msgBox.innerText = err.message;
+                        msgBox.classList.remove('hidden');
+                    }
+                }
+            });
         }
 
         async function loadTeamMembers() {
@@ -66,13 +163,22 @@
                                <span>${escapeHtml((typeof tEnum === 'function') ? tEnum(u.role) : u.role)}</span>
                                <span class="font-semibold text-slate-400">${isEs ? 'Cuenta actual protegida' : 'Current account protected'}</span>
                            </div>`
-                        : `<div class="pt-2 border-t border-slate-200/60 flex items-center gap-2">
-                               <select data-user-id="${u.id}" class="team-role-select flex-1 fintech-input bg-white rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">
-                                   ${roleOptionsHtml}
-                               </select>
-                               <button type="button" data-user-id="${u.id}" class="btn-toggle-active py-1.5 px-3 rounded-xl text-[11px] font-bold border transition shrink-0 ${isActive ? 'bg-red-50 hover:bg-red-100 text-red-700 border-red-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'}">
-                                   ${isActive ? (isEs ? 'Desactivar' : 'Deactivate') : (isEs ? 'Reactivar' : 'Reactivate')}
-                               </button>
+                        : `<div class="pt-2 border-t border-slate-200/60 space-y-2">
+                               <div class="flex items-center gap-2">
+                                   <select data-user-id="${u.id}" class="team-role-select flex-1 fintech-input bg-white rounded-xl px-2.5 py-1.5 text-[11px] font-semibold">
+                                       ${roleOptionsHtml}
+                                   </select>
+                                   <button type="button" data-user-id="${u.id}" class="btn-toggle-active py-1.5 px-3 rounded-xl text-[11px] font-bold border transition shrink-0 ${isActive ? 'bg-red-50 hover:bg-red-100 text-red-700 border-red-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'}">
+                                       ${isActive ? (isEs ? 'Desactivar' : 'Deactivate') : (isEs ? 'Reactivar' : 'Reactivate')}
+                                   </button>
+                               </div>
+                               ${isActive ? `
+                               <div class="flex justify-end">
+                                   <button type="button" data-user-id="${u.id}" class="btn-admin-reset-pw py-1 px-2.5 rounded-lg bg-white hover:bg-blue-50 text-brand-700 border border-slate-200 hover:border-blue-200 text-[11px] font-semibold transition">
+                                       🔑 ${isEs ? 'Restablecer contraseña' : 'Reset Password'}
+                                   </button>
+                               </div>
+                               ` : ''}
                            </div>`;
 
                     row.innerHTML = `
@@ -117,6 +223,11 @@
                                 if (!(await NuraUI.confirm({ message: confirmMsg, variant: nextActive ? 'primary' : 'danger', closeOnBackdrop: false }))) return;
                                 await updateTeamMemberAccess(u.id, { is_active: nextActive });
                             };
+                        }
+
+                        const resetPwBtn = row.querySelector('.btn-admin-reset-pw');
+                        if (resetPwBtn) {
+                            resetPwBtn.onclick = () => issueAdminPasswordResetLink(u, resetPwBtn);
                         }
                     }
 

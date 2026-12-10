@@ -357,6 +357,9 @@
                                 Imprimir / PDF
                             </button>
                             ${canWrite ? `
+                            <button type="button" data-comm-dup-btn="true" onclick="duplicateCommerceQuote(${Number(q.id)}, this)" class="py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition" title="Duplicar como nueva cotización">
+                                Duplicar
+                            </button>
                             <button type="button" onclick="openCommerceStatusModal(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition">
                                 Cambiar estatus
                             </button>
@@ -719,6 +722,7 @@
         if (wapState.busy) return;
         const msgEl = document.getElementById('wap-message');
         const openBtn = document.getElementById('wap-open-btn');
+        const confirmBtn = document.getElementById('wap-confirm-btn');
         const editedMsg = (msgEl?.value || '').trim();
         _setWapError('');
 
@@ -728,32 +732,29 @@
         }
 
         wapState.busy = true;
-        const prevTxt = openBtn ? openBtn.innerText : '';
-        if (openBtn) {
-            openBtn.disabled = true;
-            openBtn.innerText = 'Abriendo...';
-        }
-
+        if (confirmBtn) confirmBtn.disabled = true;
         try {
-            const data = await _postWhatsAppEvent('whatsapp_open_requested', editedMsg);
-            wapState.openedOnce = true;
-            if (data.whatsapp_url) {
-                window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
-                _setWapStatus(
-                    'WhatsApp abierto. Este paso no marca la cotización como enviada ni avanza la cadencia; pulsa «Confirmar envío» cuando lo hayas enviado.',
-                    'info'
-                );
-            } else {
-                _setWapError('Este contacto no tiene un teléfono válido registrado para abrir WhatsApp.');
-            }
-        } catch (err) {
-            _setWapError(err.message || 'No se pudo registrar la apertura de WhatsApp.');
+            await NuraUI.withButtonLoading(openBtn, 'Abriendo...', async () => {
+                try {
+                    const data = await _postWhatsAppEvent('whatsapp_open_requested', editedMsg);
+                    wapState.openedOnce = true;
+                    if (data.whatsapp_url) {
+                        window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
+                        _setWapStatus(
+                            'WhatsApp abierto. Este paso no marca la cotización como enviada ni avanza la cadencia; pulsa «Confirmar envío» cuando lo hayas enviado.',
+                            'info'
+                        );
+                    } else {
+                        _setWapError('Este contacto no tiene un teléfono válido registrado para abrir WhatsApp.');
+                    }
+                } catch (err) {
+                    _setWapError(err.message || 'No se pudo registrar la apertura de WhatsApp.');
+                }
+            });
         } finally {
             wapState.busy = false;
-            if (openBtn) {
-                openBtn.disabled = !wapState.hasValidPhone;
-                openBtn.innerText = prevTxt || 'Abrir WhatsApp';
-            }
+            if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
+            if (confirmBtn) confirmBtn.disabled = false;
         }
     }
 
@@ -761,6 +762,7 @@
         if (wapState.busy) return;
         const msgEl = document.getElementById('wap-message');
         const confirmBtn = document.getElementById('wap-confirm-btn');
+        const openBtn = document.getElementById('wap-open-btn');
         const editedMsg = (msgEl?.value || '').trim();
         _setWapError('');
 
@@ -770,32 +772,28 @@
         }
 
         wapState.busy = true;
-        const prevTxt = confirmBtn ? confirmBtn.innerText : '';
-        if (confirmBtn) {
-            confirmBtn.disabled = true;
-            confirmBtn.innerText = 'Confirmando...';
-        }
-
+        if (openBtn) openBtn.disabled = true;
         try {
-            await _postWhatsAppEvent('whatsapp_send_confirmed', editedMsg);
-            wapState.confirmed = true;
-            closeWhatsAppPrepareModal();
-            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                NuraUI.toast('Envío confirmado manualmente y registrado en seguimiento.', { type: 'success' });
-            }
-            if (typeof loadCommerceQuotes === 'function' && typeof hasModule === 'function' && hasModule('COMMERCE')) {
-                loadCommerceQuotes();
-            }
-            if (typeof loadDailyQueue === 'function') loadDailyQueue();
-            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
-        } catch (err) {
-            _setWapError(err.message || 'No se pudo confirmar el envío.');
+            await NuraUI.withButtonLoading(confirmBtn, 'Confirmando...', async () => {
+                try {
+                    await _postWhatsAppEvent('whatsapp_send_confirmed', editedMsg);
+                    wapState.confirmed = true;
+                    closeWhatsAppPrepareModal();
+                    if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                        NuraUI.toast('Envío confirmado manualmente y registrado en seguimiento.', { type: 'success' });
+                    }
+                    if (typeof loadCommerceQuotes === 'function' && typeof hasModule === 'function' && hasModule('COMMERCE')) {
+                        loadCommerceQuotes();
+                    }
+                    if (typeof loadDailyQueue === 'function') loadDailyQueue();
+                    if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+                } catch (err) {
+                    _setWapError(err.message || 'No se pudo confirmar el envío.');
+                }
+            });
         } finally {
             wapState.busy = false;
-            if (confirmBtn) {
-                confirmBtn.disabled = false;
-                confirmBtn.innerText = prevTxt || 'Confirmar envío';
-            }
+            if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
         }
     }
 
@@ -849,45 +847,41 @@
         if (errBox) errBox.classList.add('hidden');
 
         wonConvertState.busy = true;
-        if (btn) {
-            btn.disabled = true;
-            btn.innerText = 'Convirtiendo...';
-        }
         try {
-            const res = await fetch(`/api/leads/${Number(wonConvertState.leadId)}/convert`, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: _headersJson(true),
-                body: JSON.stringify({}),
+            await NuraUI.withButtonLoading(btn, 'Convirtiendo...', async () => {
+                try {
+                    const res = await fetch(`/api/leads/${Number(wonConvertState.leadId)}/convert`, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: _headersJson(true),
+                        body: JSON.stringify({}),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
+                    }
+                    closeCommerceWonConvertModal();
+                    const custCode = data?.customer?.customer_number || '';
+                    if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                        NuraUI.toast(
+                            `Prospecto convertido a Cliente${custCode ? ` (${custCode})` : ''}.`,
+                            { type: 'success' }
+                        );
+                    }
+                    if (typeof loadLeads === 'function') loadLeads();
+                    if (typeof loadCustomers === 'function') loadCustomers(1);
+                    if (typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
+                    if (typeof loadDailyQueue === 'function') loadDailyQueue();
+                    if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
+                } catch (err) {
+                    if (errBox) {
+                        errBox.innerText = err.message || 'No se pudo convertir el prospecto a Cliente.';
+                        errBox.classList.remove('hidden');
+                    }
+                }
             });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
-            }
-            closeCommerceWonConvertModal();
-            const custCode = data?.customer?.customer_number || '';
-            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                NuraUI.toast(
-                    `Prospecto convertido a Cliente${custCode ? ` (${custCode})` : ''}.`,
-                    { type: 'success' }
-                );
-            }
-            if (typeof loadLeads === 'function') loadLeads();
-            if (typeof loadCustomers === 'function') loadCustomers(1);
-            if (typeof loadCommerceQuotes === 'function') loadCommerceQuotes();
-            if (typeof loadDailyQueue === 'function') loadDailyQueue();
-            if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
-        } catch (err) {
-            if (errBox) {
-                errBox.innerText = err.message || 'No se pudo convertir el prospecto a Cliente.';
-                errBox.classList.remove('hidden');
-            }
         } finally {
             wonConvertState.busy = false;
-            if (btn) {
-                btn.disabled = false;
-                btn.innerText = 'Convertir prospecto a Cliente';
-            }
         }
     }
 
@@ -1076,11 +1070,21 @@
         if (input) input.value = _localDateTimeFromOffsetDays(days, 10);
     }
 
-    async function openCommerceQuoteModal(defaultKind = 'lead', preselectContactId = null) {
+    async function openCommerceQuoteModal(defaultKind = 'lead', preselectContactId = null, options = {}) {
         const modal = document.getElementById('commerce-quote-modal');
         if (!modal) return;
+        const dupQuote = (options && options.duplicateFrom && typeof options.duplicateFrom === 'object')
+            ? options.duplicateFrom
+            : null;
         document.getElementById('cq-error')?.classList.add('hidden');
         document.getElementById('cq-form')?.reset();
+
+        const titleEl = document.getElementById('commerce-quote-modal-title');
+        if (titleEl) {
+            titleEl.innerText = dupQuote
+                ? `Duplicar Cotización (${dupQuote.quote_number || ''})`
+                : 'Nueva Cotización';
+        }
 
         commState.draftLines = [];
         commState.nextDraftLineUid = 1;
@@ -1118,10 +1122,71 @@
             }
         }
         _populateCatalogPicker();
-        if (commState.catalogItems.length === 0) {
+        if (dupQuote && Array.isArray(dupQuote.items) && dupQuote.items.length > 0) {
+            commState.draftLines = dupQuote.items.map(ln => ({
+                uid: commState.nextDraftLineUid++,
+                item_id: ln.item_id ?? null,
+                description: String(ln.description || ''),
+                quantity: String(ln.quantity ?? 1),
+                unit_price: Number(ln.unit_price ?? 0).toFixed(2),
+            }));
+            const notesEl = document.getElementById('cq-notes');
+            if (notesEl) notesEl.value = dupQuote.notes || '';
+            _renderDraftLines();
+        } else if (commState.catalogItems.length === 0) {
             addCommerceQuoteLine();
         } else {
             _renderDraftLines();
+        }
+
+        requestAnimationFrame(() => {
+            if (preselectContactId) {
+                document.getElementById('cq-catalog-picker')?.focus();
+            } else {
+                document.getElementById('cq-contact-select')?.focus();
+            }
+        });
+    }
+
+    async function duplicateCommerceQuote(quoteId, btnEl) {
+        const numId = Number(quoteId);
+        if (!Number.isSafeInteger(numId) || numId <= 0) return;
+
+        const _runDuplicate = async () => {
+            try {
+                let quote = commState.quotesById.get(numId) || null;
+                if (!quote || !Array.isArray(quote.items) || quote.items.length === 0) {
+                    const res = await fetch(`/api/commerce/quotes/${numId}`, {
+                        credentials: 'same-origin',
+                        headers: _headersJson(false),
+                    });
+                    if (res.status === 401) {
+                        if (typeof mostrarAuthView === 'function') mostrarAuthView();
+                        return;
+                    }
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        throw new Error(errData?.detail || `HTTP ${res.status}`);
+                    }
+                    quote = await res.json();
+                    if (quote && quote.id) {
+                        commState.quotesById.set(Number(quote.id), quote);
+                    }
+                }
+                const kind = quote.contact_type === 'customer' ? 'customer' : 'lead';
+                const contactId = kind === 'customer' ? quote.customer_id : quote.lead_id;
+                await openCommerceQuoteModal(kind, contactId, { duplicateFrom: quote });
+            } catch (err) {
+                if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                    NuraUI.toast(err.message || 'No se pudo cargar la cotización para duplicar.', { type: 'error' });
+                }
+            }
+        };
+
+        if (btnEl && typeof NuraUI !== 'undefined' && typeof NuraUI.withButtonLoading === 'function') {
+            await NuraUI.withButtonLoading(btnEl, 'Cargando...', _runDuplicate);
+        } else {
+            await _runDuplicate();
         }
     }
 
@@ -1340,7 +1405,15 @@
         if (!modal) return;
         resetCommerceCatalogForm();
         modal.classList.remove('hidden');
+        requestAnimationFrame(() => document.getElementById('cc-name')?.focus());
         await loadCommerceCatalogList();
+    }
+
+    function openCommerceCatalogFromNav() {
+        if (typeof closeMobileDrawer === 'function') {
+            closeMobileDrawer({ restoreFocus: false });
+        }
+        openCommerceCatalogModal();
     }
 
     function closeCommerceCatalogModal() {
@@ -1425,7 +1498,7 @@
                         ${canWrite ? `
                         <div class="flex items-center gap-1">
                             <button type="button" onclick="editCommerceCatalogItem(${Number(it.id)})" class="py-1 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium transition">Editar</button>
-                            <button type="button" onclick="deactivateCommerceCatalogItem(${Number(it.id)})" class="py-1 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-500 text-[11px] font-medium transition">Quitar</button>
+                            <button type="button" onclick="deactivateCommerceCatalogItem(${Number(it.id)}, this)" class="py-1 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-500 text-[11px] font-medium transition">Quitar</button>
                         </div>
                         ` : ''}
                     </div>
@@ -1481,8 +1554,11 @@
         });
     }
 
-    async function deactivateCommerceCatalogItem(itemId) {
-        const item = commState.catalogItems.find(it => Number(it.id) === Number(itemId));
+    const busyCatalogDeactivateIds = new Set();
+    async function deactivateCommerceCatalogItem(itemId, btnEl) {
+        const numId = Number(itemId);
+        if (!Number.isSafeInteger(numId) || numId <= 0 || busyCatalogDeactivateIds.has(numId)) return;
+        const item = commState.catalogItems.find(it => Number(it.id) === numId);
         const confirmed = typeof NuraUI !== 'undefined' && NuraUI.confirm
             ? await NuraUI.confirm({
                 title: 'Quitar del catálogo',
@@ -1494,25 +1570,37 @@
             : true;
         if (!confirmed) return;
 
+        busyCatalogDeactivateIds.add(numId);
+        const _runDeactivate = async () => {
+            try {
+                const res = await fetch(`/api/commerce/items/${numId}`, {
+                    method: 'DELETE',
+                    credentials: 'same-origin',
+                    headers: _headersJson(true),
+                });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
+                }
+                if (commState.editingCatalogItemId === numId) {
+                    resetCommerceCatalogForm();
+                }
+                await loadCommerceCatalogList();
+                NuraUI.toast('Ítem desactivado del catálogo', { type: 'success' });
+            } catch (err) {
+                if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
+                    NuraUI.toast(err.message || 'No se pudo desactivar el ítem', { type: 'error' });
+                }
+            }
+        };
         try {
-            const res = await fetch(`/api/commerce/items/${Number(itemId)}`, {
-                method: 'DELETE',
-                credentials: 'same-origin',
-                headers: _headersJson(true),
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
+            if (btnEl && typeof NuraUI !== 'undefined' && typeof NuraUI.withButtonLoading === 'function') {
+                await NuraUI.withButtonLoading(btnEl, 'Quitando...', _runDeactivate);
+            } else {
+                await _runDeactivate();
             }
-            if (commState.editingCatalogItemId === Number(itemId)) {
-                resetCommerceCatalogForm();
-            }
-            await loadCommerceCatalogList();
-            NuraUI.toast('Ítem desactivado del catálogo', { type: 'success' });
-        } catch (err) {
-            if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
-                NuraUI.toast(err.message || 'No se pudo desactivar el ítem', { type: 'error' });
-            }
+        } finally {
+            busyCatalogDeactivateIds.delete(numId);
         }
     }
 
@@ -1546,6 +1634,7 @@
     window.removeCommerceDraftLine = removeCommerceDraftLine;
     window.setCommerceQuoteNextActionPreset = setCommerceQuoteNextActionPreset;
     window.openCommerceQuoteModal = openCommerceQuoteModal;
+    window.duplicateCommerceQuote = duplicateCommerceQuote;
     window.closeCommerceQuoteModal = closeCommerceQuoteModal;
     window.handleCommerceQuoteSubmit = handleCommerceQuoteSubmit;
     window.syncCommerceStatusModalUI = syncCommerceStatusModalUI;
@@ -1553,6 +1642,7 @@
     window.closeCommerceStatusModal = closeCommerceStatusModal;
     window.handleCommerceStatusSubmit = handleCommerceStatusSubmit;
     window.openCommerceCatalogModal = openCommerceCatalogModal;
+    window.openCommerceCatalogFromNav = openCommerceCatalogFromNav;
     window.closeCommerceCatalogModal = closeCommerceCatalogModal;
     window.resetCommerceCatalogForm = resetCommerceCatalogForm;
     window.editCommerceCatalogItem = editCommerceCatalogItem;

@@ -105,6 +105,25 @@
             }
         });
 
+        async function syncPasswordRecoveryModeUI() {
+            const adminNotice = document.getElementById('forgot-admin-notice');
+            const forgotForm = document.getElementById('forgot-form');
+            const subtitle = document.getElementById('forgot-subtitle');
+            try {
+                const res = await fetch('/api/auth/recovery-mode', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) return;
+                const data = await res.json();
+                const emailEnabled = Boolean(data && data.email_delivery_enabled);
+                if (adminNotice) adminNotice.classList.toggle('hidden', emailEnabled);
+                if (forgotForm) forgotForm.classList.toggle('hidden', !emailEnabled);
+                if (subtitle) {
+                    subtitle.innerText = emailEnabled
+                        ? 'Ingresa el correo de tu cuenta para recibir instrucciones seguras de recuperación.'
+                        : 'El restablecimiento de acceso se realiza mediante enlace temporal emitido por tu administrador.';
+                }
+            } catch (_) {}
+        }
+
         function showAuthSubView(viewName) {
             const loginForm = document.getElementById('auth-form');
             const forgotView = document.getElementById('auth-forgot-view');
@@ -122,10 +141,12 @@
                 document.getElementById('forgot-form').reset();
                 document.getElementById('forgot-alert-box').classList.add('hidden');
                 forgotView.classList.remove('hidden');
+                syncPasswordRecoveryModeUI();
             } else if (viewName === 'reset-confirm') {
                 document.getElementById('reset-confirm-form').reset();
                 document.getElementById('reset-confirm-error').classList.add('hidden');
                 resetView.classList.remove('hidden');
+                requestAnimationFrame(() => document.getElementById('reset-new-pw')?.focus());
             }
         }
 
@@ -158,7 +179,7 @@
             const alertBox = document.getElementById('forgot-alert-box');
             const submitBtn = document.getElementById('forgot-submit-btn');
             alertBox.classList.add('hidden');
-            const restoreBtn = setAuthButtonLoading(submitBtn, 'Sending...');
+            const restoreBtn = setAuthButtonLoading(submitBtn, 'Enviando...');
 
             try {
                 const res = await fetch('/api/auth/password-reset/request', {
@@ -166,13 +187,13 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email })
                 });
-                const data = await res.json();
+                await res.json().catch(() => ({}));
                 // Always displays identical generic message to prevent account enumeration
-                alertBox.innerText = data.message || "If an active account is associated with that email address, password reset instructions have been sent.";
+                alertBox.innerText = "Si existe una cuenta activa asociada a ese correo, se enviaron las instrucciones de recuperación.";
                 alertBox.classList.remove('hidden');
                 document.getElementById('forgot-form').reset();
             } catch (err) {
-                alertBox.innerText = "If an active account is associated with that email address, password reset instructions have been sent.";
+                alertBox.innerText = "Si existe una cuenta activa asociada a ese correo, se enviaron las instrucciones de recuperación.";
                 alertBox.classList.remove('hidden');
             } finally {
                 restoreBtn();
@@ -189,17 +210,17 @@
             errBox.classList.add('hidden');
 
             if (new_password !== confirm_pw) {
-                errBox.innerText = "New passwords do not match.";
+                errBox.innerText = "Las contraseñas nuevas no coinciden.";
                 errBox.classList.remove('hidden');
                 return;
             }
             if (new_password.length < 8) {
-                errBox.innerText = "Password must be at least 8 characters long.";
+                errBox.innerText = "La contraseña debe tener al menos 8 caracteres.";
                 errBox.classList.remove('hidden');
                 return;
             }
 
-            const restoreBtn = setAuthButtonLoading(submitBtn, 'Updating...');
+            const restoreBtn = setAuthButtonLoading(submitBtn, 'Actualizando...');
             try {
                 const res = await fetch('/api/auth/password-reset/confirm', {
                     method: 'POST',
@@ -207,12 +228,12 @@
                     body: JSON.stringify({ token, new_password })
                 });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.detail || "Failed to update password");
+                if (!res.ok) throw new Error(data.detail || "No se pudo actualizar la contraseña.");
                 
-                NuraUI.toast(data.message || "Password updated successfully. Please sign in.", { type: 'success' });
+                NuraUI.toast("Contraseña actualizada correctamente. Inicia sesión con tu nueva contraseña.", { type: 'success' });
                 showAuthSubView('login');
             } catch (err) {
-                errBox.innerText = err.message;
+                errBox.innerText = (typeof translateApiError === 'function') ? translateApiError(err.message) : err.message;
                 errBox.classList.remove('hidden');
             } finally {
                 restoreBtn();
@@ -432,9 +453,14 @@
                 document.getElementById('side-btn-platform-account')?.classList.add('active');
             } else {
                 const mobBtn = document.getElementById('btn-' + tabId);
-                if (mobBtn) {
+                const mobBtnVisible = Boolean(
+                    mobBtn &&
+                    !mobBtn.classList.contains('hidden') &&
+                    !mobBtn.classList.contains('module-hidden')
+                );
+                if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'loans', 'simulator', 'broker', 'commerce', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'broker', 'commerce', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + tabId)?.classList.add('active');

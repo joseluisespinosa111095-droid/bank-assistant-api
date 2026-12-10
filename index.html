@@ -98,53 +98,58 @@
             <!-- FORGOT PASSWORD REQUEST VIEW (HIDDEN BY DEFAULT) -->
             <div id="auth-forgot-view" class="hidden space-y-4 text-xs">
                 <div class="space-y-1">
-                    <h2 class="text-sm font-bold text-slate-900">Reset Your Password</h2>
-                    <p class="text-[11px] text-slate-500">Enter your account email address and we'll send you secure recovery instructions.</p>
+                    <h2 id="forgot-title" class="text-sm font-bold text-slate-900">Restablecer Contraseña</h2>
+                    <p id="forgot-subtitle" class="text-[11px] text-slate-500">Ingresa el correo de tu cuenta para recibir instrucciones seguras de recuperación.</p>
+                </div>
+                <div id="forgot-admin-notice" role="status" aria-live="polite" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1.5 leading-relaxed">
+                    <p class="font-bold">Recuperación asistida por administrador</p>
+                    <p>El envío automático de correos no está activo en este servidor. Solicita al administrador de tu cuenta (<strong>Socio Administrador</strong>) un enlace temporal de restablecimiento desde <strong>Perfil y Equipo</strong>.</p>
                 </div>
                 <div id="forgot-alert-box" role="status" aria-live="polite" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs"></div>
                 <form id="forgot-form" onsubmit="handlePasswordResetRequest(event)" class="space-y-3.5">
                     <div>
-                        <label for="forgot-email" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Account Email Address</label>
-                        <input type="email" id="forgot-email" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="name@email.com">
+                        <label for="forgot-email" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Correo de la Cuenta</label>
+                        <input type="email" id="forgot-email" required class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="nombre@empresa.com">
                     </div>
-                    <button type="submit" id="forgot-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs flex items-center justify-center gap-2">Send Recovery Instructions</button>
+                    <button type="submit" id="forgot-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs flex items-center justify-center gap-2">Enviar Instrucciones de Recuperación</button>
+                    <p id="forgot-admin-hint" class="text-[11px] text-slate-400 text-center leading-relaxed">Si no recibes correo, solicita un enlace temporal al administrador de tu cuenta.</p>
                 </form>
                 <div class="text-center pt-1">
-                    <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Back to Sign In</button>
+                    <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Volver a Iniciar Sesión</button>
                 </div>
             </div>
 
             <!-- SET NEW PASSWORD CONFIRM VIEW (HIDDEN BY DEFAULT) -->
             <div id="auth-reset-confirm-view" class="hidden space-y-4 text-xs">
                 <div class="space-y-1">
-                    <h2 class="text-sm font-bold text-slate-900">Set New Password</h2>
-                    <p class="text-[11px] text-slate-500">Choose a secure password with at least 8 characters.</p>
+                    <h2 class="text-sm font-bold text-slate-900">Establecer Nueva Contraseña</h2>
+                    <p class="text-[11px] text-slate-500">Elige una contraseña segura de al menos 8 caracteres.</p>
                 </div>
                 <div id="reset-confirm-error" role="alert" aria-live="assertive" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
                 <form id="reset-confirm-form" onsubmit="handlePasswordResetConfirm(event)" class="space-y-3.5">
                     <input type="hidden" id="reset-token-input">
                     <div>
-                        <label for="reset-new-pw" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">New Password *</label>
+                        <label for="reset-new-pw" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Nueva Contraseña *</label>
                         <div class="relative">
-                            <input type="password" id="reset-new-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="Minimum 8 characters">
-                            <button type="button" onclick="togglePasswordVisibility('reset-new-pw', this)" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
+                            <input type="password" id="reset-new-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="Mínimo 8 caracteres">
+                            <button type="button" onclick="togglePasswordVisibility('reset-new-pw', this)" aria-label="Mostrar contraseña" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
                     </div>
                     <div>
-                        <label for="reset-confirm-pw" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Confirm New Password *</label>
+                        <label for="reset-confirm-pw" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Confirmar Nueva Contraseña *</label>
                         <div class="relative">
-                            <input type="password" id="reset-confirm-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="Re-enter new password">
-                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-pw', this)" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
+                            <input type="password" id="reset-confirm-pw" required minlength="8" class="w-full fintech-input rounded-xl p-3 pr-10 text-xs" placeholder="Repite tu nueva contraseña">
+                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-pw', this)" aria-label="Mostrar contraseña" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition rounded-r-xl">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
                     </div>
-                    <button type="submit" id="reset-confirm-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs flex items-center justify-center gap-2">Update Password &amp; Sign In</button>
+                    <button type="submit" id="reset-confirm-submit-btn" class="w-full btn-primary py-3.5 rounded-xl text-xs flex items-center justify-center gap-2">Actualizar Contraseña e Iniciar Sesión</button>
                 </form>
                 <div class="text-center pt-1">
-                    <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Back to Sign In</button>
+                    <button type="button" onclick="showAuthSubView('login')" class="text-xs font-semibold text-slate-600 hover:underline">← Volver a Iniciar Sesión</button>
                 </div>
             </div>
             <div class="pt-3 border-t border-slate-100 flex flex-col items-center gap-2.5 text-center">
@@ -249,6 +254,11 @@
                             <button type="button" onclick="switchTab('commerce')" id="side-btn-commerce" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
                                 <span>Cotizaciones</span>
+                            </button>
+
+                            <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                                <span>Catálogo</span>
                             </button>
                         </div>
 
@@ -820,8 +830,8 @@
 
                             <!-- SUB-VIEW 2A: PIPELINE STAGES -->
                             <div id="leads-pipeline-view" class="space-y-4">
-                                <div class="fintech-card p-4 bg-white grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center">
-                                    <div class="sm:col-span-2">
+                                <div id="leads-filter-bar" class="fintech-card p-4 bg-white grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center">
+                                    <div id="lead-search-wrap" class="sm:col-span-2">
                                         <input type="text" id="lead-search-input" oninput="debounceLeadSearch()" placeholder="Search by Lead Number (LD-00001), Name, Phone, or Email..." class="w-full fintech-input rounded-xl px-3.5 py-2 text-xs">
                                     </div>
                                     <select id="lead-stage-filter" onchange="loadLeads(1)" class="fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
@@ -830,14 +840,14 @@
                                         <option value="CONTACT_ATTEMPTED">CONTACT_ATTEMPTED</option>
                                         <option value="CONTACTED">CONTACTED</option>
                                         <option value="QUALIFIED">QUALIFIED</option>
-                                        <option value="APPLICATION_STARTED">APPLICATION_STARTED</option>
-                                        <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                                        <option value="APPROVED">APPROVED</option>
+                                        <option value="APPLICATION_STARTED" data-credit-only-stage="true">APPLICATION_STARTED</option>
+                                        <option value="UNDER_REVIEW" data-credit-only-stage="true">UNDER_REVIEW</option>
+                                        <option value="APPROVED" data-credit-only-stage="true">APPROVED</option>
                                         <option value="NURTURE">NURTURE</option>
                                         <option value="CONVERTED">CONVERTED</option>
                                         <option value="LOST">LOST</option>
                                     </select>
-                                    <select id="lead-product-filter" onchange="loadLeads(1)" class="fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
+                                    <select id="lead-product-filter" onchange="loadLeads(1)" class="credit-vertical-only fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
                                         <option value="ALL">Product: All Credit Products</option>
                                         <option value="Personal Loan">Personal Loan</option>
                                         <option value="Business Loan">Business Loan</option>
@@ -852,8 +862,8 @@
                                                     <th class="py-3.5 px-4">Lead Number</th>
                                                     <th class="py-3.5 px-4">Prospect / Entity</th>
                                                     <th class="py-3.5 px-4">Phone & Source</th>
-                                                    <th class="py-3.5 px-4">Product Interest</th>
-                                                    <th class="py-3.5 px-4 text-right">Requested Amount</th>
+                                                    <th id="leads-th-product" class="credit-vertical-only py-3.5 px-4">Product Interest</th>
+                                                    <th id="leads-th-amount" class="credit-vertical-only py-3.5 px-4 text-right">Requested Amount</th>
                                                     <th class="py-3.5 px-4">Pipeline Stage</th>
                                                     <th class="py-3.5 px-4">Next Follow-up / Outcome</th>
                                                     <th class="py-3.5 px-4 text-right">Actions</th>
@@ -978,11 +988,11 @@
                                             <p class="text-[10px] font-bold text-slate-400 uppercase">Tipo de Persona</p>
                                             <p id="ldet-entity" class="font-bold text-slate-900 mt-0.5">—</p>
                                         </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div id="ldet-product-card" class="credit-vertical-only p-3 rounded-xl bg-slate-50 border border-slate-200/70">
                                             <p class="text-[10px] font-bold text-slate-400 uppercase">Producto de Interés</p>
                                             <p id="ldet-product" class="font-bold text-blue-700 mt-0.5">—</p>
                                         </div>
-                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div id="ldet-amount-card" class="credit-vertical-only p-3 rounded-xl bg-slate-50 border border-slate-200/70">
                                             <p class="text-[10px] font-bold text-slate-400 uppercase">Monto Solicitado</p>
                                             <p id="ldet-amount" class="font-extrabold font-mono text-slate-900 mt-0.5">—</p>
                                         </div>
@@ -1002,7 +1012,7 @@
                                             <p class="text-[10px] font-bold text-slate-400 uppercase">Próxima Llamada / Cita</p>
                                             <p id="ldet-followup" class="font-bold text-amber-700 mt-0.5">—</p>
                                         </div>
-                                        <div id="ldet-curp-card" class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div id="ldet-curp-card" class="credit-vertical-only col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
                                             <p class="text-[10px] font-bold text-slate-400 uppercase">CURP</p>
                                             <p id="ldet-curp" class="font-mono font-bold text-slate-800 mt-0.5">—</p>
                                         </div>
@@ -1046,7 +1056,7 @@
                                         <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Customers Directory</h1>
                                         <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-0.5">Registered borrowers (Individuals & Businesses) with unique <code>CUST-XXXXX</code> identifiers</p>
+                                    <p id="cust-dir-subtitle" class="text-xs text-slate-500 mt-0.5">Registered borrowers (Individuals & Businesses) with unique <code>CUST-XXXXX</code> identifiers</p>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <button type="button" id="btn-export-customers-csv" onclick="exportCustomersCSV()" class="nura-btn-secondary py-2.5 px-3.5 rounded-xl text-xs">
@@ -1067,8 +1077,8 @@
                                 </div>
                                 <select id="customer-status-filter" onchange="loadCustomers(1)" class="fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
                                     <option value="ALL">Status: All Customers</option>
-                                    <option value="ACTIVE">Active Borrower</option>
-                                    <option value="PENDING_VERIFICATION">Pending KYC Verification</option>
+                                    <option id="cust-opt-active" value="ACTIVE">Active Borrower</option>
+                                    <option id="cust-opt-pending-kyc" value="PENDING_VERIFICATION" data-credit-only-opt="true">Pending KYC Verification</option>
                                     <option value="INACTIVE">Inactive</option>
                                 </select>
                                 <select id="customer-sort-select" onchange="loadCustomers(1)" class="fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
@@ -1087,7 +1097,7 @@
                                                 <th class="py-3.5 px-4">Full Name / Legal Entity</th>
                                                 <th class="py-3.5 px-4">Primary Phone</th>
                                                 <th class="py-3.5 px-4">Customer Status</th>
-                                                <th class="py-3.5 px-4">KYC Verification</th>
+                                                <th id="cust-th-kyc" class="credit-vertical-only py-3.5 px-4">KYC Verification</th>
                                                 <th class="py-3.5 px-4 text-right">Actions</th>
                                             </tr>
                                         </thead>
@@ -1162,7 +1172,7 @@
                                         <h3 class="text-sm font-bold text-slate-900" id="cust-info-heading">Información Registrada del Cliente</h3>
                                         <p class="text-[11px] text-slate-500">Registro en vivo</p>
                                     </div>
-                                    <span id="detail-verification-badge" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">VERIFICACIÓN PENDIENTE</span>
+                                    <span id="detail-verification-badge" class="credit-vertical-only bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2.5 py-1 rounded-full">VERIFICACIÓN PENDIENTE</span>
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -1214,7 +1224,7 @@
                                         <p class="text-[10px] font-bold text-slate-400 uppercase">Cliente Desde y RFC</p>
                                         <p id="det-since-rfc" class="font-semibold text-slate-700 mt-1">—</p>
                                     </div>
-                                    <div id="det-curp-card" class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                    <div id="det-curp-card" class="credit-vertical-only p-3 rounded-xl bg-slate-50 border border-slate-200/70">
                                         <p class="text-[10px] font-bold text-slate-400 uppercase">CURP</p>
                                         <p id="det-curp" class="font-mono font-bold text-slate-800 mt-1">—</p>
                                     </div>
@@ -2960,11 +2970,11 @@
                                 </div>
                             </div>
 
-                            <div id="lf-curp-group">
+                            <div id="lf-curp-group" class="credit-vertical-only">
                                 <label for="lf-curp" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">CURP (Opcional)</label>
                                 <input type="text" id="lf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="CURP opcional de 18 caracteres">
                             </div>
-                            <div>
+                            <div id="lf-rfc-group" class="credit-vertical-only">
                                 <label for="lf-rfc" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">RFC (Opcional)</label>
                                 <input type="text" id="lf-rfc" maxlength="20" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="RFC opcional">
                             </div>
@@ -3286,10 +3296,10 @@
                             <option value="NEW">NEW</option>
                             <option value="CONTACT_ATTEMPTED">CONTACT_ATTEMPTED</option>
                             <option value="CONTACTED">CONTACTED</option>
-                            <option value="QUALIFIED">QUALIFIED (Requires Amount &gt; $0)</option>
-                            <option value="APPLICATION_STARTED">APPLICATION_STARTED</option>
-                            <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                            <option value="APPROVED">APPROVED</option>
+                            <option value="QUALIFIED" id="ls-opt-qualified">QUALIFIED (Requires Amount &gt; $0)</option>
+                            <option value="APPLICATION_STARTED" data-credit-only-stage="true">APPLICATION_STARTED</option>
+                            <option value="UNDER_REVIEW" data-credit-only-stage="true">UNDER_REVIEW</option>
+                            <option value="APPROVED" data-credit-only-stage="true">APPROVED</option>
                             <option value="NURTURE">NURTURE (Requires Next Follow-up Date)</option>
                             <option value="LOST">LOST (Requires Lost Reason)</option>
                         </select>
@@ -3457,7 +3467,7 @@
                                     <option value="INACTIVE">INACTIVE</option>
                                 </select>
                             </div>
-                            <div>
+                            <div id="cf-verification-wrap" class="credit-vertical-only">
                                 <label for="cf-verification" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">KYC Verification *</label>
                                 <select id="cf-verification" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                     <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
@@ -3499,7 +3509,7 @@
                                 </div>
                             </div>
 
-                            <div id="cf-curp-group">
+                            <div id="cf-curp-group" class="credit-vertical-only">
                                 <label for="cf-curp" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">CURP (Optional)</label>
                                 <input type="text" id="cf-curp" maxlength="18" class="w-full fintech-input rounded-xl p-2.5 text-xs font-mono uppercase" placeholder="Optional 18-char CURP">
                             </div>
@@ -4125,6 +4135,19 @@
                     <div id="team-form-msg" class="hidden text-xs p-2 rounded-lg"></div>
                     <button type="submit" id="create-member-btn" class="w-full btn-primary py-2.5 rounded-xl text-xs">Create Account</button>
                 </form>
+                <div id="team-reset-link-box" class="hidden p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="font-bold text-blue-900">Enlace temporal de restablecimiento</p>
+                            <p id="team-reset-link-meta" class="text-[11px] text-blue-800 mt-0.5"></p>
+                        </div>
+                        <button type="button" onclick="dismissTeamResetLinkBox()" aria-label="Cerrar aviso" class="text-blue-700 hover:text-blue-900 font-bold px-1">✕</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="team-reset-link-input" readonly class="flex-1 min-w-0 fintech-input bg-white rounded-xl px-2.5 py-1.5 text-[11px] font-mono text-slate-800">
+                        <button type="button" id="team-reset-copy-btn" onclick="copyTeamResetLink()" class="py-1.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] shrink-0 transition">Copiar enlace</button>
+                    </div>
+                </div>
                 <div>
                     <p class="font-bold text-slate-700 text-[11px] uppercase tracking-wider mb-2">Current Team Members</p>
                     <div id="team-members-list" class="space-y-2 text-xs"></div>
@@ -4818,9 +4841,9 @@
                                 <option value="CONTACT_ATTEMPTED">Intento de contacto</option>
                                 <option value="CONTACTED">Contactado</option>
                                 <option value="QUALIFIED">Calificado</option>
-                                <option value="APPLICATION_STARTED">Solicitud iniciada</option>
-                                <option value="UNDER_REVIEW">En revisión</option>
-                                <option value="APPROVED">Aprobado</option>
+                                <option value="APPLICATION_STARTED" data-credit-only-stage="true">Solicitud iniciada</option>
+                                <option value="UNDER_REVIEW" data-credit-only-stage="true">En revisión</option>
+                                <option value="APPROVED" data-credit-only-stage="true">Aprobado</option>
                                 <option value="NURTURE">En seguimiento</option>
                                 <option value="LOST">Descartado (Cerrado perdido)</option>
                             </select>
@@ -5154,7 +5177,15 @@
         <nav id="mobile-commercial-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 py-2 px-1.5 grid grid-cols-5 gap-0.5 items-center z-50 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] pb-[calc(8px+env(safe-area-inset-bottom))] no-print">
             <button type="button" onclick="switchTab('home')" id="btn-home" class="nav-item active flex flex-col items-center gap-1 py-1">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                <span class="text-[10px] font-medium truncate">Dashboard</span>
+                <span id="mob-nav-home-label" class="text-[10px] font-medium truncate">Dashboard</span>
+            </button>
+            <button type="button" onclick="switchTab('daily-queue')" id="btn-daily-queue" data-responsive-display="true" class="commerce-only-ui hidden nav-item flex flex-col items-center gap-1 py-1">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <span class="text-[10px] font-medium truncate">Tu Día</span>
+            </button>
+            <button type="button" onclick="switchTab('commerce')" id="btn-commerce" data-responsive-display="true" class="commerce-only-ui hidden nav-item flex flex-col items-center gap-1 py-1">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+                <span class="text-[10px] font-medium truncate">Cotizaciones</span>
             </button>
             <button type="button" onclick="switchTab('leads')" id="btn-leads" class="nav-item flex flex-col items-center gap-1 py-1">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
@@ -5195,20 +5226,20 @@
     <div id="nura-toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[130] flex flex-col items-stretch sm:items-end gap-2.5 w-auto sm:w-full sm:max-w-sm pointer-events-none no-print"></div>
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
-    <script src="/static/js/00-ui-kit.js?v=20261206-disp1"></script>
+    <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261209-pd2"></script>
-    <script src="/static/js/03-core-auth.js?v=20261206-sim1"></script>
-    <script src="/static/js/04-platform.js?v=20261209-pd1"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261209-pd2"></script>
-    <script src="/static/js/06-leads.js?v=20261209-pd2"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261210-ab1"></script>
+    <script src="/static/js/03-core-auth.js?v=20261210-ab1"></script>
+    <script src="/static/js/04-platform.js?v=20261210-ab1"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=20261210-ab1"></script>
+    <script src="/static/js/06-leads.js?v=20261210-ab1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261209-pd1"></script>
-    <script src="/static/js/08-team-assistant.js?v=20261128-uxa"></script>
+    <script src="/static/js/08-team-assistant.js?v=20261210-ab1"></script>
     <script src="/static/js/09-extensions.js?v=20261206-sim2"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261206-disp1"></script>
-    <script src="/static/js/12-daily-queue.js?v=20261209-pd3"></script>
-    <script src="/static/js/13-commerce.js?v=20261209-pd2"></script>
+    <script src="/static/js/12-daily-queue.js?v=20261210-ab1"></script>
+    <script src="/static/js/13-commerce.js?v=20261210-ab1"></script>
 </body>
 </html>
