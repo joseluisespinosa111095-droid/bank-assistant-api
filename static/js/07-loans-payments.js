@@ -6,6 +6,101 @@
         let currentLoanFilter = 'all';
         let loanSearchTimer = null;
         let loansRequestSeq = 0;
+        let lastLoansTableEmptyState = null;
+
+        function isHybridPaymentPlansMode() {
+            return typeof hasModule === 'function' && hasModule('COMMERCE') && hasModule('LENDING');
+        }
+
+        function getLoansFilterLabelText(filterKey, isHybrid = isHybridPaymentPlansMode()) {
+            const key = (filterKey || 'all').toLowerCase();
+            const prefix = isHybrid ? 'hybrid.loans.filter.' : 'loans.filter.';
+            const validKeys = ['all', 'active', 'current', 'overdue', 'draft', 'approved', 'paidoff', 'cancelled', 'defaulted'];
+            const resolvedKey = validKeys.includes(key) ? key : 'all';
+            const label = t(prefix + resolvedKey);
+            return t('loans.filter.showing', { label });
+        }
+
+        function syncLoansPaginationText(page = currentLoansPage, total = currentLoansTotal, isHybrid = isHybridPaymentPlansMode(), partialMeta = null) {
+            const infoEl = document.getElementById('loans-pagination-info');
+            if (!infoEl) return;
+            const pageSize = 20;
+            const startIdx = total === 0 ? 0 : (page - 1) * pageSize + 1;
+            const endIdx = Math.min(page * pageSize, total);
+            const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
+            if (partialMeta && partialMeta.truncated) {
+                const badge = isEs ? 'Muestra parcial:' : 'Partial sample:';
+                const detail = t(isHybrid ? 'hybrid.loans.pagination_partial' : 'loans.pagination_partial', {
+                    start: startIdx,
+                    end: endIdx,
+                    total,
+                    activeTotal: partialMeta.activeTotal
+                });
+                infoEl.innerHTML = `<span class="text-amber-700 font-bold">${badge}</span> ${escapeHtml(detail)}`;
+            } else {
+                infoEl.innerText = t(isHybrid ? 'hybrid.loans.pagination' : 'loans.pagination', {
+                    start: startIdx,
+                    end: endIdx,
+                    total
+                });
+            }
+        }
+
+        function renderLoansEmptyStateHtml(isHybrid = isHybridPaymentPlansMode(), isTruncatedPartial = false) {
+            const title = t(isHybrid ? 'hybrid.loans.empty.title' : 'loans.empty.title');
+            const subtitle = isTruncatedPartial
+                ? t(isHybrid ? 'hybrid.loans.empty.partial' : 'loans.empty.partial')
+                : t(isHybrid ? 'hybrid.loans.empty.desc' : 'loans.empty.desc');
+            return NuraUI.tableEmptyState(9, title, {
+                subtitle,
+                icon: 'credit'
+            });
+        }
+
+        function syncLoansViewCopyForMode(isHybridOverride) {
+            const isHybrid = (typeof isHybridOverride === 'boolean') ? isHybridOverride : isHybridPaymentPlansMode();
+            const prefix = isHybrid ? 'hybrid.loans.' : 'loans.';
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el && typeof text === 'string') el.innerText = text;
+            };
+
+            setText('loans-page-title', t(prefix + 'title'));
+            setText('loans-page-subtitle', t(prefix + 'subtitle'));
+            setText('btn-new-loan-label', t(prefix + 'new_btn'));
+            setText('seg-loans-book-btn', t(prefix + 'seg.book'));
+            setText('loan-status-opt-all', t(prefix + 'status_all'));
+            setText('loans-th-number', t(prefix + 'th.number'));
+            setText('loans-th-product', t(prefix + 'th.product_rate'));
+            setText('loans-th-principal', t(prefix + 'th.orig_principal'));
+            setText('loans-th-unpaid', t(prefix + 'th.unpaid_principal'));
+            setText('loan-origination-modal-title', t(prefix + 'modal.title'));
+
+            const searchInput = document.getElementById('loan-search-input');
+            if (searchInput) {
+                searchInput.setAttribute('placeholder', t(prefix + 'search.placeholder'));
+            }
+
+            const submitBtn = document.getElementById('lo-submit-btn');
+            if (submitBtn && !isSubmittingLoanOrigination) {
+                submitBtn.innerText = t(prefix + 'modal.submit');
+            }
+
+            const filterLabelEl = document.getElementById('loans-active-filter-label');
+            if (filterLabelEl) {
+                filterLabelEl.innerText = getLoansFilterLabelText(currentLoanFilter, isHybrid);
+            }
+
+            syncLoansPaginationText(currentLoansPage, currentLoansTotal, isHybrid);
+
+            if (lastLoansTableEmptyState && currentLoansTotal === 0) {
+                const tbody = document.getElementById('loans-table-tbody');
+                if (tbody) {
+                    tbody.innerHTML = renderLoansEmptyStateHtml(isHybrid, lastLoansTableEmptyState.isTruncatedPartial);
+                }
+            }
+        }
+        window.syncLoansViewCopyForMode = syncLoansViewCopyForMode;
 
         function debounceLoanSearch() {
             clearTimeout(loanSearchTimer);
@@ -21,21 +116,9 @@
         function setLoansFilterUI(filterKey) {
             currentLoanFilter = (filterKey || 'all').toLowerCase();
 
-            const labels = {
-                all: 'All Loans',
-                active: 'Active Loans (Unliquidated)',
-                current: 'Current / On-Time Loans (0 Overdue Installments)',
-                overdue: 'Overdue Loans (≥ 1 Past-Due Installment)',
-                draft: 'Draft Loans (Pending Approval)',
-                approved: 'Approved Loans (Pending Disbursement)',
-                paidoff: 'Paid Off / Closed Loans',
-                cancelled: 'Cancelled Loans',
-                defaulted: 'Defaulted Loans'
-            };
-
             const labelEl = document.getElementById('loans-active-filter-label');
             if (labelEl) {
-                labelEl.innerText = `Showing: ${labels[currentLoanFilter] || 'All Loans'}`;
+                labelEl.innerText = getLoansFilterLabelText(currentLoanFilter);
             }
 
             const selectEl = document.getElementById('loan-status-filter');
@@ -165,16 +248,13 @@
                 }
 
                 tbody.innerHTML = '';
+                const isHybridMode = isHybridPaymentPlansMode();
                 if (items.length === 0) {
-                    const emptyMessage = (isDerivedFilter && isSampleTruncated)
-                        ? 'No loans in this category within the first 100 evaluated active records. Narrow your search to evaluate specific loans.'
-                        : 'There are no loans matching the selected filter.';
-
-                    tbody.innerHTML = NuraUI.tableEmptyState(9, 'No loans found', {
-                        subtitle: emptyMessage,
-                        icon: 'credit'
-                    });
+                    const isTruncatedPartial = Boolean(isDerivedFilter && isSampleTruncated);
+                    lastLoansTableEmptyState = { isTruncatedPartial };
+                    tbody.innerHTML = renderLoansEmptyStateHtml(isHybridMode, isTruncatedPartial);
                 } else {
+                    lastLoansTableEmptyState = null;
                     items.forEach(l => {
                         if (!l || typeof l !== 'object') return;
 
@@ -242,17 +322,16 @@
                 }
 
                 const pageSize = 20;
-                const startIdx = currentLoansTotal === 0 ? 0 : (page - 1) * pageSize + 1;
                 const endIdx = Math.min(page * pageSize, currentLoansTotal);
 
-                const infoEl = document.getElementById('loans-pagination-info');
-                if (infoEl) {
-                    if (isDerivedFilter && isSampleTruncated) {
-                        infoEl.innerHTML = `<span class="text-amber-700 font-bold">Partial sample:</span> Showing ${startIdx}–${endIdx} of ${currentLoansTotal} evaluated loans (${totalActiveInBackend} active total in DB — narrow search for definitive figures)`;
-                    } else {
-                        infoEl.innerText = `Showing ${startIdx}–${endIdx} of ${currentLoansTotal} loans`;
-                    }
-                }
+                syncLoansPaginationText(
+                    page,
+                    currentLoansTotal,
+                    isHybridMode,
+                    (isDerivedFilter && isSampleTruncated)
+                        ? { truncated: true, activeTotal: totalActiveInBackend }
+                        : null
+                );
 
                 const prevBtn = document.getElementById('loan-prev-btn');
                 const nextBtn = document.getElementById('loan-next-btn');
@@ -768,10 +847,15 @@
             currentOriginationIdempotencyKey = null;
             isSubmittingLoanOrigination = false;
 
+            const isHybridMode = isHybridPaymentPlansMode();
+            const modalTitleEl = document.getElementById('loan-origination-modal-title');
+            if (modalTitleEl) {
+                modalTitleEl.innerText = t(isHybridMode ? 'hybrid.loans.modal.title' : 'loans.modal.title');
+            }
             const submitBtn = document.getElementById('lo-submit-btn');
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerText = 'Crear Préstamo';
+                submitBtn.innerText = t(isHybridMode ? 'hybrid.loans.modal.submit' : 'loans.modal.submit');
             }
 
             isOriginationScheduleExpanded = false;
@@ -1221,10 +1305,11 @@
                 notes: notesVal
             };
 
+            const isHybridMode = isHybridPaymentPlansMode();
             isSubmittingLoanOrigination = true;
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.innerText = 'Creando préstamo...';
+                submitBtn.innerText = t(isHybridMode ? 'hybrid.loans.modal.submitting' : 'loans.modal.submitting');
             }
 
             try {
@@ -1271,7 +1356,7 @@
                 isSubmittingLoanOrigination = false;
                 if (submitBtn) {
                     submitBtn.disabled = false;
-                    submitBtn.innerText = 'Crear Préstamo';
+                    submitBtn.innerText = t(isHybridMode ? 'hybrid.loans.modal.submit' : 'loans.modal.submit');
                 }
             }
         }

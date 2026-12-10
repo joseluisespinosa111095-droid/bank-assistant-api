@@ -1505,10 +1505,10 @@
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <div>
                                     <div class="flex items-center gap-2">
-                                        <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Loans &amp; Portfolio Servicing</h1>
+                                        <h1 id="loans-page-title" class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Loans &amp; Portfolio Servicing</h1>
                                         <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-0.5">Authoritative loan accounting, waterfall collections queue, and delinquency management</p>
+                                    <p id="loans-page-subtitle" class="text-xs text-slate-500 mt-0.5">Authoritative loan accounting, waterfall collections queue, and delinquency management</p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <div class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1" role="tablist">
@@ -1526,7 +1526,7 @@
                                         Refresh
                                     </button>
                                     <button type="button" id="btn-new-loan" onclick="openLoanOriginationModal()" class="btn-primary py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 shadow-sm">
-                                        <span>+ New Loan</span>
+                                        <span id="btn-new-loan-label">+ New Loan</span>
                                     </button>
                                 </div>
                             </div>
@@ -1556,7 +1556,7 @@
                                             <input type="text" id="loan-search-input" oninput="debounceLoanSearch()" placeholder="Search by Loan Number (LN-00001) or Product..." class="w-full fintech-input rounded-xl px-3.5 py-2 text-xs">
                                         </div>
                                         <select id="loan-status-filter" onchange="setLoansFilterUI(this.value)" class="fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
-                                            <option value="all">Status: All Loans</option>
+                                            <option id="loan-status-opt-all" value="all">Status: All Loans</option>
                                             <option value="active">ACTIVE (All Active)</option>
                                             <option value="current">CURRENT (0 Overdue Installments)</option>
                                             <option value="overdue">OVERDUE (&ge; 1 Overdue Installment)</option>
@@ -1587,12 +1587,12 @@
                                         <table class="w-full text-left border-collapse text-xs">
                                             <thead>
                                                 <tr class="bg-slate-50/90 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
-                                                    <th class="py-3.5 px-4">Loan Number</th>
+                                                    <th id="loans-th-number" class="py-3.5 px-4">Loan Number</th>
                                                     <th class="py-3.5 px-4">Customer</th>
-                                                    <th class="py-3.5 px-4">Product &amp; Rate</th>
+                                                    <th id="loans-th-product" class="py-3.5 px-4">Product &amp; Rate</th>
                                                     <th class="py-3.5 px-4">Status &amp; DPD</th>
-                                                    <th class="py-3.5 px-4 text-right">Original Principal</th>
-                                                    <th class="py-3.5 px-4 text-right">Unpaid Principal</th>
+                                                    <th id="loans-th-principal" class="py-3.5 px-4 text-right">Original Principal</th>
+                                                    <th id="loans-th-unpaid" class="py-3.5 px-4 text-right">Unpaid Principal</th>
                                                     <th class="py-3.5 px-4 text-right">Current Payable</th>
                                                     <th class="py-3.5 px-4">Maturity Date</th>
                                                     <th class="py-3.5 px-4 text-right">Actions</th>
@@ -5228,12 +5228,12 @@
 
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261210-ab1"></script>
+    <script src="/static/js/02-http-i18n.js?v=20261210-hp1"></script>
     <script src="/static/js/03-core-auth.js?v=20261210-ab1"></script>
-    <script src="/static/js/04-platform.js?v=20261210-ab1"></script>
+    <script src="/static/js/04-platform.js?v=20261210-hp1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261210-ab1"></script>
     <script src="/static/js/06-leads.js?v=20261210-ab1"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261209-pd1"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261210-hp1"></script>
     <script src="/static/js/08-team-assistant.js?v=20261210-ab1"></script>
     <script src="/static/js/09-extensions.js?v=20261206-sim2"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>

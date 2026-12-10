@@ -402,6 +402,9 @@
                 if (typeof syncSimulatorForProfileMode === 'function') {
                     syncSimulatorForProfileMode(isHybridCommerceLending);
                 }
+                if (typeof syncLoansViewCopyForMode === 'function') {
+                    syncLoansViewCopyForMode(isHybridCommerceLending);
+                }
 
                 const dashTitle = document.getElementById('dash-main-title');
                 const dashSubtitle = document.getElementById('dash-main-subtitle');
