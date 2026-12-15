@@ -171,7 +171,9 @@ def list_leads(
 
     query = db.query(LeadModel).filter(LeadModel.tenant_id == current_user.tenant_id)
 
-    if stage and stage != "ALL":
+    if stage == "OPEN":
+        query = query.filter(LeadModel.stage.notin_(["CONVERTED", "LOST"]))
+    elif stage and stage != "ALL":
         query = query.filter(LeadModel.stage == stage)
 
     if product_interest and product_interest != "ALL":
@@ -237,15 +239,24 @@ def list_leads(
     }
 
 
+LEAD_CREATE_ROLES = ("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR")
+
+
 @router.post("/api/leads", dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def create_lead(
     payload: LeadCreateRequest,
     request: Request,
     current_user: UserModel = Depends(
-        require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR")
+        require_roles(*LEAD_CREATE_ROLES)
     ),
     db: Session = Depends(get_db)
 ):
+    return _create_lead(payload, request, current_user, db, for_calendar=False)
+
+
+def _create_lead(payload: LeadCreateRequest, request: Request, current_user: UserModel,
+                 db: Session, *, for_calendar: bool):
+    """Calendar creation shares validation and auditing but commits with the appointment."""
     ip = get_client_ip(request)
     entity_type = payload.entity_type.strip().upper()
     source = payload.source.strip().upper()
@@ -434,6 +445,8 @@ def create_lead(
             },
             commit=False
         )
+        if for_calendar:
+            return new_lead
         db.commit()
         db.refresh(new_lead)
         today_start_utc, today_end_utc, _, _ = get_local_day_bounds_utc()
@@ -632,6 +645,32 @@ def get_leads_calendar(
     }
 
 
+def _check_calendar_slot(db, tenant_id, when, *, lead=None, customer=None, warn=False):
+    """Same contact/minute is a duplicate. Other contacts can share a slot by confirmation."""
+    start = when.replace(second=0, microsecond=0)
+    end = start + timedelta(minutes=1)
+    interactions = db.query(InteractionModel.id).filter(
+        InteractionModel.tenant_id == tenant_id,
+        InteractionModel.next_follow_up_at >= start,
+        InteractionModel.next_follow_up_at < end,
+    )
+    leads = db.query(LeadModel.id).filter(
+        LeadModel.tenant_id == tenant_id,
+        LeadModel.stage.notin_(["CONVERTED", "LOST"]),
+        LeadModel.next_follow_up_at >= start,
+        LeadModel.next_follow_up_at < end,
+    )
+    if lead is not None:
+        same = leads.filter(LeadModel.id == lead.id).first() or interactions.filter(
+            InteractionModel.lead_id == lead.id).first()
+    else:
+        same = interactions.filter(InteractionModel.customer_id == customer.id).first()
+    if same:
+        raise HTTPException(status_code=409, detail="Este contacto ya tiene una actividad a esa hora.")
+    if warn and (leads.first() or interactions.first()):
+        raise HTTPException(status_code=409, detail={"code": "SLOT_OCCUPIED"})
+
+
 @router.post("/api/leads/calendar", status_code=201, dependencies=[Depends(verify_csrf), Depends(require_core_module)])
 def create_calendar_activity(
     payload: CalendarActivityCreateRequest,
@@ -646,16 +685,10 @@ def create_calendar_activity(
 
     has_lead = payload.lead_id is not None
     has_customer = payload.customer_id is not None
-    if not has_lead and not has_customer:
-        raise HTTPException(
-            status_code=422,
-            detail="Either lead_id or customer_id is required to schedule an activity.",
-        )
-    if has_lead and has_customer:
-        raise HTTPException(
-            status_code=422,
-            detail="Provide either lead_id or customer_id, not both.",
-        )
+    if sum((has_lead, has_customer, payload.new_lead is not None)) != 1:
+        raise HTTPException(status_code=422, detail="Selecciona un solo contacto o crea un prospecto.")
+    if payload.new_lead is not None:
+        require_roles(*LEAD_CREATE_ROLES)(request=request, user=current_user, db=db)
 
     act_type = (payload.activity_type or "CALL").strip().upper()
     if act_type not in VALID_FOLLOW_UP_TYPES:
@@ -678,13 +711,19 @@ def create_calendar_activity(
     time_hm = local_dt.strftime("%H:%M")
 
     try:
-        if has_lead:
-            lead = (
-                db.query(LeadModel)
-                .filter(LeadModel.id == payload.lead_id, LeadModel.tenant_id == current_user.tenant_id)
-                .with_for_update()
-                .first()
-            )
+        if payload.new_lead is not None or has_lead:
+            if payload.new_lead is not None:
+                lead = _create_lead(
+                    LeadCreateRequest(**payload.new_lead.model_dump()),
+                    request, current_user, db, for_calendar=True,
+                )
+            else:
+                lead = (
+                    db.query(LeadModel)
+                    .filter(LeadModel.id == payload.lead_id, LeadModel.tenant_id == current_user.tenant_id)
+                    .with_for_update()
+                    .first()
+                )
             if not lead:
                 raise HTTPException(status_code=404, detail="Lead not found.")
             if lead.stage in ("CONVERTED", "LOST"):
@@ -693,6 +732,8 @@ def create_calendar_activity(
                     detail="Cannot schedule a new lead activity on a CONVERTED or LOST lead.",
                 )
 
+            _check_calendar_slot(db, current_user.tenant_id, sched_utc, lead=lead,
+                                 warn=payload.check_conflicts)
             interaction = InteractionModel(
                 tenant_id=current_user.tenant_id,
                 lead_id=lead.id,
@@ -755,11 +796,16 @@ def create_calendar_activity(
         customer = (
             db.query(CustomerModel)
             .filter(CustomerModel.id == payload.customer_id, CustomerModel.tenant_id == current_user.tenant_id)
+            .with_for_update()
             .first()
         )
         if not customer:
             raise HTTPException(status_code=404, detail="Customer not found.")
 
+        if customer.status != "ACTIVE":
+            raise HTTPException(status_code=409, detail="El cliente ya no está activo.")
+        _check_calendar_slot(db, current_user.tenant_id, sched_utc, customer=customer,
+                             warn=payload.check_conflicts)
         interaction = InteractionModel(
             tenant_id=current_user.tenant_id,
             lead_id=None,

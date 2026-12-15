@@ -22,6 +22,7 @@
         dispositionOutcome: 'attended',
         scheduleContactKind: 'lead', // 'lead' | 'customer'
         contactLoadSeq: 0,
+        mobileGrid: false,
     };
 
     const MONTHS_EN = [
@@ -354,9 +355,10 @@
             }).join('');
 
             cellsHtml.push(`
-                <div data-cal-date="${dateIso}" class="min-h-[104px] bg-white border-b border-r border-slate-200/70 p-1.5 flex flex-col gap-1 ${isToday ? 'ring-2 ring-inset ring-indigo-500/60 bg-indigo-50/20' : ''}">
+                <div data-cal-date="${dateIso}" data-cal-listed="${isToday || dayEvents.length > 0}" class="min-h-[104px] bg-white border-b border-r border-slate-200/70 p-1.5 flex flex-col gap-1 ${isToday ? 'ring-2 ring-inset ring-indigo-500/60 bg-indigo-50/20' : ''}">
                     <div class="flex items-center justify-between px-0.5">
-                        <span class="text-[11px] font-extrabold ${isToday ? 'inline-flex items-center justify-center h-5 w-5 rounded-full bg-indigo-600 text-white' : 'text-slate-700'}">${dayNum}</span>
+                        <strong class="cal-list-date">${weekdays[idx % 7]} ${dayNum} ${isToday ? (isEs ? '· Hoy' : '· Today') : ''}</strong>
+                        <span class="cal-grid-date text-[11px] font-extrabold ${isToday ? 'inline-flex items-center justify-center h-5 w-5 rounded-full bg-indigo-600 text-white' : 'text-slate-700'}">${dayNum}</span>
                         <button type="button" onclick="openCalendarScheduleModal('${dateIso}')" title="${isEs ? 'Programar actividad este día' : 'Schedule activity on this day'}" class="text-[10px] font-bold text-slate-400 hover:text-indigo-600 px-1 rounded">+</button>
                     </div>
                     <div class="space-y-1 overflow-y-auto max-h-[104px] pr-0.5">
@@ -409,9 +411,13 @@
                     </span>
                 </div>
 
-                <!-- Monthly Grid -->
-                <div class="overflow-x-auto rounded-2xl border border-slate-200/90">
-                    <div class="min-w-[720px]">
+                <button type="button" class="cal-switch sm:hidden font-bold text-brand-700">
+                    ${calState.mobileGrid ? (isEs ? 'Ver lista' : 'List view') : (isEs ? 'Ver calendario mensual' : 'Month view')}
+                </button>
+                <div class="${calState.mobileGrid ? 'cal-month' : 'cal-list'} overflow-x-auto rounded-2xl border border-slate-200/90">
+                    ${!filteredEvents.length && !calState.loading && !calState.mobileGrid
+                        ? '<p class="sm:hidden p-3">' + (isEs ? 'Sin actividades para este filtro.' : 'No matching activities.') + '</p>' : ''}
+                    <div class="cal-days min-w-[720px]">
                         <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
                             ${weekdays.map(w => `<div class="py-2 px-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500">${_esc(w)}</div>`).join('')}
                         </div>
@@ -422,6 +428,10 @@
                 </div>
             </div>
         `;
+        rootEl.querySelector('.cal-switch').onclick = () => {
+            calState.mobileGrid = !calState.mobileGrid;
+            renderAllMountedCalendars();
+        };
     }
 
     function changeCrmCalendarMonth(delta) {
@@ -456,136 +466,246 @@
         }
     }
 
-    async function setCalendarScheduleContactKind(kind) {
-        const normalized = kind === 'customer' ? 'customer' : 'lead';
-        calState.scheduleContactKind = normalized;
+    const field = id => document.getElementById('csf-' + id);
+    const scheduleModal = document.getElementById('calendar-schedule-modal');
+    const scheduleForm = document.getElementById('cal-sched-form');
+    let searchTimer, selectedContact, scheduleOpener;
+    let saving = false;
+
+    function canCreateLead() {
+        return typeof currentUser !== 'undefined' &&
+            ['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR'].includes(currentUser?.role);
+    }
+
+    function clearFeedback() {
+        document.getElementById('cal-sched-error').classList.add('hidden');
+        field('notice').hidden = true;
+        field('action').onclick = null;
+    }
+
+    function scheduleError(message) {
+        const box = document.getElementById('cal-sched-error');
+        box.textContent = message;
+        box.classList.remove('hidden');
+        box.scrollIntoView({ block: 'nearest' });
+    }
+
+    function offerAction(message, label, action) {
+        field('notice-text').textContent = message;
+        field('action').textContent = label;
+        field('action').onclick = action;
+        field('notice').hidden = false;
+        field('notice').scrollIntoView({ block: 'nearest' });
+    }
+
+    function scheduleMode(mode, contact = null) {
+        clearFeedback();
+        clearTimeout(searchTimer);
+        ++calState.contactLoadSeq;
+        selectedContact = contact;
+        field('picker').hidden = mode !== 'search';
+        field('selected').hidden = mode !== 'selected';
+        field('create').hidden = field('create').disabled = mode !== 'new';
+        field('name').textContent = contact?.name || '';
+        field('submit-btn').textContent = mode === 'new' ? 'Crear y agendar' : 'Agendar';
+        const customer = calState.scheduleContactKind === 'customer';
+        field('kind-lead').setAttribute('aria-selected', String(!customer));
+        field('kind-customer').setAttribute('aria-selected', String(customer));
+        field('new').hidden = customer || !canCreateLead();
+        if (mode === 'search') return searchContacts();
+    }
+
+    function chooseContact(contact) {
+        calState.scheduleContactKind = contact.contact_type;
+        scheduleMode('selected', contact);
+        field('change').focus({ preventScroll: true });
+    }
+
+    function resultButton(label, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.onclick = onClick;
+        return button;
+    }
+
+    async function searchContacts(page = 1) {
         const seq = ++calState.contactLoadSeq;
-
-        const leadBtn = document.getElementById('csf-kind-lead');
-        const custBtn = document.getElementById('csf-kind-customer');
-        const labelEl = document.getElementById('csf-contact-label');
-        const selectEl = document.getElementById('csf-lead-id');
-
-        const activeCls = 'py-1.5 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
-        const inactiveCls = 'py-1.5 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
-        if (leadBtn) {
-            leadBtn.className = normalized === 'lead' ? activeCls : inactiveCls;
-            leadBtn.setAttribute('aria-selected', normalized === 'lead' ? 'true' : 'false');
-        }
-        if (custBtn) {
-            custBtn.className = normalized === 'customer' ? activeCls : inactiveCls;
-            custBtn.setAttribute('aria-selected', normalized === 'customer' ? 'true' : 'false');
-        }
-        if (labelEl) {
-            labelEl.innerText = normalized === 'customer' ? 'CLIENTE *' : 'PROSPECTO *';
-        }
-        if (!selectEl) return;
-
-        selectEl.innerHTML = `<option value="">${normalized === 'customer' ? 'Cargando clientes activos...' : 'Cargando prospectos activos...'}</option>`;
+        const customer = calState.scheduleContactKind === 'customer';
+        const results = field('results');
+        const status = field('status');
+        const input = field('search').value.trim();
+        const digits = input.replace(/\D/g, '');
+        const search = /^[+\d ()-]+$/.test(input) && /^52(1?\d{10})$/.test(digits)
+            ? digits.slice(-10) : input;
+        const params = new URLSearchParams({ page, page_size: 12, search });
+        params.set(customer ? 'status' : 'stage', customer ? 'ACTIVE' : 'OPEN');
+        if (page === 1) results.replaceChildren();
+        status.textContent = 'Buscando…';
         try {
-            if (normalized === 'customer') {
-                const res = await fetch('/api/customers?page=1&page_size=100&status=ACTIVE');
-                if (seq !== calState.contactLoadSeq) return;
-                const data = res.ok ? await res.json() : { items: [] };
-                const activeCusts = (data.items || []).filter(c => c && c.status === 'ACTIVE');
-                selectEl.innerHTML = `<option value="">— Selecciona un cliente activo —</option>`
-                    + activeCusts.map(c => `<option value="${Number(c.id)}">${_esc(c.customer_number)} — ${_esc(c.full_legal_name)}</option>`).join('');
-            } else {
-                const res = await fetch('/api/leads?page=1&page_size=100');
-                if (seq !== calState.contactLoadSeq) return;
-                const data = res.ok ? await res.json() : { items: [] };
-                const openLeads = (data.items || []).filter(l => l && !['CONVERTED', 'LOST'].includes(l.stage));
-                selectEl.innerHTML = `<option value="">— Selecciona un prospecto activo —</option>`
-                    + openLeads.map(l => `<option value="${Number(l.id)}">${_esc(l.lead_number)} — ${_esc(l.full_name)}</option>`).join('');
-            }
-        } catch (_) {
+            const res = await fetch('/api/' + (customer ? 'customers?' : 'leads?') + params);
+            if (!res.ok) throw new Error();
+            const data = await res.json();
             if (seq !== calState.contactLoadSeq) return;
-            selectEl.innerHTML = `<option value="">${normalized === 'customer' ? 'No se pudieron cargar clientes' : 'No se pudieron cargar prospectos'}</option>`;
+            for (const item of data.items) {
+                const name = customer ? item.full_legal_name : item.full_name;
+                const code = customer ? item.customer_number : item.lead_number;
+                const label = [name, item.phone_primary, code].filter(Boolean).join(' · ');
+                const contact = { id: item.id, name: label, contact_type: calState.scheduleContactKind };
+                results.append(resultButton(label, () => chooseContact(contact)));
+            }
+            status.textContent = data.total ? (data.total === 1 ? '1 contacto' : data.total + ' contactos') : 'Sin coincidencias';
+            if (page * 12 < data.total) {
+                const more = resultButton('Ver más', () => {
+                    more.remove();
+                    searchContacts(page + 1);
+                });
+                results.append(more);
+            }
+        } catch {
+            if (seq !== calState.contactLoadSeq) return;
+            status.textContent = 'No se pudieron cargar los contactos.';
+            const retry = resultButton('Reintentar', () => {
+                retry.remove();
+                searchContacts(page);
+            });
+            results.append(retry);
         }
     }
 
-    async function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead') {
-        const modal = document.getElementById('calendar-schedule-modal');
-        if (!modal) return;
-        document.getElementById('cal-sched-error')?.classList.add('hidden');
-        document.getElementById('cal-sched-form')?.reset();
+    function setCalendarScheduleContactKind(kind) {
+        if (saving) return;
+        calState.scheduleContactKind = kind === 'customer' ? 'customer' : 'lead';
+        return scheduleMode('search');
+    }
 
-        const dtInput = document.getElementById('csf-datetime');
-        if (dtInput) {
-            const baseDate = prefillDateIso || _todayLocalIso();
-            dtInput.value = `${baseDate}T10:00`;
-        }
+    if (scheduleForm) {
+        scheduleForm.addEventListener('input', clearFeedback);
+        field('search').oninput = () => {
+            clearTimeout(searchTimer);
+            ++calState.contactLoadSeq;
+            field('results').replaceChildren();
+            field('status').textContent = 'Buscando…';
+            searchTimer = setTimeout(searchContacts, 250);
+        };
+        field('search').onkeydown = event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                clearTimeout(searchTimer);
+                searchContacts();
+            }
+        };
+        field('new').onclick = () => {
+            if (!canCreateLead()) return;
+            const q = field('search').value.trim();
+            if (!field('phone').value && /^[+\d ()-]+$/.test(q)) field('phone').value = q;
+            scheduleMode('new');
+            field('first').focus();
+        };
+        field('back').onclick = field('change').onclick = () => {
+            scheduleMode('search');
+            field('search').focus();
+        };
+    }
 
-        modal.classList.remove('hidden');
-        await setCalendarScheduleContactKind(defaultKind === 'customer' ? 'customer' : 'lead');
+    function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead') {
+        if (!scheduleModal || saving || !_canAccessCalendar()) return;
+        scheduleOpener = document.activeElement;
+        scheduleForm.reset();
+        field('datetime').value = (prefillDateIso || _todayLocalIso()) + 'T10:00';
+        scheduleModal.classList.remove('hidden');
+        scheduleModal.firstElementChild.scrollTop = 0;
+        return setCalendarScheduleContactKind(defaultKind);
     }
 
     function closeCalendarScheduleModal() {
-        document.getElementById('calendar-schedule-modal')?.classList.add('hidden');
+        if (saving) return;
+        clearTimeout(searchTimer);
+        ++calState.contactLoadSeq;
+        scheduleModal.classList.add('hidden');
+        scheduleForm.reset();
+        field('results').replaceChildren();
+        field('name').textContent = '';
+        selectedContact = null;
+        clearFeedback();
+        scheduleOpener?.focus?.({ preventScroll: true });
     }
 
-    async function handleCalendarScheduleSubmit(e) {
-        e.preventDefault();
-        const errBox = document.getElementById('cal-sched-error');
-        const btn = document.getElementById('csf-submit-btn');
-        errBox?.classList.add('hidden');
-
-        const contactKind = calState.scheduleContactKind === 'customer' ? 'customer' : 'lead';
-        const contactId = Number(document.getElementById('csf-lead-id').value);
-        const activityType = document.getElementById('csf-activity-type').value; // CALL | MEETING
-        const dtVal = document.getElementById('csf-datetime').value;
-        const notes = document.getElementById('csf-notes').value.trim();
-
-        if (!Number.isSafeInteger(contactId) || contactId <= 0) {
-            if (errBox) {
-                errBox.innerText = contactKind === 'customer'
-                    ? 'Selecciona un cliente activo.'
-                    : 'Selecciona un prospecto activo.';
-                errBox.classList.remove('hidden');
-            }
-            return;
-        }
-
+    async function handleCalendarScheduleSubmit(e, confirmed = false) {
+        e?.preventDefault();
+        if (saving || !scheduleForm.reportValidity()) return;
+        clearFeedback();
+        const dt = field('datetime').value;
         const payload = {
-            activity_type: activityType === 'MEETING' ? 'MEETING' : 'CALL',
-            scheduled_at: dtVal,
-            notes: notes || null,
+            activity_type: field('activity-type').value,
+            scheduled_at: dt,
+            notes: field('notes').value.trim() || null,
+            check_conflicts: !confirmed,
         };
-        if (contactKind === 'customer') {
-            payload.customer_id = contactId;
+        if (!field('create').disabled && canCreateLead()) {
+            const phone = field('phone').value.trim();
+            if (!/^\d{10,15}$/.test(phone.replace(/\D/g, ''))) {
+                return scheduleError('Revisa el teléfono. Debe tener entre 10 y 15 dígitos.');
+            }
+            payload.new_lead = {
+                first_name: field('first').value.trim(),
+                last_name: field('last').value.trim(),
+                phone_primary: phone,
+            };
+            if (!payload.new_lead.first_name || !payload.new_lead.last_name) {
+                return scheduleError('Completa el nombre y los apellidos.');
+            }
+        } else if (selectedContact) {
+            payload[selectedContact.contact_type === 'customer' ? 'customer_id' : 'lead_id'] = selectedContact.id;
         } else {
-            payload.lead_id = contactId;
+            return scheduleError('Selecciona un contacto para agendar.');
         }
 
-        await NuraUI.withButtonLoading(btn, 'Programando...', async () => {
-            try {
+        saving = true;
+        scheduleForm.inert = true;
+        let saved = false;
+        try {
+            await NuraUI.withButtonLoading(field('submit-btn'), 'Agendando…', async () => {
                 const res = await fetch('/api/leads/calendar', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-Token': typeof getCookie === 'function' ? getCookie('csrf_token') : '',
-                    },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
                     body: JSON.stringify(payload),
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo programar la actividad');
+                const detail = data.detail;
+                if (res.status === 409 && detail?.code === 'DUPLICATE_PHONE' && detail.existing_contact) {
+                    const existing = detail.existing_contact;
+                    return offerAction('Este teléfono pertenece a ' + existing.name + ' (' + existing.code + ').',
+                        'Usar contacto existente', () => chooseContact(existing));
                 }
-                closeCalendarScheduleModal();
-                if (dtVal && dtVal.length >= 7) {
-                    calState.year = Number(dtVal.slice(0, 4));
-                    calState.month = Number(dtVal.slice(5, 7));
+                if (res.status === 409 && detail?.code === 'SLOT_OCCUPIED') {
+                    return offerAction('Ya hay otra actividad a esa hora. Revisa la disponibilidad.',
+                        'Agendar de todos modos', () => handleCalendarScheduleSubmit(null, true));
                 }
-                await loadCrmCalendar();
-                await loadDashboardTodayAppointments();
-                if (typeof loadDailyQueue === 'function') loadDailyQueue();
-                if (contactKind === 'lead' && typeof loadLeads === 'function') loadLeads(currentLeadsPage || 1);
-                if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
-                NuraUI.toast('Actividad programada en la agenda', { type: 'success' });
-            } catch (err) {
-                if (errBox) { errBox.innerText = err.message; errBox.classList.remove('hidden'); }
-            }
-        });
+                if (!res.ok) return scheduleError(typeof detail === 'string' ? detail : 'Revisa los datos de la cita.');
+                saved = true;
+            });
+        } catch {
+            scheduleError('No se pudo confirmar el guardado. Revisa la agenda antes de reintentar.');
+        } finally {
+            saving = false;
+            scheduleForm.inert = false;
+        }
+        if (!saved) return;
+        closeCalendarScheduleModal();
+        calState.year = Number(dt.slice(0, 4));
+        calState.month = Number(dt.slice(5, 7));
+        NuraUI.toast(payload.new_lead ? 'Prospecto creado y cita agendada' : 'Actividad agendada', { type: 'success' });
+        const refresh = [loadCrmCalendar, loadDashboardTodayAppointments];
+        if (typeof loadDailyQueue === 'function') refresh.push(() => loadDailyQueue());
+        if (!payload.customer_id && typeof loadLeads === 'function') {
+            refresh.push(() => loadLeads(typeof currentLeadsPage === 'number' ? currentLeadsPage : 1));
+        }
+        if (typeof loadDashboardSummary === 'function') refresh.push(() => loadDashboardSummary());
+        const updates = await Promise.allSettled(refresh.map(fn => Promise.resolve().then(fn)));
+        if (updates.some(result => result.status === 'rejected')) {
+            NuraUI.toast('Actividad guardada. Actualiza la agenda para ver los cambios.', { type: 'warning' });
+        }
     }
 
     function selectCalendarDispositionOutcome(outcome) {
