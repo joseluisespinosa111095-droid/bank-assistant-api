@@ -14,20 +14,21 @@ NURA enforces strict tenant isolation (composite `(tenant_id, ...)` foreign keys
 | **`LENDING`** | Assignable (`CORE` required) | Direct credit origination (`LN-`), cent-exact flat/declining amortization engine, waterfall payment ledger (`PAY-`) with LIFO reversals, collections queue, and strict legal `lending_entity_name` contract printing. |
 | **`BROKER`** | Assignable (`CORE` required) | Multi-lender credit brokerage: partner lender catalog, brokerage cases (`BRK-`), parallel lender submissions & offer comparison, single-offer selection, atomic funding + commission generation (`COM-`), and decoupled KPIs. |
 | **`PLATFORM`** | System tenant (`slug="platform"`, `SUPERADMIN`) | Tenant onboarding, organization status control, module entitlement management (`GET /api/platform/modules`, `PATCH /api/platform/tenants/{id}/modules`), and platform-scoped audit trail. Never accesses commercial tenant data. |
+| **`COMMERCE`** | Assignable | Item catalog, quotes and delivery workflows. |
 
-> Roadmap catalog entries `COMMERCE` and `FINANCING` (`FINANCING -> COMMERCE, CORE`) remain seeded with `is_assignable = false`.
+`FINANCING` depends on COMMERCE and CORE and remains unassignable.
 
 ### Project Structure
 
 ```text
 core/             # Config, security (PBKDF2/bcrypt, CSRF, rate limits), schema_guard, utils
 dependencies/     # FastAPI auth, RBAC, tenant & require_module guards, DB session provider
-routers/          # HTTP routers (auth, admin, customers, leads, loans, broker, dashboard, assistant, platform)
+routers/          # HTTP routers (auth, admin, customers, leads, loans, broker, commerce, daily_queue, dashboard, assistant, platform)
 schemas/          # Pydantic v2 request contracts
 services/         # HTTP-agnostic domain services (broker, modules, financial_engine, audit, customer_detail, serializers_*)
 services/external/# External providers: Gemini AI (google-genai) & transactional email interface
-alembic/          # Versioned database migrations (001 .. 015)
-static/           # Modular frontend assets (CSS + JS 01..11) served by index.html
+alembic/          # Versioned database migrations (001 .. 019)
+static/           # Modular frontend assets (CSS + JS 00..13) served by index.html
 tests/            # Automated pytest suite (API, migrations, multi-tenant, AST purity, headless Chrome UI)
 ```
 
@@ -54,41 +55,26 @@ tests/            # Automated pytest suite (API, migrations, multi-tenant, AST p
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+$env:ENVIRONMENT = "development"
+$env:RENDER = "false"
+$env:DATABASE_URL = "sqlite:///./nura-local.sqlite3"
+$env:MIGRATION_DATABASE_URL = $env:DATABASE_URL
 .\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\uvicorn.exe main:app --reload
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload
 ```
 
----
+## Deployment and schema checks
 
-## Database Migrations & `schema_guard` on Render
+Render builds with `pip install -r requirements.txt` and starts with
+`alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 10000`.
+The Render start command applies pending migrations before FastAPI runs the read-only
+schema guard. The expected Alembic revision is `019`. Merging into `main` triggers a deployment.
+Review the [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
 
-`main.py` runs `verify_database_schema_compatibility(engine)` inside FastAPI's `lifespan` hook (`core/schema_guard.py`). It is **strictly fail-closed** in production:
+## Tests
 
-- The app does **not** run Alembic automatically on startup.
-- On boot, it verifies all required tables exist and checks `SELECT version_num FROM alembic_version` against `EXPECTED_ALEMBIC_REVISION` in `core/config.py`.
-- If the database revision does not match `EXPECTED_ALEMBIC_REVISION`, startup aborts with `RuntimeError` rather than serving against an inconsistent schema.
-
-### Safe Production Deployment Sequence (Render)
-
-1. Take a manual PostgreSQL backup in Render.
-2. Apply migrations explicitly against the production database **before** pushing a new `EXPECTED_ALEMBIC_REVISION` to `origin/main`:
-   ```powershell
-   $env:MIGRATION_DATABASE_URL = "<render-external-postgres-url>"
-   .\.venv\Scripts\python.exe -m alembic upgrade head
-   .\.venv\Scripts\python.exe -m alembic current
-   ```
-3. Confirm `alembic current` matches `EXPECTED_ALEMBIC_REVISION` (`(head)`).
-4. Push `main` to trigger the Render deploy and run a read-only smoke test (`GET /api/health` → `200 OK`).
-
----
-
-## Running Tests (`pytest`)
-
-All suites run against isolated Alembic-migrated SQLite databases (plus headless Chrome/Edge CDP tests for responsive module visibility and i18n):
-
-```powershell
-.\.venv\Scripts\pytest.exe -v
-```
-
-- Postgres-specific concurrency/trigger test (`tests/test_stage3_loans.py::test_06_postgres_triggers_and_concurrency`) is automatically skipped unless `TEST_POSTGRES_URL` is configured.
+Use Python 3.12 with `requirements-test.txt` and a local Chrome or Chromium installation.
+Run `python -m pytest -q` in a development shell with production variables removed.
+Tests use ephemeral SQLite databases. Leave `NURA_TEST_POSTGRES_URL` unset except for
+the isolated PostgreSQL test described in the operations guide. Use a fresh database per run.

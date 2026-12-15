@@ -1,0 +1,46 @@
+# NURA operations guide
+
+Reviewed 2026-12-15 against main `542969e`. This document describes the phase 2 proposal. Workflows on the default branch take effect after merge, subject to repository Actions settings.
+
+## Release and rollback
+
+1. Review the PR diff and the NURA tests workflow. Check that `python -m alembic heads` agrees with `EXPECTED_ALEMBIC_REVISION`. Phase 2 has no schema changes. Keep the last healthy commit and deploy ID.
+2. For a schema change, confirm a restorable backup first, test on a disposable cluster, and review old and new application compatibility. Render runs `alembic upgrade head` on startup before Uvicorn. Verify the migration and runtime URLs target the intended database. Never log either URL.
+3. Merging to main starts Render automatically. A post-push test failure alone does not stop that deploy. Watch the deploy until live, then run `python scripts/check_health.py` and compare the public health response's git_commit with the merged SHA. Smoke-test login, a scoped lead search, and the agenda with test records.
+4. If an application-only release fails, use Render's last healthy deploy and reconcile main via a reviewed revert. An application rollback does not undo database changes. For schema incidents pause writes and agree on data recovery before switching databases.
+
+## Recovery
+
+This branch tests logical recovery on synthetic data. It does not export customer information. In Render, open Nuradb → Recovery and record the actual earliest restorable time, latest export, owner and date of the latest successful restore drill. Those details are not returned by the service metadata API. See [Render recovery](https://render.com/docs/postgresql-backups).
+
+For an incident, identify the last safe time in UTC, stop writes, and restore to a separate isolated instance. Confirm the expected revision, tenant counts, loan totals, last payment and booking timestamps, constraints and sequence positions. Measure recovery time and lost changes, obtain approval for cutover and reconcile writes. Retain the original instance through validation. Do not commit archives, connection URLs or data samples.
+
+### Disposable PostgreSQL drill
+
+The CI job uses PostgreSQL 18.7, a new nura_ci database and a loopback connection inside the service container. It migrates the empty database, submits two simultaneous loan requests with the same key and checks the immutable loan trigger. It then runs `bash scripts/restore_drill.sh` inside that container. The script requires PostgreSQL client tools, Bash, sha256sum, cmp, PGUSER and local authentication. It creates a new database and checks a custom-format archive, per-table content signatures, sequences, triggers and constraint validation. Use only in a disposable, quiescent test cluster. Discard the cluster after the job. Never point test variables at Render.
+
+To reproduce outside CI, start a fresh loopback test cluster, create nura_ci and set NURA_TEST_POSTGRES_URL to the SQLAlchemy psycopg URL for that local database. Set PGPORT and PGUSER for the same cluster. Keep DATABASE_URL set to SQLite except for the migration command.
+
+```bash
+unset MIGRATION_DATABASE_URL
+export DATABASE_URL=sqlite:///:memory:
+DATABASE_URL="$NURA_TEST_POSTGRES_URL" python -m alembic upgrade head
+python -m pytest -q tests/test_stage3_loans.py::test_06_postgres_triggers_and_concurrency
+bash scripts/restore_drill.sh
+```
+
+## Network and regional placement
+
+NuraCRM runs in Ohio. Nuradb runs in Oregon. The external database allowlist permitted all IPv4 sources at review time. Six observed database sessions used TLS. This snapshot does not establish TLS enforcement or credential policy.
+
+Keep current connectivity until the replacement path is verified. Inventory the app, migration jobs, exports and developer access. Prefer testing an Oregon web service against isolated synthetic PostgreSQL there before relocating live resources. Compare authenticated request medians, p95, error rate and costs under matched load. A second service may incur charges. Disable automatic migrations on the evaluation service and prevent any outbound customer notifications. Verify domain routing, cookies, CSRF, session continuity and rollback before a cutover.
+
+For same-region production, verify both runtime and migration connections over Render's internal network. Restrict external database access to required fixed egress ranges or disable it once no external clients remain. Verify health, the next deploy and backup access after each change. Keep the previous connection configuration in a secret store for rollback. See [Render connectivity](https://render.com/docs/postgresql-creating-connecting).
+
+## Performance and alerts
+
+On 2026-12-15 eight anonymous health checks from the development environment returned HTTP 200. Total time ranged from 3.26 to 4.54 seconds, median 3.82 seconds. Each measurement includes network and proxy costs. It cannot isolate database latency.
+
+A local PostgreSQL 18.7 benchmark used 3,000 synthetic NEW leads, a name search matching 159, and a page of 12. After two warmups, the median of ten calls fell from 35.82 ms to 6.75 ms. SQL calls fell from three to two. Results matched, including counts across the tenant. Repeat with representative volume before projecting production latency.
+
+The health workflow runs at minute 17 every six hours UTC or by manual dispatch. It checks the public HTTP response and database indicator, retries twice at ten-second intervals and fails the job after three failures. Check GitHub Actions notification preferences and the first scheduled run. The job uses Actions minutes, sends no custom messages and cannot detect every short outage. Render separately probes /api/health. On failure inspect service events, build and application logs, database status, disk and connection usage before taking action. Avoid publishing log payloads.
