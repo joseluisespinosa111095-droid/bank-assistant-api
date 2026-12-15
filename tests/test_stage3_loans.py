@@ -3,6 +3,8 @@
 Adapted to Alembic 013 multitenant architecture with isolated per-test SQLite DBs
 (or optional NURA_TEST_POSTGRES_URL) and clean dependency_overrides teardown.
 """
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import timedelta
 import os
 from pathlib import Path
@@ -14,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.exc import DBAPIError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -391,11 +394,23 @@ def test_06_postgres_triggers_and_concurrency(stage3_env):
             "first_payment_date": first_pay_iso,
         }
 
-        res = client.post("/api/loans", json=payload, headers=headers)
-        assert res.status_code == 200
-        loan_id = res.json()["loan"]["id"]
+        barrier = Barrier(2)
 
-        with pytest.raises(Exception):
+        def submit():
+            with TestClient(main.app, base_url="http://localhost", cookies=dict(client.cookies)) as caller:
+                barrier.wait(timeout=10)
+                response = caller.post("/api/loans", json=payload, headers=headers)
+                assert response.status_code == 200, response.text
+                return response.json()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(submit) for _ in range(2)]
+            results = [f.result(timeout=30) for f in futures]
+        assert sorted(r["idempotent_replay"] for r in results) == [False, True]
+        loan_id = results[0]["loan"]["id"]
+        assert results[1]["loan"]["id"] == loan_id
+
+        with pytest.raises(DBAPIError, match="Immutable loan contractual snapshot"):
             db_raw = SessionLocal()
             try:
                 db_raw.execute(text("UPDATE loans SET principal_cents = 999999 WHERE id = :lid"), {"lid": loan_id})

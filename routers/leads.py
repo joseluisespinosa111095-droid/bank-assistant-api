@@ -5,7 +5,7 @@ from typing import Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -51,7 +51,6 @@ from services.audit import record_audit_event
 from services.modules import LENDING_MODULE_CODE, is_module_enabled
 from services.whatsapp_helper import build_no_show_whatsapp
 from services.serializers_core import (
-    compute_call_bucket,
     normalize_and_validate_curp,
     resolve_lead_name_for_create,
     resolve_lead_name_for_update,
@@ -147,28 +146,6 @@ def list_leads(
 ):
     today_start_utc, today_end_utc, upcoming_end_utc, _ = get_local_day_bounds_utc()
 
-    open_leads_all = (
-        db.query(LeadModel)
-        .filter(
-            LeadModel.tenant_id == current_user.tenant_id,
-            LeadModel.stage.notin_(["CONVERTED", "LOST"])
-        )
-        .all()
-    )
-    overdue_count = 0
-    today_count = 0
-    upcoming_count = 0
-    for ol in open_leads_all:
-        bucket = compute_call_bucket(ol, today_start_utc, today_end_utc)
-        if bucket == "OVERDUE":
-            overdue_count += 1
-        elif bucket == "TODAY":
-            today_count += 1
-        elif bucket == "UPCOMING" and ol.next_follow_up_at:
-            nfa = ol.next_follow_up_at if ol.next_follow_up_at.tzinfo else ol.next_follow_up_at.replace(tzinfo=timezone.utc)
-            if nfa <= upcoming_end_utc:
-                upcoming_count += 1
-
     query = db.query(LeadModel).filter(LeadModel.tenant_id == current_user.tenant_id)
 
     if stage == "OPEN":
@@ -216,7 +193,25 @@ def list_leads(
                 LeadModel.next_follow_up_at > today_end_utc
             )
 
-    total = query.count()
+    # The counters cover all open leads in the tenant, even during a filtered search.
+    # Keep the filtered total as a separate, uncorrelated scalar for empty pages.
+    filtered_total = query.with_entities(func.count(LeadModel.id)).correlate(None).scalar_subquery()
+    follow_up = LeadModel.next_follow_up_at
+    total, open_total, overdue_count, today_count, upcoming_count = (
+        db.query(
+            filtered_total,
+            func.count(LeadModel.id),
+            func.count().filter(follow_up < today_start_utc),
+            func.count().filter(or_(
+                follow_up.between(today_start_utc, today_end_utc),
+                follow_up.is_(None) & (LeadModel.stage == "NEW"),
+            )),
+            func.count().filter(follow_up > today_end_utc, follow_up <= upcoming_end_utc),
+        )
+        .filter(LeadModel.tenant_id == current_user.tenant_id,
+                LeadModel.stage.notin_(["CONVERTED", "LOST"]))
+        .one()
+    )
     offset = (page - 1) * page_size
     items = (
         query.order_by(LeadModel.next_follow_up_at.asc().nullslast(), LeadModel.id.desc())
@@ -230,7 +225,7 @@ def list_leads(
         "page": page,
         "page_size": page_size,
         "call_list_counts": {
-            "open_total": len(open_leads_all),
+            "open_total": open_total,
             "overdue": overdue_count,
             "today": today_count,
             "upcoming": upcoming_count

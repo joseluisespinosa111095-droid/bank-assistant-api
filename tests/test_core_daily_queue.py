@@ -1499,3 +1499,33 @@ def test_calendar_quick_create_and_conflicts(dq_env):
     assert client.post(url, headers=headers, json=payload).status_code == 403
     existing = dict(slot, lead_id=lead, scheduled_at="2027-05-08T12:30")
     assert client.post(url, headers=headers, json=existing).status_code == 201
+
+
+def test_filtered_lead_totals_and_tenant_counters(dq_env, monkeypatch):
+    from routers import leads
+    start = datetime(2027, 1, 2, tzinfo=timezone.utc)
+    end = start + timedelta(days=1) - timedelta(microseconds=1)
+    horizon = end + timedelta(days=7)
+    monkeypatch.setattr(leads, "get_local_day_bounds_utc", lambda: (start, end, horizon, start.date()))
+    client, _ = _login("owner@tenantc.com")
+    assert client.get("/api/leads").json()["call_list_counts"]["open_total"] == 0
+    with dq_env["SessionLocal"]() as db:
+        for i, (stage, when, org) in enumerate([
+            ("NEW", None, "c"), ("CONTACTED", None, "c"), ("NEW", start, "c"),
+            ("CONTACTED", end, "c"), ("NEW", horizon, "c"),
+            ("NEW", start - timedelta(seconds=1), "c"),
+            ("NEW", horizon + timedelta(seconds=1), "c"),
+            ("LOST", start, "c"), ("NEW", start, "b"),
+        ]):
+            db.add(LeadModel(tenant_id=dq_env["t_" + org], lead_number=f"TEST-{i}",
+                             full_name=f"Persona {i}", stage=stage, next_follow_up_at=when,
+                             phone_primary=f"551111111{i}", phone_primary_normalized=f"551111111{i}",
+                             owner_user_id=dq_env["u_" + org], created_by_user_id=dq_env["u_" + org]))
+        db.commit()
+    for params, count in [({"stage": "OPEN"}, 7), ({"search": "Persona 2"}, 1),
+                          ({"stage": "LOST"}, 1), ({"search": "ausente"}, 0)]:
+        res = client.get("/api/leads", params={**params, "page": 10, "page_size": 1})
+        assert res.status_code == 200, res.text
+        data = res.json()
+        assert data["items"] == [] and data["total"] == count
+        assert data["call_list_counts"] == {"open_total": 7, "overdue": 1, "today": 3, "upcoming": 1}
