@@ -126,7 +126,7 @@ class InteractionCreateRequest(BaseModel):
 
 
 class CalendarNewLead(BaseModel):
-    first_name: str = Field(min_length=1, max_length=75)
+    first_name: str = Field(min_length=1, max_length=50)
     last_name: str = Field(min_length=1, max_length=75)
     phone_primary: str = Field(min_length=10, max_length=25)
 

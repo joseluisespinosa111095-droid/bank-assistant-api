@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261209-pd2">
+    <link rel="stylesheet" href="/static/css/app.css?v=20261214-ux1">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -4676,7 +4676,7 @@
         <div id="calendar-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-schedule-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[460px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <h3 id="calendar-schedule-modal-title" class="font-bold text-slate-900 text-base">Programar Llamada / Cita en Persona</h3>
+                    <h3 id="calendar-schedule-modal-title" class="font-bold text-slate-900 text-base">Agendar llamada o cita</h3>
                     <button type="button" onclick="closeCalendarScheduleModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="cal-sched-form" onsubmit="handleCalendarScheduleSubmit(event)" class="space-y-3.5 text-xs">
@@ -4688,10 +4688,30 @@
                             Cliente
                         </button>
                     </div>
-                    <div>
-                        <label id="csf-contact-label" for="csf-lead-id" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">PROSPECTO *</label>
-                        <select id="csf-lead-id" required class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></select>
+                    <div id="csf-picker" class="space-y-2">
+                        <label for="csf-search" class="block font-semibold">Buscar por nombre o teléfono</label>
+                        <input type="search" autocomplete="off" maxlength="120" id="csf-search" class="fintech-input w-full rounded-xl px-3" placeholder="Nombre, teléfono o folio">
+                        <button type="button" id="csf-new" hidden class="w-full rounded-xl bg-brand-50 text-brand-700 font-bold">+ Nuevo prospecto</button>
+                        <p id="csf-status" role="status" class="text-slate-600"></p>
+                        <div id="csf-results" class="overflow-y-auto divide-y divide-slate-100"></div>
                     </div>
+                    <div hidden id="csf-selected" class="bg-slate-50 rounded-xl px-3 py-1">
+                        <strong id="csf-name" class="break-words"></strong>
+                        <button type="button" id="csf-change" class="text-brand-700 font-bold px-2">Cambiar</button>
+                    </div>
+                    <fieldset id="csf-create" hidden disabled class="space-y-2">
+                        <legend class="font-bold">Nuevo prospecto</legend>
+                        <label class="block">Nombre(s) *
+                            <input id="csf-first" required maxlength="50" autocomplete="off" class="fintech-input w-full rounded-xl px-3">
+                        </label>
+                        <label class="block">Apellidos *
+                            <input id="csf-last" required maxlength="75" autocomplete="off" class="fintech-input w-full rounded-xl px-3">
+                        </label>
+                        <label class="block">Teléfono *
+                            <input id="csf-phone" type="tel" required minlength="10" maxlength="25" autocomplete="off" class="fintech-input w-full rounded-xl px-3">
+                        </label>
+                        <button id="csf-back" type="button" class="text-brand-700 font-semibold">Volver a buscar</button>
+                    </fieldset>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label for="csf-activity-type" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tipo de actividad *</label>
@@ -4707,12 +4727,16 @@
                     </div>
                     <div>
                         <label for="csf-notes" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Notas</label>
-                        <textarea id="csf-notes" rows="2" placeholder="Motivo de la llamada o cita, punto a revisar..." class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></textarea>
+                        <textarea id="csf-notes" maxlength="2500" rows="2" placeholder="Motivo de la llamada o cita, punto a revisar..." class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></textarea>
                     </div>
-                    <div id="cal-sched-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
+                    <div id="csf-notice" hidden class="rounded-xl bg-slate-100 p-3">
+                        <p role="status" id="csf-notice-text"></p>
+                        <button type="button" id="csf-action" class="text-brand-700 font-bold"></button>
+                    </div>
+                    <div role="alert" id="cal-sched-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
                     <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                         <button type="button" onclick="closeCalendarScheduleModal()" class="nura-btn-secondary py-2.5 px-4 rounded-xl text-xs">Cancelar</button>
-                        <button type="submit" id="csf-submit-btn" class="btn-primary py-2 px-4 rounded-xl">Programar Actividad</button>
+                        <button type="submit" id="csf-submit-btn" class="btn-primary py-2 px-4 rounded-xl">Agendar</button>
                     </div>
                 </form>
             </div>
@@ -5232,13 +5256,13 @@
     <script src="/static/js/03-core-auth.js?v=20261210-ab1"></script>
     <script src="/static/js/04-platform.js?v=20261210-hp1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261210-ab1"></script>
-    <script src="/static/js/06-leads.js?v=20261210-ab1"></script>
+    <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261210-hp1"></script>
     <script src="/static/js/08-team-assistant.js?v=20261210-ab1"></script>
     <script src="/static/js/09-extensions.js?v=20261206-sim2"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
-    <script src="/static/js/11-calendar.js?v=20261206-disp1"></script>
+    <script src="/static/js/11-calendar.js?v=20261214-ux1"></script>
     <script src="/static/js/12-daily-queue.js?v=20261210-ab1"></script>
     <script src="/static/js/13-commerce.js?v=20261210-ab1"></script>
 </body>

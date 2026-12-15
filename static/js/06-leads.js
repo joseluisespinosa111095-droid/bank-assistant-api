@@ -417,6 +417,7 @@
 
             const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE');
             const hasLending = (typeof hasModule === 'function') && hasModule('LENDING');
+            const creditFields = hasLending || (typeof hasModule === 'function' && hasModule('BROKER'));
             const finWrap = document.getElementById('lf-financial-fields-wrap');
             const saveQuoteBtn = document.getElementById('lf-submit-quote-btn');
 
@@ -445,7 +446,7 @@
                 document.getElementById('lf-trade-name').value = l.trade_name || '';
                 document.getElementById('lf-phone').value = l.phone_primary || '';
                 document.getElementById('lf-email').value = l.email || '';
-                document.getElementById('lf-product').value = l.product_interest || (hasCommerce ? 'General' : 'Personal Loan');
+                document.getElementById('lf-product').value = l.product_interest || ((hasCommerce || !creditFields) ? 'General' : 'Personal Loan');
                 document.getElementById('lf-amount-pesos').value = l.requested_amount_cents > 0 ? ((l.requested_amount_cents || 0) / 100).toFixed(2) : '';
                 document.getElementById('lf-rfc').value = l.tax_id_rfc || '';
                 document.getElementById('lf-notes').value = l.summary_notes || '';
@@ -455,17 +456,17 @@
                 if (document.getElementById('lf-followup-type')) {
                     document.getElementById('lf-followup-type').value = l.next_follow_up_type || 'CALL';
                 }
-                if (finWrap) finWrap.classList.toggle('hidden', hasCommerce && !hasLending);
+                if (finWrap) finWrap.classList.toggle('hidden', !creditFields);
                 if (saveQuoteBtn) saveQuoteBtn.classList.add('hidden');
             } else {
                 document.getElementById('lead-modal-title').innerText = 'Registrar Nuevo Prospecto';
                 document.getElementById('lf-amount-pesos').value = '';
-                document.getElementById('lf-product').value = hasCommerce ? 'General' : 'Personal Loan';
+                document.getElementById('lf-product').value = (hasCommerce || !creditFields) ? 'General' : 'Personal Loan';
                 if (document.getElementById('lf-followup-type')) {
                     document.getElementById('lf-followup-type').value = 'CALL';
                 }
                 // In COMMERCE-enabled tenants (pure COMMERCE or hybrid), keep quick creation frictionless (Nombre + Teléfono).
-                if (finWrap) finWrap.classList.toggle('hidden', hasCommerce);
+                if (finWrap) finWrap.classList.toggle('hidden', !creditFields || hasCommerce);
                 if (saveQuoteBtn) {
                     saveQuoteBtn.classList.toggle('hidden', !hasCommerce);
                     saveQuoteBtn.classList.toggle('module-hidden', !hasCommerce);
@@ -549,6 +550,11 @@
                 summary_notes: document.getElementById('lf-notes').value.trim() || null
             };
 
+            // Hidden finance fields must never overwrite existing values during a CRM edit.
+            if (isEdit && document.getElementById('lf-financial-fields-wrap')?.classList.contains('hidden')) {
+                delete payload.product_interest;
+                delete payload.requested_amount_pesos;
+            }
             const url = isEdit ? `/api/leads/${currentSelectedLead.id}` : '/api/leads';
             const method = isEdit ? 'PATCH' : 'POST';
 

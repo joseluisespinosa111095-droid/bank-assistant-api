@@ -248,3 +248,53 @@
                 min-height: 42px;
             }
         }
+
+/* Agenda and contact forms */
+#calendar-schedule-modal [hidden] { display: none !important; }
+#calendar-schedule-modal > div { max-height: 92dvh; overscroll-behavior: contain; }
+#calendar-schedule-modal button { min-height: 44px; }
+#calendar-schedule-modal button[aria-label] { min-width: 44px; }
+#csf-results { max-height: min(25dvh, 205px); }
+#csf-results button { width: 100%; text-align: left; padding: .5rem; overflow-wrap: anywhere; }
+#csf-results button:is(:hover, :focus-visible) { background: #f1f5f9; }
+#cal-sched-form { font-size: 14px; color: #334155; }
+#cal-sched-form :is(input, select, textarea) { min-height: 44px; min-width: 0; }
+#cal-sched-form :is(label, button) { font-size: 14px; }
+#cal-sched-form button[aria-selected="true"] { background: white; box-shadow: 0 1px 3px #0f172a20; }
+#csf-status:empty, #csf-results:empty { display: none; }
+@media (max-width: 639px) {
+    :is(#calendar-schedule-modal, #calendar-disposition-modal, #lead-form-modal, #customer-form-modal) {
+        padding: .5rem;
+    }
+    :is(#calendar-schedule-modal, #calendar-disposition-modal, #lead-form-modal, #customer-form-modal) > div {
+        padding: 1rem;
+        max-height: 94dvh;
+        max-width: 100%;
+        overflow-y: auto;
+    }
+    :is(#calendar-schedule-modal, #calendar-disposition-modal, #lead-form-modal, #customer-form-modal) :is(input:not([type="checkbox"],[type="radio"]), textarea, select) {
+        font-size: 16px; min-height: 44px; min-width: 0; max-width: 100%;
+    }
+    :is(#lead-form-modal, #customer-form-modal, #calendar-disposition-modal, #dash-today-appointments-card, [id$="-calendar-root"]) :is(button, a) {
+        min-height: 44px; min-width: 44px; font-size: 14px;
+    }
+    :is(#lead-form-modal, #customer-form-modal, #calendar-disposition-modal, #dash-today-appointments-card, [id$="-calendar-root"]) :is(label, p, span) {
+        font-size: max(13px, 1em);
+    }
+    [data-cal-date] > div:last-child { max-height: 185px; }
+    #csf-datetime { display: block; appearance: none; }
+}
+.cal-list-date { display: none; }
+@media (max-width: 639px) {
+    .cal-list .cal-days { min-width: 0; }
+    .cal-list .cal-days > div:first-child,
+    .cal-list .cal-days > div:last-child > :not([data-cal-listed="true"]),
+    .cal-list .cal-grid-date { display: none; }
+    .cal-list .cal-days > div:last-child,
+    .cal-list .cal-list-date { display: block; }
+    .cal-list [data-cal-date] { min-height: 0; padding: .75rem; }
+    .cal-list [data-cal-date] > div:last-child { max-height: none; overflow: visible; }
+    .cal-list [data-cal-activity-type] { padding: .5rem; }
+    .cal-month .cal-days { min-width: 1100px; }
+    .cal-list [data-cal-date] button[title] { visibility: visible; opacity: 1; }
+}

@@ -1129,3 +1129,46 @@ def test_05_headless_chrome_spanish_i18n_calendar_and_new_lead_curp_ui():
     assert "simulaciones de crédito" not in out["iaWelcomeCoreEs"].lower(), out["iaWelcomeCoreEs"]
     assert "expedientes de broker" not in out["iaWelcomeCoreEs"].lower(), out["iaWelcomeCoreEs"]
     assert "simulaciones de crédito" in out["iaWelcomeLendingEs"].lower(), out["iaWelcomeLendingEs"]
+
+
+def test_calendar_contact_search_quick_create_and_permissions():
+    result = _run_cdp_eval("""
+    (async () => {
+        currentUser = {role: 'OWNER_ADMIN', enabled_modules: ['CORE']};
+        const el = id => document.getElementById(id);
+        const calls = [];
+        window.fetch = async (url, options = {}) => {
+            calls.push([url, options.body]);
+            if (options.method === 'POST') return new Response(JSON.stringify({
+                detail: {code:'DUPLICATE_PHONE', existing_contact:{
+                    contact_type:'customer', id:145, code:'C145', name:'Ana Luna'}}
+            }), {status:409});
+            return new Response(JSON.stringify({items:[], total:0}));
+        };
+        await openCalendarScheduleModal('2027-05-07');
+        el('csf-notes').value = 'Primera visita';
+        el('csf-search').value = '6641234500';
+        await setCalendarScheduleContactKind('lead');
+        const search = calls.at(-1)[0];
+        el('csf-new').click();
+        el('csf-first').value = 'Ana';
+        el('csf-last').value = 'Luna';
+        await handleCalendarScheduleSubmit();
+        const request = JSON.parse(calls.at(-1)[1]);
+        el('csf-action').click();
+        const selection = el('csf-name').textContent;
+        const note = el('csf-notes').value;
+        closeCalendarScheduleModal();
+        openLeadFormModal('new');
+        const hidden = el('lf-financial-fields-wrap').classList.contains('hidden');
+        closeLeadFormModal();
+        currentUser.role = 'OPERATIONS_OFFICER';
+        await openCalendarScheduleModal();
+        return {search, request, selection, note, hidden, restricted:el('csf-new').hidden};
+    })()
+    """)
+    assert "search=6641234500" in result["search"] and "stage=OPEN" in result["search"]
+    assert result["request"]["new_lead"]["phone_primary"] == "6641234500"
+    assert result["request"]["scheduled_at"] == "2027-05-07T10:00"
+    assert result["selection"] == "Ana Luna" and result["note"] == "Primera visita"
+    assert result["hidden"] and result["restricted"]
