@@ -31,7 +31,7 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.request
+from tests.cdp_wait import wait_for_page
 
 import pytest
 
@@ -91,19 +91,7 @@ def _run_cdp_eval(js_expr: str) -> dict:
     )
 
     try:
-        ws_url = None
-        for _ in range(40):
-            try:
-                tabs = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json", timeout=2).read().decode())
-                for t in tabs:
-                    if t.get("type") == "page":
-                        ws_url = t["webSocketDebuggerUrl"]
-                        break
-                if ws_url:
-                    break
-            except Exception:
-                time.sleep(0.15)
-        assert ws_url, "Could not connect to headless Chrome CDP."
+        ws_url = wait_for_page(proc, cdp_port)
 
         host_port, ws_path = ws_url.replace("ws://", "").split("/", 1)
         ws_host, ws_port = host_port.split(":")

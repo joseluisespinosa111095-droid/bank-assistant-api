@@ -513,7 +513,7 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
     import tempfile
     import threading
     import time
-    import urllib.request
+    from tests.cdp_wait import wait_for_page
 
     app_css = (REPO_ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
     index_html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
@@ -576,19 +576,7 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
     )
 
     try:
-        ws_url = None
-        for _ in range(40):
-            try:
-                tabs = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json", timeout=2).read().decode())
-                for t in tabs:
-                    if t.get("type") == "page":
-                        ws_url = t["webSocketDebuggerUrl"]
-                        break
-                if ws_url:
-                    break
-            except Exception:
-                time.sleep(0.15)
-        assert ws_url, "Could not connect to headless Chrome CDP."
+        ws_url = wait_for_page(proc, cdp_port)
 
         host_port, ws_path = ws_url.replace("ws://", "").split("/", 1)
         ws_host, ws_port = host_port.split(":")
