@@ -125,7 +125,15 @@ class InteractionCreateRequest(BaseModel):
     clear_next_follow_up: Optional[bool] = False
 
 
+class CalendarNewLead(BaseModel):
+    first_name: str = Field(min_length=1, max_length=75)
+    last_name: str = Field(min_length=1, max_length=75)
+    phone_primary: str = Field(min_length=10, max_length=25)
+
+
 class CalendarActivityCreateRequest(BaseModel):
+    new_lead: Optional[CalendarNewLead] = None
+    check_conflicts: bool = False
     lead_id: Optional[int] = None
     customer_id: Optional[int] = None
     activity_type: str = Field(default="CALL", max_length=20)

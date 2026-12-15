@@ -1467,3 +1467,35 @@ def test_07_calendar_disposition_outcomes_for_leads_and_customers_core_only_and_
         assert len(lead_logs) >= 4
     finally:
         db.close()
+
+
+def test_calendar_quick_create_and_conflicts(dq_env):
+    client, headers = _login("owner@tenantc.com")
+    url = "/api/leads/calendar"
+    slot = {"activity_type": "MEETING", "scheduled_at": "2027-05-07T11:30",
+            "notes": "Primera visita", "check_conflicts": True}
+    contact = {"first_name": "Ana", "last_name": "Luna", "phone_primary": "6641234500"}
+    payload = dict(slot, new_lead=contact)
+    assert client.post(url, json=payload).status_code == 403
+    assert client.post(url, headers=headers, json=dict(payload, customer_id=1)).status_code == 422
+    created = client.post(url, headers=headers, json=payload)
+    assert created.status_code == 201, created.text
+    lead = created.json()["lead_id"]
+    assert client.get("/api/leads?stage=OPEN&search=6641234500").json()["items"][0]["id"] == lead
+    assert client.post(url, headers=headers, json=payload).json()["detail"]["code"] == "DUPLICATE_PHONE"
+    assert client.post(url, headers=headers, json=dict(slot, lead_id=lead, check_conflicts=False)).status_code == 409
+    second = dict(slot, new_lead=dict(contact, phone_primary="6641234501"))
+    conflict = client.post(url, headers=headers, json=second)
+    assert conflict.status_code == 409 and conflict.json()["detail"]["code"] == "SLOT_OCCUPIED"
+    assert client.get("/api/leads?search=6641234501").json()["total"] == 0
+    assert client.post(url, headers=headers, json=dict(second, check_conflicts=False)).status_code == 201
+    other, other_headers = _login("owner@tenantb.com")
+    assert other.post(url, headers=other_headers, json=dict(slot, lead_id=lead)).status_code == 404
+    assert other.post(url, headers=other_headers, json=payload).status_code == 201
+    with dq_env["SessionLocal"]() as db:
+        assert db.query(InteractionModel).filter_by(lead_id=lead).count() == 1
+        db.get(UserModel, dq_env["u_c"]).role = "OPERATIONS_OFFICER"
+        db.commit()
+    assert client.post(url, headers=headers, json=payload).status_code == 403
+    existing = dict(slot, lead_id=lead, scheduled_at="2027-05-08T12:30")
+    assert client.post(url, headers=headers, json=existing).status_code == 201
