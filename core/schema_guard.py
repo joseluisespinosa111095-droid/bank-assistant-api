@@ -36,6 +36,7 @@ def verify_database_schema_compatibility(db_engine):
         base_required_tables = {
             "tenants", "tenant_sequences",
             "platform_modules", "platform_module_dependencies", "tenant_modules",
+            "re_units", "re_developments",
             "broker_lenders", "broker_cases", "broker_submissions", "broker_commissions",
             "commerce_items", "commerce_quotes", "commerce_quote_items", "commerce_sales", "commerce_payments",
             "users", "sessions", "conversations", "chat_messages", "audit_logs",

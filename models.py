@@ -1554,3 +1554,75 @@ class CommercePayment(Base):
         CheckConstraint("amount > 0 AND balance >= 0"),
         CheckConstraint("method IN ('cash','card','transfer','other')"),
     )
+
+
+class InventoryRecord:
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    state = Column(String(80), nullable=False)
+    city = Column(String(100), nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_by = Column(Integer, nullable=False)
+    archived_at = Column(DateTime(timezone=True))
+
+
+def _inventory_constraints():
+    return (
+        UniqueConstraint("tenant_id", "id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "updated_by"], ["users.tenant_id", "users.id"]
+        ),
+    )
+
+
+class RealEstateDevelopment(InventoryRecord, Base):
+    __tablename__ = "re_developments"
+    name = Column(String(140), nullable=False)
+    country_code = Column(String(2), nullable=False, default="MX")
+    __table_args__ = (
+        *_inventory_constraints(),
+        Index("ix_re_dev_city", "tenant_id", "city"),
+    )
+
+
+class RealEstateUnit(InventoryRecord, Base):
+    __tablename__ = "re_units"
+    folio = Column(String(32), nullable=False)
+    development_id = Column(Integer)
+    unit_code = Column(String(40))
+    title = Column(String(160), nullable=False)
+    kind = Column(String(20), nullable=False)
+    price_minor = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False)
+    area_m2 = Column(Numeric(12, 2))
+    bedrooms = Column(Integer)
+    bathrooms = Column(Numeric(4, 1))
+    status = Column(String(16), nullable=False)
+    __table_args__ = (
+        *_inventory_constraints(),
+        ForeignKeyConstraint(
+            ["tenant_id", "development_id"],
+            ["re_developments.tenant_id", "re_developments.id"],
+        ),
+        UniqueConstraint("tenant_id", "folio"),
+        UniqueConstraint("tenant_id", "development_id", "unit_code"),
+        CheckConstraint(
+            "development_id IS NULL OR (unit_code IS NOT NULL AND length(trim(unit_code)) > 0 AND unit_code = upper(trim(unit_code)))"
+        ),
+        CheckConstraint("price_minor > 0 AND currency IN ('USD','MXN')"),
+        CheckConstraint("area_m2 > 0 AND bedrooms >= 0 AND bathrooms >= 0"),
+        CheckConstraint("status IN ('AVAILABLE','ON_HOLD','SOLD')"),
+        CheckConstraint("kind IN ('HOUSE','CONDO','LAND','OTHER')"),
+        Index("ix_re_units_status", "tenant_id", "status"),
+        Index("ix_re_units_city", "tenant_id", "city"),
+    )

@@ -178,8 +178,10 @@ def test_01_platform_modules_catalog_visibility_and_guard(b3_env):
         r = c_super.get("/api/platform/modules")
         assert r.status_code == 200, r.text
         catalog = {m["code"]: m for m in r.json()}
-        assert set(catalog.keys()) == {"CORE", "LENDING", "BROKER", "COMMERCE", "FINANCING"}
+        assert set(catalog.keys()) == {"CORE", "LENDING", "BROKER", "COMMERCE", "FINANCING", "REAL_ESTATE"}
 
+        assert catalog["REAL_ESTATE"]["is_assignable"] is True
+        assert catalog["REAL_ESTATE"]["dependencies"] == ["CORE"]
         assert catalog["CORE"]["is_core_mandatory"] is True
         assert catalog["CORE"]["is_assignable"] is True
         assert catalog["CORE"]["is_active"] is True
@@ -959,3 +961,37 @@ def test_07_superadmin_broker_onboarding_post_activation_sequences_and_e2e_flow(
             db.close()
     finally:
         c_super.close()
+
+
+def test_real_estate_opt_in_and_reactivation(b3_env):
+    ids = _seed_superadmin_and_default_owner(b3_env["SessionLocal"])
+    admin, headers, _ = _login_client("super@nura.nura.io", ids["password"])
+    email = "owner@inventory.example.com"
+    password = "RealEstateTest123!"
+    with admin:
+        created = admin.post("/api/platform/tenants", headers=headers, json={
+            "name": "Inventario", "slug": "inventario",
+            "owner_email": email, "owner_password": password,
+            "owner_full_name": "Ana Prueba", "modules": ["REAL_ESTATE"],
+        })
+        assert created.status_code == 200, created.text
+        tenant = created.json()["tenant"]
+        assert tenant["enabled_modules"] == ["CORE", "REAL_ESTATE"]
+        endpoint = f"/api/platform/tenants/{tenant['id']}/modules"
+        with b3_env["SessionLocal"]() as db:
+            assert {r.entity_type for r in db.query(TenantSequenceModel).filter_by(
+                tenant_id=tenant["id"])} == {"customers", "leads", "re_units"}
+        owner, auth, _ = _login_client(email, password)
+        path = "/api/real-estate/units"
+        house = dict(title="Casa", kind="HOUSE", city="Vallarta", state="Jalisco",
+                     price_minor=25000000, currency="USD")
+        with owner:
+            assert owner.post(path, json=house, headers=auth).json()["folio"] == "RE-00001"
+            for enabled in (False, True):
+                result = admin.patch(endpoint, headers=headers, json={
+                    "modules": [{"module_code": "REAL_ESTATE", "is_enabled": enabled}]})
+                assert result.is_success, result.text
+                if not enabled:
+                    assert owner.get(path).status_code == 403
+            assert owner.get(path).json()["total"] == 1
+            assert owner.post(path, json=house, headers=auth).json()["folio"] == "RE-00002"

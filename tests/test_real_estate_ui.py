@@ -1,0 +1,69 @@
+"""Real shell and forms, isolated inventory responses."""
+from tests.test_broker_frontend import _run_cdp_eval
+
+
+def test_private_inventory_navigation_and_inline_development():
+    result = _run_cdp_eval("""
+    (async () => {
+        const by = s => document.querySelector('#tab-estate '+s);
+        const until = async fn => {
+            for(let i=0; i<80; i++){
+                if(fn())return;
+                await new Promise(resolve=>setTimeout(resolve,25));
+            }
+            throw Error("Timed out waiting for "+fn);
+        };
+        const nav = document.getElementById('side-btn-estate');
+        document.getElementById('app-view').classList.remove('hidden');
+        NuraI18n.currentLang='es';
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE']};
+        const calls=[],units=[],projects=[];
+        window.fetch=async (url,opts={})=>{
+            if(!url.startsWith('/api/real-estate/'))return Response.json({});
+            calls.push(url);
+            const list=url.includes('units')?units:projects;
+            if(opts.method==='POST'){
+                const row={...JSON.parse(opts.body),id:1,folio:'RE-00001',version:1,updated_at:new Date().toISOString()};
+                list.push(row);
+                return Response.json(row,{status:201});
+            }
+            return Response.json({items:list,total:list.length});
+        };
+        applyShellMode(false,currentUser);
+        switchTab('estate');
+        const blocked=nav.classList.contains('module-hidden')&&!calls.length;
+        currentUser.enabled_modules.push('REAL_ESTATE');
+        applyShellMode(false,currentUser);
+        nav.click();
+        await until(()=>calls.length>=2);
+        by('[data-action=new]').click();
+        const unit=by('dialog form');
+        const dialog=unit.closest("dialog");
+        if(dialog.scrollWidth>dialog.clientWidth+1)throw Error("Horizontal overflow at "+innerWidth);
+        unit.elements.title.value='Casa Mar';
+        unit.elements.price.value='350000.25';
+        by('[data-action=create]').click();
+        const dev=by('dialog:last-child form');
+        dev.elements.name.value='Costa';
+        dev.elements.city.value='Punta Mita';
+        dev.elements.state.value='Nayarit';
+        dev.requestSubmit();
+        await until(()=>unit.elements.development_id.value==="1");
+        unit.elements.unit_code.value='11A';
+        unit.requestSubmit();
+        await until(()=>by("article"));
+        const card=by('article').textContent;
+        currentUser.role='SALES_AGENT';
+        NuraI18n.currentLang='en';
+        applyShellMode(false,currentUser);
+        await until(()=>by("article"));
+        const readOnly=!by('[data-action=new]')&&!by('[data-action=edit-1]')&&nav.textContent.includes('Real estate');
+        resetShellMode();
+        return {blocked,card,unit:units[0],readOnly,cleared:!by('article')};
+    })()
+    """)
+    assert result["blocked"] and result["readOnly"] and result["cleared"]
+    assert "Casa Mar" in result["card"] and "Costa" in result["card"]
+    assert result["unit"]["price_minor"] == 35000025
+    assert result["unit"]["development_id"] == 1
+    assert result["unit"]["city"] == "Punta Mita"

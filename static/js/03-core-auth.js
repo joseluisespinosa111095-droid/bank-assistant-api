@@ -24,7 +24,7 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'broker', 'commerce', 'results', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
         const COMMERCE_TABS = new Set(['commerce','results']);
@@ -52,6 +52,7 @@
             get customers() { return t('section.customers'); },
             get loans() { return (hasModule('COMMERCE') && hasModule('LENDING')) ? t('hybrid.nav.loans') : t('section.loans'); },
             get simulator() { return (hasModule('COMMERCE') && hasModule('LENDING')) ? t('sim.title.hybrid') : t('section.simulator'); },
+            get estate() { return NuraEstate.title(); },
             get broker() { return t('section.broker'); },
             get results() { return NuraI18n.currentLang === 'es' ? 'Resultados' : 'Results'; },
             get commerce() { return t('section.commerce'); },
@@ -444,6 +445,7 @@
                 return;
             }
 
+            if (tabId === 'estate' && !NuraEstate.allowed(currentUser)) return;
             const targetTab = document.getElementById('tab-' + tabId);
             if (!targetTab) return;
 
@@ -467,7 +469,7 @@
                 );
                 if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + tabId)?.classList.add('active');
@@ -480,9 +482,11 @@
 
             const floatingBtn = document.getElementById('floating-executive-btn');
             if (floatingBtn) {
-                floatingBtn.classList.toggle('hidden', platformMode || tabId === 'ia');
+                floatingBtn.classList.toggle('hidden', platformMode || tabId === 'ia' || tabId === 'estate');
             }
-            if (platformMode && tabId === 'platform-orgs') {
+            if (tabId === 'estate') {
+                NuraEstate.open();
+            } else if (platformMode && tabId === 'platform-orgs') {
                 loadPlatformOrganizations();
             } else if (platformMode && tabId === 'platform-audit') {
                 loadPlatformAuditLogs();

@@ -26,6 +26,7 @@
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/app.css?v=26-1">
+    <link rel="stylesheet" href="/static/css/real-estate.css?v=re01">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -260,6 +261,10 @@
                             </button>
                         </div>
 
+                        <button type="button" id="side-btn-estate" onclick="switchTab('estate')" class="module-hidden side-nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-semibold text-left">
+                            <svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg>
+                            <span>Inmuebles</span>
+                        </button>
                         <div class="broker-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
                             <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Broker</p>
 
@@ -2257,6 +2262,8 @@
                             <span>Cifras expresadas en MXN · Simulación informativa</span>
                         </div>
                     </section>
+
+                    <section id="tab-estate" class="tab-content"></section>
 
                     <!-- ========================================================= -->
                     <!-- MODULE BROKER: CREDIT BROKERAGE WORKSPACE (#tab-broker)   -->
@@ -5290,8 +5297,9 @@
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
-    <script src="/static/js/03-core-auth.js?v=26-1"></script>
-    <script src="/static/js/04-platform.js?v=26-1"></script>
+    <script src="/static/js/17-real-estate.js?v=re01"></script>
+    <script src="/static/js/03-core-auth.js?v=re01"></script>
+    <script src="/static/js/04-platform.js?v=re01"></script>
     <script src="/static/js/16-activation.js?v=26-1"></script>
                         <script src="/static/js/15-home.js?v=25-1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=25-1"></script>
