@@ -155,13 +155,17 @@ def _run_cdp_eval(js_expr: str) -> dict:
             ready = _cdp(
                 "Runtime.evaluate",
                 {
-                    "expression": "typeof applyShellMode === 'function' && typeof loadBrokerWorkspace === 'function'",
+                    "expression": "typeof applyShellMode === 'function' && typeof loadBrokerWorkspace === 'function' "
+                                  "&& typeof window.NuraSales?.list === 'function' "
+                                  "&& typeof openCommerceQuoteModal === 'function' && document.readyState !== 'loading'",
                     "returnByValue": True,
                 },
             )
             if ready.get("result", {}).get("value") is True:
                 break
             time.sleep(0.15)
+        else:
+            raise AssertionError("NURA scripts did not finish loading before the UI test")
 
         eval_res = _cdp(
             "Runtime.evaluate",
