@@ -136,14 +136,14 @@
         const addBtn = document.getElementById('dash-btn-schedule-appt');
         const agendaLink = document.getElementById('dash-link-view-agenda');
 
-        if (titleEl) titleEl.innerText = isEs ? 'Citas de Hoy' : "Today's Appointments";
+        if (titleEl) titleEl.innerText = isEs ? 'Citas de hoy' : "Today's Appointments";
         if (addBtn) {
             const canSched = _canAccessCalendar();
             addBtn.classList.toggle('hidden', !canSched);
             const sp = addBtn.querySelector('span');
             if (sp) sp.innerText = isEs ? '+ Agendar' : '+ Schedule';
         }
-        if (agendaLink) agendaLink.innerText = isEs ? 'Ver Agenda →' : 'View Agenda →';
+        if (agendaLink) agendaLink.innerText = isEs ? 'Ver agenda →' : 'View Agenda →';
 
         const items = _filterTodayEvents(calState.todayEvents);
         if (countEl) {
@@ -209,32 +209,35 @@
             renderDashboardTodayAppointments();
             return;
         }
+        const viewer = currentUser;
         try {
             const now = new Date();
             const year = now.getFullYear();
             const month = now.getMonth() + 1;
             const res = await fetch(`/api/leads/calendar?year=${year}&month=${month}`);
+            if (viewer !== currentUser) return;
             if (res.status === 401) {
                 if (typeof mostrarAuthView === 'function') mostrarAuthView();
                 return;
             }
-            if (res.status === 403) {
-                calState.todayEvents = [];
-                calState.todayLoaded = true;
-                renderDashboardTodayAppointments();
-                return;
-            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
+            if (viewer !== currentUser) return;
             const evs = Array.isArray(data?.events) ? data.events : [];
             calState.todayEvents = _filterTodayEvents(evs);
             calState.todayLoaded = true;
             renderDashboardTodayAppointments();
         } catch (err) {
-            console.error('Today appointments load error:', err);
+            if (viewer !== currentUser) return;
             calState.todayEvents = [];
-            calState.todayLoaded = true;
-            renderDashboardTodayAppointments();
+            calState.todayLoaded = false;
+            document.getElementById('dash-today-appts-count').textContent = '—';
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'text-brand-700 font-semibold';
+            retry.textContent = _isEs() ? 'No se pudo cargar la agenda. Reintentar' : 'Agenda unavailable. Retry';
+            retry.onclick = loadDashboardTodayAppointments;
+            listEl.replaceChildren(retry);
         }
     }
 

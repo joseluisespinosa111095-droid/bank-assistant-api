@@ -357,3 +357,114 @@
     #comm-quotes-tbody td:last-child > .inline-flex { display: flex; flex-wrap: wrap; justify-content: flex-start; }
     #comm-quotes-tbody td:last-child button { min-height: 44px; font-size: 13px; }
 }
+
+/* Shared commercial workspace. Leave the platform console and print layouts alone. */
+@media screen {
+    .nura-work {
+        --nura-border: #d9e2ef;
+        --nura-radius-card: 16px;
+        --nura-radius-control: 11px;
+        --home-gap: clamp(12px,1.3vw,22px);
+        background: #f5f8fc;
+    }
+    .nura-work .fintech-card, .nura-work .tab-content .rounded-2xl.bg-white.border,
+    .nura-work .sale-card {
+        border-radius: var(--nura-radius-card);
+        border-color: var(--nura-border);
+        box-shadow: 0 2px 6px #0f294405;
+    }
+    .nura-work :is(.btn-primary,.nura-btn-primary,.nura-btn-secondary,.fintech-input,.sale-primary) {
+        border-radius: var(--nura-radius-control);
+        font-size: .875rem;
+    }
+    .nura-work :is(.btn-primary,.nura-btn-primary,.nura-btn-secondary) { min-height: 40px; padding-inline: 15px; }
+    .nura-work main :is(.text-\[9px\],.text-\[10px\],.text-\[11px\]) { font-size: .75rem; line-height: 1.45; }
+    .nura-work :is(button,a,select):focus-visible { outline: 3px solid var(--nura-focus-ring); outline-offset: 2px; }
+    .nura-work .side-nav-item { font-size: .9rem; color: #d2dced; min-height: 42px; border-radius: 10px; }
+    .nura-work .side-nav-item.active, .nura-work .side-nav-item:hover { color: white; }
+    .nura-work .side-nav-item svg { width: 19px; height: 19px; }
+    #sidebar-commercial-nav p { color: #95a9c5; font-size: 11px; letter-spacing: .09em; }
+    #sidebar-commercial-nav > div:has(#side-btn-perfil) { border: 0; margin-top: 4px; padding: 0; }
+    #sidebar-commercial-nav > div:has(#side-btn-perfil) p,
+    .nura-work #header-role-badge, .nura-work #floating-executive-btn,
+    .sales-home #privacy-btn, .home-shortcut, #home-tasks:empty, #dash-commerce-section:empty,
+    .sales-home #dash-core-funnel-card > :not(:last-child),
+    .sales-home:has(#tab-home.active) #topbar-commercial-actions { display: none !important; }
+    .sales-home #dash-core-funnel-card > :last-child { margin: 0; border: 0; padding: 0; }
+    .sales-home #dash-recent-activity-title { font-size: 14px; }
+    .nura-work #topbar-commercial-actions { flex-wrap: wrap; justify-content: end; }
+    .nura-work #topbar-commercial-actions > button, .home-shortcut {
+        border: 1px solid #cad7e8; color: #162946; background: white;
+        min-height: 42px; padding: 9px 13px; border-radius: 10px; font-size: 14px; font-weight: 600;
+    }
+    .nura-work #topbar-commercial-actions #top-btn-new-commerce-quote, .sales-home #dash-new-quote {
+        background: var(--nura-brand); color: white; border-color: transparent; min-height: 42px;
+    }
+    .nura-work #topbar-commercial-actions > button:hover, .home-shortcut:hover { background: #f0f6ff; }
+    .sales-home #dash-new-quote:hover { background: var(--nura-brand-hover); }
+    .sales-home #tab-home > * + * { margin-top: var(--home-gap); }
+    .sales-home #home-heading { flex-wrap: wrap; }
+    #home-heading > div:last-child { flex-wrap: wrap; }
+    .sales-home #dash-main-title { font-size: clamp(24px,2.25vw,34px); line-height: 1.2; letter-spacing: -.038em; overflow-wrap: anywhere; }
+    .sales-home #dash-main-subtitle { font-size: 15px; color: #475b76; margin-top: 5px; }
+    .sales-home #home-day { display: grid; gap: var(--home-gap); grid-template-columns: minmax(0,1fr); }
+    #home-day > *, .home-report { min-width: 0; padding: clamp(14px,1.45vw,24px); }
+    .sales-home #dash-today-appointments-card { border-top: 3px solid var(--nura-brand); }
+    .sales-home #dash-today-appts-title { font-size: clamp(20px,1.6vw,26px); line-height: 1.3; }
+    #dash-today-appts-list { max-height: 345px; overflow: auto; }
+    #dash-today-appts-list > p { font-size: 15px; }
+    #dash-today-appts-list [data-today-appt-row] { font-size: 14px; flex-wrap: wrap; row-gap: 8px; }
+    #dash-today-appts-list [data-today-appt-row] > div:first-of-type { min-width: min(210px,100%); }
+    #home-day :is(a,button) { min-height: 38px; font-size: 14px; }
+    .home-line { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .home-line h2 { font-size: clamp(18px,1.4vw,22px); font-weight: 750; letter-spacing: -.03em; }
+    .home-line button, .home-report > button { color: var(--nura-brand); font-size: 14px; font-weight: 600; min-height: 40px; }
+    .home-line select { padding: 8px 12px; }
+    #home-tasks > button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 0; border-top: 1px solid #e7edf5; color: #223551; }
+    #home-tasks .home-line { padding-bottom: 9px; }
+    #home-tasks b { margin-left: auto; }
+    .home-caption { font-size: 13px; color: #475b76; margin-bottom: 9px; }
+    .home-kpis { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--home-gap); }
+    .home-kpis button { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; text-align: left; padding: clamp(12px,1.3vw,22px); }
+    .home-kpis span, .home-stats span { font-size: 15px; font-weight: 550; color: #20324f; }
+    .home-kpis strong, .home-stats strong { grid-column: 1/-1; font-size: clamp(21px,2vw,32px); line-height: 1.22; letter-spacing: -.035em; font-weight: 800; color: #0a1933; overflow-wrap: anywhere; }
+    .home-kpis small { grid-column: 1/-1; font-size: 14px; font-weight: 600; color: var(--accent); }
+    .home-kpis i, #home-tasks i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; color: var(--accent); background: var(--tint); }
+    [data-home]:has(.home-cash), [data-home]:has(.home-phone) { --accent: #067449; --tint: #def9ee; }
+    [data-home]:has(.home-bill) { --accent: #0964ce; --tint: #e4efff; }
+    [data-home]:has(.home-late) { --accent: #b34309; --tint: #fff1de; }
+    [data-home]:has(.home-quote) { --accent: #6b36c3; --tint: #f0eaff; }
+    .home-report { margin-top: var(--home-gap); }
+    .home-stats { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin: 18px 0 8px; }
+    .home-stats button { display: flex; flex-direction: column; gap: 7px; text-align: left; padding: 5px 12px; border-left: 1px solid var(--nura-border); }
+    .home-stats strong { font-size: clamp(19px,1.65vw,27px); margin-top: auto; max-width: 100%; }
+    .home-stats button:first-child { border: 0; padding-left: 0; }
+    .home-report > button { border-top: 1px solid var(--nura-border); width: 100%; text-align: left; padding-top: 10px; }
+    [data-home]:hover { background: #f2f7ff; }
+}
+@media screen and (min-width: 1024px) {
+    .sales-home:has(#tab-home.active) header, .sales-home #dash-btn-schedule-appt { display: none !important; }
+    .sales-home #home-heading .home-shortcut:not(.module-hidden) { display: inline-flex !important; align-items: center; }
+    .sales-home #home-day:has(#home-tasks:not(:empty)) { grid-template-columns: minmax(0,2fr) minmax(310px,1fr); }
+    .sales-home #home-heading { margin-bottom: 23px; }
+    .home-kpis { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .nura-work main .fintech-card .text-xs { font-size: .84rem; }
+    .nura-work main table td { font-size: .85rem; }
+}
+@media screen and (max-width: 1100px) {
+    .home-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    .home-stats button:nth-child(odd) { border: 0; padding-left: 0; }
+    .nura-work header > div { flex-wrap: wrap; }
+}
+@media screen and (max-width: 639px) {
+    .home-kpis span,.home-kpis small,.home-stats span { font-size: 13px; }
+    .home-kpis i { width: 24px; height: 24px; }
+    .home-kpis svg { width: 16px; }
+    .home-kpis strong { font-size: clamp(16px,4.6vw,22px); }
+    .sales-home #home-heading > div:last-child:has(#dash-new-quote.module-hidden) { display: none; }
+    #home-day :is(button,a) { min-height: 44px; }
+}
+@media screen and (max-width: 639px) {
+    #dash-today-appts-list { max-height: 60vh; }
+    #dash-today-appts-list [data-today-appt-row] > div:first-of-type { min-width: min(160px,100%); }
+}

@@ -194,3 +194,50 @@ def history(db, tenant, cid):
         for pay in sale['payments']:
             push(datetime.fromisoformat(pay['at']), pay['number'], sale['number'], amount=pay['amount'], payment_id=pay['id'])
     return dict(customer=customer.full_legal_name, sales=sales, events=sorted(events, key=lambda e:e["at"], reverse=True))
+
+
+def sales_summary(db, tenant, now):
+    """Commercial receipts only. The caller supplies a CRM-local clock."""
+    from sqlalchemy import case, func
+
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day = start.astimezone(timezone.utc)
+    month = start.replace(day=1).astimezone(timezone.utc)
+    end = now.astimezone(timezone.utc)
+
+    def period(model, field):
+        timestamp = model.created_at
+        today, count, monthly = db.query(
+            func.sum(case((timestamp >= day, field), else_=0)),
+            func.count(case((timestamp >= day, 1))),
+            func.sum(field),
+        ).filter(model.tenant_id == tenant, timestamp >= month, timestamp <= end).one()
+        return int(today or 0), count, int(monthly or 0)
+
+    received, count, received_month = period(CommercePayment, CommercePayment.amount)
+    sold, _, sold_month = period(CommerceSale, CommerceSale.total)
+    # Group before joining so a sale with multiple receipts is counted once.
+    totals = db.query(
+        CommercePayment.sale_id, func.sum(CommercePayment.amount).label('paid')
+    ).filter_by(tenant_id=tenant).group_by(CommercePayment.sale_id).subquery()
+    paid = func.coalesce(totals.c.paid, 0)
+    outstanding = db.query(CommerceSale, paid).outerjoin(
+        totals, CommerceSale.id == totals.c.sale_id
+    ).filter(CommerceSale.tenant_id == tenant, CommerceSale.total > paid)
+    customers, late_customers = set(), set()
+    balance = late = late_count = 0
+    today = now.date().isoformat()
+    for sale, amount in outstanding:
+        customers.add(sale.customer_id)
+        balance += sale.total - int(amount)
+        if sale.first_due and sale.first_due < now.date():
+            for row in installments(sale, int(amount), {}):
+                if row['due'] >= today:
+                    break
+                if row['pending']:
+                    late += row['pending']
+                    late_count += 1
+                    late_customers.add(sale.customer_id)
+    return dict(received_today=received, payments_today=count, received_month=received_month,
+                sold_today=sold, sold_month=sold_month, balance=balance, customers=len(customers),
+                overdue=late, overdue_customers=len(late_customers), overdue_installments=late_count)

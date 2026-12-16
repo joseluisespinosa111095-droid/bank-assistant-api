@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=021-1">
+    <link rel="stylesheet" href="/static/css/app.css?v=25-1">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -225,6 +225,23 @@
                             <span>Customers</span>
                         </button>
 
+                        <div class="commerce-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
+                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Comercial</p>
+
+                            <button type="button" onclick="switchTab('commerce')" id="side-btn-commerce" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+                                <span>Cotizaciones</span>
+                            </button>
+
+                            <button type="button" id="side-btn-sales" onclick="NuraSales.list()" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Ventas y abonos</span>
+                            </button>
+                            <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                                <span>Catálogo</span>
+                            </button>
+                        </div>
+
                         <div class="lending-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
                             <p id="side-lending-section-label" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Lending</p>
 
@@ -245,23 +262,6 @@
                             <button type="button" onclick="switchTab('broker')" id="side-btn-broker" class="broker-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h.01"/><path d="M9 13h.01"/><path d="M9 17h.01"/></svg>
                                 <span>Credit Broker</span>
-                            </button>
-                        </div>
-
-                        <div class="commerce-only-ui pt-4 mt-4 border-t border-slate-800/80 space-y-1">
-                            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Comercial</p>
-
-                            <button type="button" onclick="switchTab('commerce')" id="side-btn-commerce" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
-                                <span>Cotizaciones</span>
-                            </button>
-
-                            <button type="button" onclick="NuraSales.list()" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Ventas y abonos
-                            </button>
-                            <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                                <span>Catálogo</span>
                             </button>
                         </div>
 
@@ -395,7 +395,7 @@
                     <!-- MODULE 1: DASHBOARD (#tab-home)                           -->
                     <!-- ========================================================= -->
                     <section id="tab-home" class="tab-content active space-y-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div id="home-heading" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div>
                                 <h1 id="dash-main-title" class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Executive Credit Dashboard</h1>
                                 <p id="dash-main-subtitle" class="text-xs text-slate-500 mt-0.5">Real-time portfolio accounting indicators, collections tracking, and origination pipeline</p>
@@ -405,6 +405,10 @@
                                     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="privacy-slash" class="hidden" d="M3 3L21 21"/></svg>
                                     <span id="privacy-label" class="sr-only">Hide Figures</span>
                                 </button>
+                                <button type="button" class="home-shortcut" id="home-book" onclick="openCalendarScheduleModal()">+ Agendar cita</button>
+                                <button type="button" class="home-shortcut" id="home-client" onclick="openCustomerFormModal('create')">+ Nuevo cliente</button>
+                                <button type="button" class="home-shortcut" id="home-lead" onclick="openLeadFormModal('create')">+ Nuevo prospecto</button>
+                                <button type="button" class="home-shortcut" id="home-broker" onclick="openBrokerCaseModal()">+ Expediente</button>
                                 <button type="button" id="dash-new-quote" onclick="openCommerceQuoteModal()" class="commerce-only-ui btn-primary flex-1 sm:flex-none min-h-[44px] py-2 px-4 rounded-xl text-sm shadow-sm">+ Nueva cotización</button>
                                 <button type="button" id="dash-btn-simulator" onclick="switchTab('simulator')" class="lending-only-ui btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
                                     Open Loan Simulator
@@ -414,6 +418,7 @@
                         <div id="dashboard-summary-error" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
 
                         <!-- TODAY'S APPOINTMENTS CARD (CORE — TOP OF DASHBOARD) -->
+                        <div id="home-day">
                         <div id="dash-today-appointments-card" class="fintech-card p-5 bg-white space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                                 <div class="flex items-center gap-2 min-w-0">
@@ -434,6 +439,10 @@
                                 <p class="text-xs text-slate-400 py-1">Cargando citas de hoy...</p>
                             </div>
                         </div>
+
+                        <section id="home-tasks" class="fintech-card commerce-only-ui"></section>
+                        </div>
+                        <section id="dash-commerce-section" class="commerce-only-ui"></section>
 
                         <!-- HYBRID COMMERCE + LENDING COLLAPSIBLE FINANCING BAR (ONLY WHEN COMMERCE + LENDING ARE BOTH ENABLED) -->
                         <div id="dash-lending-hybrid-bar" class="hidden rounded-2xl bg-white border border-slate-200 px-5 py-3.5 shadow-sm">
@@ -610,38 +619,6 @@
                                         <p class="text-xs text-slate-400 py-3 text-center">Loading activity...</p>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- COMMERCE EXECUTIVE SUMMARY (ONLY WHEN COMMERCE MODULE IS ENABLED) -->
-                        <div id="dash-commerce-section" class="commerce-only-ui rounded-2xl bg-white border border-slate-200 p-5 space-y-4">
-                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
-                                <div class="flex items-center gap-2">
-                                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">Cotizaciones</h2>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <button type="button" onclick="switchTab('commerce')" class="text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline">Ver cotizaciones →</button>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <button type="button" onclick="switchTab('commerce')" class="p-4 rounded-xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/80 text-left transition">
-                                    <p class="text-xs font-medium text-slate-500">Monto por cerrar</p>
-                                    <p id="dash-comm-open-pipeline" class="privacy-metric text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">$0.00 MXN</p>
-                                    <p class="text-[11px] text-slate-500 mt-1">Total de cotizaciones abiertas</p>
-                                </button>
-                                <button type="button" onclick="switchTab('commerce')" class="p-4 rounded-xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/80 text-left transition flex flex-col justify-between">
-                                    <div>
-                                        <p class="text-xs font-medium text-slate-500">Cotizaciones activas</p>
-                                        <p id="dash-comm-open-count" class="text-2xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">0</p>
-                                    </div>
-                                    <span class="text-[11px] font-semibold text-brand-600 mt-1 inline-block">Ver cotizaciones →</span>
-                                </button>
-                                <button type="button" onclick="switchTab('commerce'); setCommerceStatusFilter('closed_won');" class="p-4 rounded-xl bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-200/80 text-left transition">
-                                    <p class="text-xs font-medium text-emerald-800">Cerrado este mes</p>
-                                    <p id="dash-comm-won-month" class="privacy-metric text-2xl font-bold text-emerald-800 tabular-nums tracking-tight mt-1">$0.00 MXN</p>
-                                    <p id="dash-comm-won-sub" class="text-[11px] text-emerald-700/80 mt-1">0 ganadas en el mes en curso</p>
-                                </button>
                             </div>
                         </div>
 
@@ -5285,18 +5262,19 @@
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
-    <script src="/static/js/03-core-auth.js?v=021-1"></script>
-    <script src="/static/js/04-platform.js?v=20261215-mobile"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261215-terms"></script>
+    <script src="/static/js/03-core-auth.js?v=25-1"></script>
+    <script src="/static/js/04-platform.js?v=25-1"></script>
+    <script src="/static/js/15-home.js?v=25-1"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=25-1"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
     <script src="/static/js/08-team-assistant.js?v=20261215-mobile"></script>
     <script src="/static/js/09-extensions.js?v=20261215-print"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
-    <script src="/static/js/11-calendar.js?v=20261214-ux1"></script>
+    <script src="/static/js/11-calendar.js?v=25-1"></script>
     <script src="/static/js/12-daily-queue.js?v=20261215-terms"></script>
-    <script src="/static/js/14-sales.js?v=021-1"></script>
+    <script src="/static/js/14-sales.js?v=25-1"></script>
     <script src="/static/js/13-commerce.js?v=021-1"></script>
 </body>
 </html>
