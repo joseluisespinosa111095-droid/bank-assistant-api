@@ -9,7 +9,8 @@
             });
             const privacyLabel = document.getElementById('privacy-label');
             if (privacyLabel) {
-                privacyLabel.innerText = isPrivacyOn ? 'Show Figures' : 'Hide Figures';
+                privacyLabel.innerText = t(isPrivacyOn ? 'dash.show_figures' : 'dash.hide_figures');
+                document.getElementById('privacy-slash')?.classList.toggle('hidden', !isPrivacyOn);
             }
         }
 
