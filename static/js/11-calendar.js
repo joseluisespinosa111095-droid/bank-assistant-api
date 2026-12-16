@@ -611,7 +611,7 @@
         };
     }
 
-    let linkedQuote = null;
+    let linkedQuote = null, linkedEstate = null;
     function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead', quote = null) {
         if (!scheduleModal || saving || !_canAccessCalendar()) return;
         scheduleOpener = document.activeElement;
@@ -619,11 +619,13 @@
         field('datetime').value = (prefillDateIso || _todayLocalIso()) + 'T10:00';
         scheduleModal.classList.remove('hidden');
         scheduleModal.firstElementChild.scrollTop = 0;
-        linkedQuote = quote?.id || null;
-        field('activity-type').disabled = !!linkedQuote;
-        field('change').hidden = !!linkedQuote;
-        field('kind-lead').parentElement.hidden = !!linkedQuote;
-        if (!linkedQuote) return setCalendarScheduleContactKind(defaultKind);
+        linkedEstate = quote?.estate_id || null;
+        linkedQuote = linkedEstate ? null : quote?.id || null;
+        const linked = !!(linkedEstate || linkedQuote);
+        field('activity-type').disabled = linked;
+        field('change').hidden = linked;
+        field('kind-lead').parentElement.hidden = linked;
+        if (!linked) return setCalendarScheduleContactKind(defaultKind);
         const customer = quote.customer_id || quote.converted_customer_id;
         calState.scheduleContactKind = customer ? 'customer' : 'lead';
         scheduleMode('selected', {id:customer || quote.lead_id, contact_type:calState.scheduleContactKind,
@@ -658,6 +660,7 @@
             check_conflicts: !confirmed,
         };
         if (linkedQuote) payload.quote_id = linkedQuote;
+        if (linkedEstate) payload.estate_id = linkedEstate;
         if (!field('create').disabled && canCreateLead()) {
             const phone = field('phone').value.trim();
             if (!/^\d{10,15}$/.test(phone.replace(/\D/g, ''))) {

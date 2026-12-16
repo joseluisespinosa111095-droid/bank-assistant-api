@@ -118,3 +118,51 @@ def test_gallery_file_consent_cover_and_delete():
     })()
     """)
     assert result == {"uploaded": True, "blocked": True, "remaining": 2, "overflow": False}
+
+
+def test_estate_visit_opens_linked_calendar():
+    result = _run_cdp_eval("""
+    (async()=>{
+      currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','REAL_ESTATE']};
+      const by=s=>document.querySelector('#tab-estate '+s);
+      const wait=async fn=>{
+        for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+        throw Error('Timeout '+fn);
+      };
+      let buyers=[],payload;
+      const row={id:1,title:'Casa',folio:'RE-1',price_minor:15000,currency:'USD',kind:'HOUSE',status:'AVAILABLE',updated_at:new Date().toISOString()};
+      window.fetch=async (url,opts={})=>{
+        if(url==='/api/leads/calendar'&&opts.method==='POST'){
+            payload=JSON.parse(opts.body);
+            return Response.json({},{status:201});
+        }
+        if(url.startsWith('/api/leads?'))return Response.json({items:[{id:8,full_name:'Ana'}]});
+        if(url.includes('/interests')){
+          if(opts.method==='POST')buyers.push({...JSON.parse(opts.body),id:15,stage:'INTEREST',contact_name:'Ana',active:true,visits:[]});
+          return Response.json(buyers);
+        }
+        const items=url.includes('units')?[row]:[];
+        return Response.json({total:items.length,items});
+      };
+      document.getElementById('app-view').classList.remove('hidden');
+      applyShellMode(false,currentUser);
+      switchTab('estate');
+      await wait(()=>by('article'));
+      by('[data-action=interests-1]').click();
+      await wait(()=>by('dialog [role=status]').textContent.includes('Sin')||by('dialog [role=status]').textContent.includes('No '));
+      const form=by('dialog form');
+      form.elements.q.value='Ana';
+      form.requestSubmit();
+      await wait(()=>by('[data-action=add-8]'));
+      by('[data-action=add-8]').click();
+      await wait(()=>by('[data-action=visit-15]'));
+      by('[data-action=visit-15]').click();
+      const when=document.getElementById('csf-datetime');
+      when.value='2035-05-15T12:00';
+      when.form.requestSubmit();
+      await wait(()=>payload);
+      return payload;
+    })()
+    """)
+    assert result["lead_id"] == 8 and result["estate_id"] == 15
+    assert result["activity_type"] == "MEETING" and "quote_id" not in result

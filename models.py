@@ -1649,3 +1649,33 @@ class RealEstateMedia(Base):
         UniqueConstraint("tenant_id", "unit_id", "position"),
         CheckConstraint("size_bytes > 0 AND usage_confirmed"),
     )
+
+
+class EstateOpportunity(Base):
+    __tablename__ = "re_opportunities"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    unit_id = Column(Integer, nullable=False)
+    lead_id = Column(Integer)
+    customer_id = Column(Integer)
+    owner_user_id = Column(Integer, nullable=False)
+    stage = Column(String(20), nullable=False, default="INTEREST")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    closed_at = Column(DateTime(timezone=True))
+    price_minor = Column(BigInteger)
+    currency = Column(String(3))
+    version = Column(Integer, nullable=False, default=1)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id"),
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["re_units.tenant_id", "re_units.id"]),
+        ForeignKeyConstraint(["tenant_id", "lead_id"], ["leads.tenant_id", "leads.id"]),
+        ForeignKeyConstraint(["tenant_id", "customer_id"], ["customers.tenant_id", "customers.id"]),
+        ForeignKeyConstraint(["tenant_id", "owner_user_id"], ["users.tenant_id", "users.id"]),
+        CheckConstraint("(lead_id IS NULL) <> (customer_id IS NULL)"),
+        CheckConstraint("stage IN ('INTEREST','OFFER','NEGOTIATION','WON','LOST')"),
+        CheckConstraint("(stage IN ('WON','LOST')) = (closed_at IS NOT NULL)"),
+        CheckConstraint("stage <> 'WON' OR (price_minor IS NOT NULL AND price_minor > 0 AND currency IS NOT NULL AND currency IN ('USD','MXN'))"),
+        Index("uq_re_won", "tenant_id","unit_id",unique=True,sqlite_where=text("stage='WON'"),postgresql_where=text("stage='WON'")),
+        Index("uq_re_open_lead", "tenant_id","unit_id","lead_id",unique=True,sqlite_where=text("closed_at IS NULL"),postgresql_where=text("closed_at IS NULL")),
+        Index("uq_re_open_customer", "tenant_id","unit_id","customer_id",unique=True,sqlite_where=text("closed_at IS NULL"),postgresql_where=text("closed_at IS NULL")),
+    )

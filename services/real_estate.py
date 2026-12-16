@@ -3,7 +3,11 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from core.utils import next_tenant_sequence
-from models import RealEstateDevelopment as Development, RealEstateUnit as Unit
+from models import (
+    EstateOpportunity,
+    RealEstateDevelopment as Development,
+    RealEstateUnit as Unit,
+)
 from schemas import real_estate as schema
 from services.audit import record_audit_event
 
@@ -60,6 +64,20 @@ def save(db, user, model, payload, key=None):
         raise HTTPException(422, "INVALID_FIELDS")
     audit = {"fields": sorted(changes), "archived": archive}
     if model is Unit:
+        if record and (archive or record.status != data["status"]):
+            active = db.query(EstateOpportunity).filter_by(
+                tenant_id=user.tenant_id, unit_id=key
+            )
+            if active.filter_by(closed_at=None).first() and (
+                archive or data["status"] == "SOLD"
+            ):
+                raise HTTPException(409, "OPEN_INTEREST")
+            if (
+                record.status == "SOLD"
+                and data["status"] != "SOLD"
+                and active.filter_by(stage="WON").first()
+            ):
+                raise HTTPException(409, "CLOSED_SALE")
         if data["development_id"]:
             parent = get(db, user, Development, data["development_id"], lock=True)
             if (parent.city, parent.state) != (data["city"], data["state"]):

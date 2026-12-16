@@ -61,19 +61,31 @@ const NuraEstate = (() => {
     else if (root.classList.contains('active')) open();
   }
   async function api(path, body, method) {
-    const init = method
-      ? { method, headers: { 'X-CSRF-Token': getCookie('csrf_token') }, body }
-      : body
-        ? {
-            method: path.includes('/') ? 'PATCH' : 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-            body: JSON.stringify(body),
-          }
-        : { cache: 'no-store' };
+    const init =
+      method && (!body || body instanceof File)
+        ? { method, headers: { 'X-CSRF-Token': getCookie('csrf_token') }, body }
+        : body
+          ? {
+              method: method || (path.includes('/') ? 'PATCH' : 'POST'),
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+              body: JSON.stringify(body),
+            }
+          : { cache: 'no-store' };
     const res = await fetch('/api/real-estate/' + path, init);
     if (res.ok) return res.json();
     const code = (await res.json().catch(() => ({}))).detail;
     const messages = {
+      OPEN_VISITS: tr(
+        'Resuelve primero las visitas pendientes en Agenda.',
+        'Resolve pending visits in Calendar first.',
+      ),
+      OPEN_INTEREST: tr(
+        'Cierra las oportunidades desde Interesados.',
+        'Close opportunities in Buyers first.',
+      ),
+      CLOSED_SALE: tr('Esta propiedad tiene una venta cerrada.', 'This property has a closed sale.'),
+      DUPLICATE_INTEREST: tr('Este contacto ya está interesado.', 'Already linked to this property.'),
+      INACTIVE: tr('Contacto o propiedad no disponible.', 'Contact or property unavailable.'),
       PHOTO_BUSY: tr('Intenta de nuevo en unos segundos.', 'Try again in a few seconds.'),
       PHOTO_SIZE: tr('Foto demasiado grande.', 'Photo too large.'),
       PHOTO_CONFLICT: tr('Foto repetida o galería modificada.', 'Duplicate or changed gallery.'),
@@ -188,7 +200,7 @@ const NuraEstate = (() => {
            : ''
        }
        <small>${tr('Actualizado', 'Updated')} · ${esc(formatDateTimeShort(row.updated_at))}</small>
-       <div class="re-row">${admin() ? button('edit-' + row.id, tr('Editar', 'Edit')) : ''}${isUnit ? button('photos-' + row.id, tr('Fotos', 'Photos')) : ''}${!isUnit ? button('show-' + row.id, tr('Ver unidades', 'View units')) : ''}</div></article>`;
+       <div class="re-row">${admin() ? button('edit-' + row.id, tr('Editar', 'Edit')) : ''}${isUnit ? button('interests-' + row.id, tr('Interesados', 'Buyers')) : ''}${isUnit ? button('photos-' + row.id, tr('Fotos', 'Photos')) : ''}${!isUnit ? button('show-' + row.id, tr('Ver unidades', 'View units')) : ''}</div></article>`;
         })
         .join('');
     } catch (e) {
@@ -199,6 +211,7 @@ const NuraEstate = (() => {
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action || e.target.closest('dialog')) return;
     const [key, id] = action.split('-');
+    if (key === 'interests') return interests(units.find((x) => x.id === Number(id)));
     if (key === 'photos') return gallery(units.find((x) => x.id === Number(id)));
     if (key === 'new') return edit(mode);
     if (key === 'edit')
@@ -217,6 +230,173 @@ const NuraEstate = (() => {
     if (['units', 'developments'].includes(key)) mode = key;
     load();
   };
+  async function interests(row) {
+    const path = 'units/' + row.id + '/interests';
+    const dlg = document.createElement('dialog');
+    const stages = {
+      INTEREST: tr('Interés', 'Interest'),
+      OFFER: tr('Oferta', 'Offer'),
+      NEGOTIATION: tr('Negociación', 'Negotiation'),
+      LOST: tr('Descartada', 'Lost'),
+      WON: tr('Venta cerrada', 'Won'),
+    };
+    const contactTypes = { lead: tr('Prospecto', 'Lead'), customer: tr('Cliente', 'Customer') };
+    dlg.setAttribute('aria-label', tr('Interesados', 'Buyers'));
+    dlg.innerHTML =
+      '<header><h3>' +
+      esc(row.title) +
+      '</h3>' +
+      button('close', tr('Cerrar', 'Close')) +
+      '</header>' +
+      (row.status === 'SOLD'
+        ? ''
+        : '<form class="re-row">' +
+          select(tr('Contacto', 'Contact'), 'kind', contactTypes) +
+          field(tr('Nombre o teléfono', 'Name or phone'), 'q', '', 'maxlength="120" required') +
+          '<button>' +
+          tr('Buscar', 'Search') +
+          '</button></form>') +
+      '<div class="re-results"></div><p role="status"></p><div class="re-deals"></div>';
+    root.append(dlg);
+    dlg.showModal();
+    const note = dlg.querySelector('p'),
+      results = dlg.querySelector('.re-results'),
+      list = dlg.querySelector('.re-deals'),
+      search = dlg.querySelector('form');
+    let records = [],
+      choices = [],
+      kind,
+      dirty = false,
+      busy = false;
+    const run = async (work) => {
+      if (busy) return;
+      busy = true;
+      note.textContent = tr('Cargando…', 'Loading…');
+      try {
+        note.textContent = (await work()) || '';
+      } catch (err) {
+        note.textContent = err.message;
+        note.scrollIntoView({ block: 'nearest' });
+      } finally {
+        busy = false;
+      }
+    };
+    const render = async () => {
+      records = await api(path);
+      list.replaceChildren();
+      if (!records.length) return tr('Sin interesados registrados.', 'No buyers yet.');
+      records.forEach((deal) => {
+        const article = document.createElement('article');
+        const closed = ['LOST', 'WON'].includes(deal.stage);
+        const allowedStages = { ...stages };
+        if (!admin()) delete allowedStages.WON;
+        article.innerHTML =
+          '<strong>' +
+          esc(deal.contact_name) +
+          '</strong><p>' +
+          stages[deal.stage] +
+          (deal.price_minor ? ' · ' + money(deal) : '') +
+          '</p>' +
+          deal.visits
+            .map((at) => '<p>' + tr('Visita', 'Visit') + ' · ' + esc(formatDateTimeShort(at)) + '</p>')
+            .join('');
+        if (!closed) {
+          const form = document.createElement('form');
+          form.innerHTML =
+            select(tr('Etapa', 'Stage'), 'stage', allowedStages, deal.stage) +
+            '<fieldset hidden disabled>' +
+            field(
+              tr('Precio final', 'Closing price'),
+              'price',
+              '',
+              'type="number" min=".01" step=".01" required',
+            ) +
+            select(tr('Moneda', 'Currency'), 'currency', currencies, row.currency) +
+            '<p>' +
+            tr(
+              'Se marcará como vendida y se descartarán los demás interesados en esta propiedad.',
+              'Marks this property sold and closes other interests in it.',
+            ) +
+            '</p></fieldset>' +
+            '<div class="re-row"><button class="primary">' +
+            tr('Guardar etapa', 'Save stage') +
+            '</button>' +
+            (deal.active ? button('visit-' + deal.id, tr('Agendar visita', 'Schedule visit')) : '') +
+            '</div>';
+          const box = form.querySelector('fieldset'),
+            f = form.elements;
+          f.stage.onchange = () => {
+            box.hidden = box.disabled = f.stage.value !== 'WON';
+          };
+          form.onsubmit = (e) => {
+            e.preventDefault();
+            const body = { version: deal.version, stage: f.stage.value };
+            if (body.stage === 'WON') {
+              body.price_minor = cents(f.price.value);
+              body.currency = f.currency.value;
+            }
+            run(async () => {
+              await api(path + '/' + deal.id, body);
+              dirty = true;
+              return render();
+            });
+          };
+          article.append(form);
+        }
+        list.append(article);
+      });
+    };
+    if (search)
+      search.onsubmit = (e) => {
+        e.preventDefault();
+        run(async () => {
+          results.replaceChildren();
+          kind = search.elements.kind.value;
+          const params = new URLSearchParams({ search: search.elements.q.value.trim(), page_size: 12 });
+          params.set(kind === 'lead' ? 'stage' : 'status', kind === 'lead' ? 'OPEN' : 'ACTIVE');
+          const res = await fetch('/api/' + kind + 's?' + params);
+          if (!res.ok) throw Error(tr('Error de búsqueda', 'Search failed'));
+          choices = (await res.json()).items;
+          results.innerHTML = choices
+            .map((x) =>
+              button(
+                'add-' + x.id,
+                '+ ' +
+                  esc(
+                    [x.full_name || x.full_legal_name, x.lead_number || x.customer_number, x.phone_primary]
+                      .filter(Boolean)
+                      .join(' · '),
+                  ),
+              ),
+            )
+            .join('');
+          if (!choices.length) return tr('Sin coincidencias.', 'No matches.');
+        });
+      };
+    dlg.onclick = (e) => {
+      const action = e.target.closest('[data-action]')?.dataset.action;
+      if (!action || busy) return;
+      const [key, id] = action.split('-');
+      if (key === 'close') dlg.close();
+      if (key === 'add')
+        run(async () => {
+          await api(path, { [kind + '_id']: Number(id) }, 'POST');
+          results.replaceChildren();
+          return render();
+        });
+      if (key === 'visit') {
+        const deal = records.find((r) => r.id === Number(id));
+        dlg.close();
+        openCalendarScheduleModal(null, 'lead', { ...deal, estate_id: deal.id, quote_number: row.folio });
+      }
+    };
+    dlg.onclose = () => {
+      const active = dlg.isConnected;
+      dlg.remove();
+      if (active && dirty && el('#re-filters')) load();
+    };
+    await run(render);
+  }
   const photoUrl = (unit, photo) => '/api/real-estate/units/' + unit + '/photos/' + photo;
   function gallery(row) {
     const dlg = document.createElement('dialog');

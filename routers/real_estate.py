@@ -1,3 +1,4 @@
+from services import estate_opportunities as deals
 from fastapi import Request, Response
 from starlette.concurrency import run_in_threadpool
 from services import estate_media as media
@@ -149,3 +150,18 @@ def cover_photo(key: int, photo_id: int, user=owner, db=session):
 @router.delete("/units/{key}/photos/{photo_id}", dependencies=write)
 def remove_photo(key: int, photo_id: int, user=owner, db=session):
     return media.change(db, user, key, photo_id, remove=True)
+
+
+@router.get("/units/{key}/interests")
+def interests(key: int, user=reader, db=session):
+    return deals.listing(db, user, key)
+
+
+@router.post("/units/{key}/interests", status_code=201, dependencies=write)
+def create_interest(key: int, data: s.Interest, user=reader, db=session):
+    return deals.add(db, user, key, data)
+
+
+@router.patch("/units/{key}/interests/{deal_id}", dependencies=write)
+def update_interest(key: int, deal_id: int, data: s.Progress, user=reader, db=session):
+    return deals.advance(db, user, key, deal_id, data)

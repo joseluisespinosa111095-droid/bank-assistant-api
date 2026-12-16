@@ -71,3 +71,29 @@ class UnitPatch(Patch, Features):
     currency: Currency | None = None
     status: Status | None = None
     reason: str | None = Field(None, min_length=1, max_length=200)
+
+
+class Interest(Input):
+    lead_id: int | None = Field(None, gt=0, strict=True)
+    customer_id: int | None = Field(None, gt=0, strict=True)
+
+    @model_validator(mode="after")
+    def one_contact(self):
+        if bool(self.lead_id) == bool(self.customer_id):
+            raise ValueError("Choose one contact")
+        return self
+
+
+class Progress(Input):
+    version: int = Field(gt=0, strict=True)
+    stage: Literal["INTEREST", "OFFER", "NEGOTIATION", "WON", "LOST"]
+    price_minor: Price | None = None
+    currency: Currency | None = None
+
+    @model_validator(mode="after")
+    def validate_price(self):
+        if (self.stage == "WON") != bool(self.price_minor) or bool(
+            self.currency
+        ) != bool(self.price_minor):
+            raise ValueError("Only a won sale requires a closing price and currency")
+        return self

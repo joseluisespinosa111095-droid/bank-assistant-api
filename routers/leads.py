@@ -580,6 +580,11 @@ def get_leads_calendar(
             if inter.lead_id and inter.lead_id in leads_map:
                 l = leads_map[inter.lead_id]
                 if ("LEAD", l.id, day_iso, time_hm) in seen_keys:
+                    if (inter.calendar_ref or "").startswith("re/"):
+                        for event in events:
+                            if event["lead_id"] == l.id and event["date"] == day_iso and event["time"] == time_hm:
+                                event.update(interaction_id=inter.id, notes=inter.content)
+                                break
                     continue
                 seen_keys.add(("LEAD", l.id, day_iso, time_hm))
                 events.append({
@@ -706,6 +711,15 @@ def create_calendar_activity(
     time_hm = local_dt.strftime("%H:%M")
 
     quote_ref, link = None, {}
+    if payload.estate_id is not None:
+        require_module("REAL_ESTATE")(request=request, user=current_user, db=db)
+        require_roles("OWNER_ADMIN", "SALES_AGENT")(request=request, user=current_user, db=db)
+        if payload.quote_id or payload.new_lead or act_type != "MEETING" or sched_utc <= now_utc:
+            raise HTTPException(422, "Selecciona una visita futura sin cotización.")
+        from services.estate_opportunities import visit_target
+        quote_ref, folio = visit_target(db, current_user, payload)
+        link = {"estate_id": payload.estate_id}
+        clean_notes = f"{folio} · {clean_notes}"[:2500]
     if payload.quote_id is not None:
         tid = current_user.tenant_id
         if not is_module_enabled(db, tid, "COMMERCE"):
@@ -769,10 +783,14 @@ def create_calendar_activity(
             )
             db.add(interaction)
 
-            lead.next_follow_up_at = sched_utc
-            lead.next_action_at = sched_utc
-            lead.next_follow_up_type = act_type
-            lead.next_action_note = clean_notes
+            prior = lead.next_follow_up_at
+            if prior and not prior.tzinfo:
+                prior = prior.replace(tzinfo=timezone.utc)
+            if not payload.estate_id or not prior or prior <= now_utc or sched_utc < prior:
+                lead.next_follow_up_at = sched_utc
+                lead.next_action_at = sched_utc
+                lead.next_follow_up_type = act_type
+                lead.next_action_note = clean_notes
             lead.updated_at = now_utc
             db.flush()
 
@@ -1048,6 +1066,14 @@ def record_calendar_activity_disposition(
                     if earliest:
                         target_interactions = [earliest]
 
+        estate_targets = [x for x in target_interactions if (x.calendar_ref or "").startswith("re/")]
+        if estate_targets:
+            if len(target_interactions) != 1 or not estate_targets[0].next_follow_up_at:
+                raise HTTPException(409, "Selecciona una visita pendiente en Agenda.")
+            if outcome == "rescheduled":
+                if new_sched_utc <= now_utc:
+                    raise HTTPException(422, "Selecciona una fecha futura.")
+                _check_calendar_slot(db, current_user.tenant_id, new_sched_utc, lead=lead, customer=customer)
         # Determine effective activity type (MEETING vs CALL)
         explicit_type = (payload.activity_type or "").strip().upper()
         if explicit_type in VALID_FOLLOW_UP_TYPES:
@@ -1086,6 +1112,8 @@ def record_calendar_activity_disposition(
             base_msg = f"{noun} cancelada"
             history_content = f"{base_msg}: {clean_note}" if clean_note else base_msg
 
+        if estate_targets and outcome == "rescheduled":
+            history_content = f"{estate_targets[0].content.split(' · ')[0]} · {history_content}"[:2500]
         log_interaction = InteractionModel(
             calendar_ref=target_interactions[0].calendar_ref if len(target_interactions) == 1 else None,
             tenant_id=current_user.tenant_id,
@@ -1104,7 +1132,7 @@ def record_calendar_activity_disposition(
         db.flush()
 
         if lead is not None:
-            if outcome == "rescheduled":
+            if outcome == "rescheduled" and not estate_targets:
                 lead.next_follow_up_at = new_sched_utc
                 lead.next_action_at = new_sched_utc
                 lead.next_follow_up_type = resolved_type

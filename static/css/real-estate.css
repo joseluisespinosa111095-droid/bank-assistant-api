@@ -166,3 +166,12 @@
   max-width: 100%;
   font-size: 14px;
 }
+#tab-estate :is(.re-deals, .re-results) {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+#tab-estate .re-results button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
