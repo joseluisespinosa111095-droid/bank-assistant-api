@@ -39,6 +39,7 @@ def verify_database_schema_compatibility(db_engine):
             "re_media",
             "re_opportunities",
             "re_referrals",
+            "re_followups",
             "re_units", "re_developments",
             "broker_lenders", "broker_cases", "broker_submissions", "broker_commissions",
             "commerce_items", "commerce_quotes", "commerce_quote_items", "commerce_sales", "commerce_payments",

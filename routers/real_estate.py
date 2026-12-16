@@ -1,3 +1,5 @@
+from typing import Literal
+from services import estate_followups as followups
 from services import estate_referrals as referrals
 from services import estate_opportunities as deals
 from fastapi import Request, Response
@@ -186,3 +188,27 @@ def set_referral(deal_id: int, data: s.Referral, user=owner, db=session):
 @router.post("/interests/{deal_id}/receipt", dependencies=write)
 def record_receipt(deal_id: int, data: s.Receipt, user=owner, db=session):
     return referrals.save(db, user, deal_id, data, receipt=True)
+
+
+@router.post("/units/{key}/interests/{deal_id}/followup", dependencies=write)
+def followup(key: int, deal_id: int, data: s.Followup, user=reader, db=session):
+    return followups.change(db, user, key, deal_id, data)
+
+
+@router.get("/assignees")
+def assignees(user=owner, db=session):
+    return [
+        {"id": u.id, "name": u.full_name or f"#{u.id}"}
+        for u in followups.team(db, user.tenant_id).order_by(followups.User.id)
+    ]
+
+
+@router.get("/results")
+def estate_results(
+    response: Response,
+    period: Literal["today", "7d", "30d", "month"] = "7d",
+    user=owner,
+    db=session,
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return followups.metrics(db, user.tenant_id, period)

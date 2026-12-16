@@ -1705,3 +1705,26 @@ class EstateReferral(Base):
         CheckConstraint("rate_bps BETWEEN 0 AND 10000 AND share_bps BETWEEN 0 AND 10000"),
         CheckConstraint("(received_minor IS NULL AND receipt IS NULL AND received_at IS NULL) OR (received_minor IS NOT NULL AND received_minor > 0 AND receipt IS NOT NULL AND received_at IS NOT NULL)"),
     )
+
+
+class EstateFollowup(Base):
+    __tablename__ = "re_followups"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    opportunity_id = Column(Integer, nullable=False)
+    owner_user_id = Column(Integer, nullable=False)
+    action = Column(String(240), nullable=False)
+    due_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    outcome = Column(String(16))
+    result = Column(String(300))
+    resolved_at = Column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "opportunity_id"], ["re_opportunities.tenant_id", "re_opportunities.id"]),
+        ForeignKeyConstraint(["tenant_id", "owner_user_id"], ["users.tenant_id", "users.id"]),
+        CheckConstraint("outcome IN ('DONE', 'REPLACED', 'CLOSED')"),
+        CheckConstraint("(outcome IS NULL) = (resolved_at IS NULL)"),
+        Index("uq_estate_pending", "tenant_id", "opportunity_id", unique=True,
+              sqlite_where=text("outcome IS NULL"), postgresql_where=text("outcome IS NULL")),
+        Index("ix_estate_due", "tenant_id", "due_at"),
+    )

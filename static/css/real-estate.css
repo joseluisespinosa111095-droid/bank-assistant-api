@@ -186,3 +186,13 @@
   margin-top: 12px;
   padding-top: 12px;
 }
+#tab-estate .re-follow {
+  display: grid;
+  gap: 10px;
+}
+#tab-estate .re-follow input {
+  max-width: 100%;
+}
+#tab-estate dialog [role='status'] .re-row {
+  justify-content: space-between;
+}

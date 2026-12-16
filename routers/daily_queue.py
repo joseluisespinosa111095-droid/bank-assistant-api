@@ -56,7 +56,7 @@ def fetch_daily_queue(
     current_user: UserModel = Depends(require_commercial_tenant),
     db: Session = Depends(get_db),
 ):
-    return get_daily_queue(db, tenant_id=current_user.tenant_id)
+    return get_daily_queue(db, tenant_id=current_user.tenant_id, viewer=current_user)
 
 
 @router.post(

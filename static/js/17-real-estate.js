@@ -75,6 +75,7 @@ const NuraEstate = (() => {
     if (res.ok) return res.json();
     const code = (await res.json().catch(() => ({}))).detail;
     const messages = {
+      INVALID_DATE: tr('Elige una fecha futura.', 'Choose a future date.'),
       REFERENCE_IN_USE: tr('Referencia ya registrada.', 'Reference already registered.'),
       OPEN_VISITS: tr(
         'Resuelve primero las visitas pendientes en Agenda.',
@@ -117,7 +118,7 @@ const NuraEstate = (() => {
     mode = 'units';
     root.innerHTML = `<header><div><small>${tr('INVENTARIO PRIVADO', 'PRIVATE INVENTORY')}</small><h2>${title()}</h2></div>
    ${admin() ? button('new', tr('+ Nuevo inmueble', '+ New property'), 'primary') : ''}</header>
-   <div class="re-row">${button('units', tr('Propiedades', 'Properties'))}${button('developments', tr('Desarrollos', 'Developments'))}${admin() ? button('ledger', tr('Referidos', 'Referrals')) : ''}${button('refresh', tr('Actualizar', 'Refresh'))}</div>
+   <div class="re-row">${button('units', tr('Propiedades', 'Properties'))}${button('developments', tr('Desarrollos', 'Developments'))}${admin() ? button('results', tr('Resultados', 'Results')) : ''}${admin() ? button('ledger', tr('Referidos', 'Referrals')) : ''}${button('refresh', tr('Actualizar', 'Refresh'))}</div>
    <form id="re-filters" class="re-grid">
    ${field(tr('Buscar', 'Search'), 'q', '', 'maxlength="160" placeholder="' + tr('Ciudad, título o folio', 'City, title or ID') + '"')}
    ${select(tr('Disponibilidad', 'Availability'), 'status', { '': tr('Todas', 'All'), ...statuses() })}
@@ -212,6 +213,7 @@ const NuraEstate = (() => {
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action || e.target.closest('dialog')) return;
     const [key, id] = action.split('-');
+    if (key === 'results' && admin()) return results();
     if (key === 'ledger' && admin()) return ledger();
     if (key === 'interests') return interests(units.find((x) => x.id === Number(id)));
     if (key === 'photos') return gallery(units.find((x) => x.id === Number(id)));
@@ -423,7 +425,215 @@ const NuraEstate = (() => {
     dlg.onclose = () => dlg.remove();
     run(refresh);
   }
-  async function interests(row) {
+  const localDate = (iso) =>
+    new Date(iso).toLocaleString(NuraI18n.getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  async function fromQueue(unitId, dealId) {
+    const session = currentUser;
+    if (!allowed(session)) return;
+    try {
+      const row = await api('units/' + unitId);
+      if (
+        session !== currentUser ||
+        !document.getElementById('tab-daily-queue')?.classList.contains('active')
+      )
+        return;
+      switchTab('estate');
+      await interests(row, dealId);
+    } catch {
+      if (session === currentUser)
+        NuraUI.toast(tr('Actualiza tus pendientes.', 'Refresh your tasks.'), { type: 'warning' });
+    }
+  }
+  function followup(deal, send, expanded) {
+    const part = document.createElement('details');
+    part.open = expanded;
+    const task = deal.followup;
+    const header = document.createElement('summary');
+    header.textContent = task
+      ? task.action + ' · ' + localDate(task.due_at)
+      : tr('Programar seguimiento', 'Schedule follow-up');
+    part.append(header);
+    const owner = document.createElement('p');
+    owner.textContent =
+      tr('Responsable · ', 'Assigned to · ') + (deal.owner_name || tr('Reasignar', 'Reassign'));
+    part.append(owner);
+    if (deal.last_result) {
+      const info = document.createElement('p');
+      info.textContent = localDate(deal.last_result.at) + ' · ' + deal.last_result.result;
+      part.append(info);
+    }
+    if (admin()) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = tr('Reasignar', 'Reassign');
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const team = await api('assignees');
+          const form = document.createElement('form');
+          form.innerHTML =
+            select(
+              tr('Responsable', 'Assignee'),
+              'assigned',
+              Object.fromEntries(team.map((u) => [u.id, u.name])),
+              deal.owner_user_id,
+            ) +
+            '<button>' +
+            tr('Guardar responsable', 'Save assignee') +
+            '</button>';
+          form.onsubmit = (e) => {
+            e.preventDefault();
+            send({ mode: 'ASSIGN', owner_user_id: Number(form.elements.assigned.value) });
+          };
+          btn.replaceWith(form);
+        } catch {
+          btn.disabled = false;
+          btn.textContent = tr('Reintentar', 'Retry');
+        }
+      };
+      part.append(btn);
+    }
+    if (!deal.can_follow) return part;
+    const form = document.createElement('form');
+    form.className = 're-follow';
+    form.innerHTML =
+      (task
+        ? select(tr('Acción', 'Action'), 'mode', {
+            DONE: tr('Registrar resultado', 'Record outcome'),
+            PLAN: tr('Reprogramar sin contacto', 'Reschedule without contact'),
+          }) + field(tr('Resultado', 'Outcome'), 'result', '', 'maxlength="300" required')
+        : '') +
+      field(tr('Próxima acción', 'Next action'), 'next', '', 'maxlength="240"') +
+      field(
+        tr('Fecha y hora', 'Date and time') + ' · ' + Intl.DateTimeFormat().resolvedOptions().timeZone,
+        'due',
+        '',
+        'type="datetime-local"',
+      ) +
+      '<small></small><button class="primary">' +
+      tr('Guardar seguimiento', 'Save follow-up') +
+      '</button>';
+    const f = form.elements;
+    function toggle() {
+      const planning = !task || f.mode.value === 'PLAN';
+      if (task) {
+        f.result.disabled = f.result.parentElement.hidden = planning;
+        if (planning && !f.next.value) f.next.value = task.action;
+      }
+      f.next.required = planning || !!f.due.value;
+      f.due.required = planning || !!f.next.value;
+      form.querySelector('small').textContent = planning
+        ? tr('Indica qué harás y cuándo.', 'Enter an action and time.')
+        : tr('La próxima acción es opcional.', 'The next action is optional.');
+    }
+    form.oninput = toggle;
+    toggle();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const body = { mode: task ? f.mode.value : 'PLAN' };
+      if (body.mode === 'DONE') body.result = f.result.value.trim();
+      if (f.due.value) {
+        body.action = f.next.value.trim();
+        body.due_at = new Date(f.due.value).toISOString();
+      }
+      send(body);
+    };
+    part.append(form);
+    return part;
+  }
+  function results() {
+    const dlg = document.createElement('dialog');
+    dlg.setAttribute('aria-label', tr('Resultados inmobiliarios', 'Property results'));
+    dlg.innerHTML =
+      '<header><h3>' +
+      tr('Resultados inmobiliarios', 'Property results') +
+      '</h3>' +
+      button('close', tr('Cerrar', 'Close')) +
+      '</header>' +
+      select(
+        tr('Periodo', 'Period'),
+        'period',
+        {
+          today: tr('Hoy', 'Today'),
+          '7d': tr('Últimos 7 días', 'Last 7 days'),
+          '30d': tr('Últimos 30 días', 'Last 30 days'),
+          month: tr('Este mes', 'This month'),
+        },
+        '7d',
+      ) +
+      '<div role="status"></div><small>' +
+      tr(
+        'Las ventas usan la fecha de cierre. Puntualidad compara acciones realizadas a tiempo con compromisos vencidos. Reprogramar no cuenta como contacto.',
+        'Sales use closing dates. Timeliness compares on-time actions with due commitments. Rescheduling is not contact.',
+      ) +
+      '</small>';
+    root.append(dlg);
+    dlg.showModal();
+    const target = dlg.querySelector('[role=status]'),
+      picker = dlg.querySelector('select');
+    let seq = 0;
+    const draw = async () => {
+      const request = ++seq;
+      target.textContent = tr('Cargando…', 'Loading…');
+      try {
+        const data = await api('results?period=' + picker.value);
+        if (seq !== request || !dlg.isConnected) return;
+        const lines = [
+          [tr('Abiertas ahora', 'Open now'), data.active],
+          [tr('Nuevas oportunidades', 'New opportunities'), data.opened],
+          [tr('Visitas agendadas', 'Visits booked'), data.scheduled],
+          [tr('Visitas atendidas', 'Visits attended'), data.attended],
+          [tr('Ventas cerradas', 'Sales closed'), data.sales],
+          ...Object.entries(data.amounts).map(([currency, price_minor]) => [
+            tr('Importe vendido', 'Sales value'),
+            money({ currency, price_minor }),
+          ]),
+          [
+            tr('Seguimientos a tiempo', 'On-time follow-ups'),
+            data.due
+              ? data.on_time + ' / ' + data.due + ' · ' + data.percent + '%'
+              : tr('Sin vencimientos', 'None due'),
+          ],
+        ];
+        const cohort = data.conversion;
+        if (cohort) {
+          lines.push([
+            tr('Primera visita → oferta en 45 días', 'First visit → offer in 45 days'),
+            cohort.visits
+              ? cohort.offers + ' / ' + cohort.visits + ' · ' + cohort.percent + '%'
+              : tr('Sin visitas evaluables', 'No eligible visits'),
+          ]);
+          lines.push([
+            tr('Visitas del periodo desplazado 45 días', 'First visits in period shifted back 45 days'),
+            new Date(cohort.start).toLocaleDateString(NuraI18n.getLocale()) +
+              ' – ' +
+              new Date(cohort.end).toLocaleDateString(NuraI18n.getLocale()),
+          ]);
+        }
+        target.innerHTML = lines
+          .map(
+            ([name, value]) =>
+              '<div class="re-row"><span>' +
+              esc(name) +
+              '</span><b class="privacy-metric">' +
+              esc(value) +
+              '</b></div>',
+          )
+          .join('');
+      } catch {
+        if (request === seq) {
+          target.innerHTML = button('retry', tr('Reintentar', 'Retry'));
+          target.firstChild.onclick = draw;
+        }
+      }
+    };
+    dlg.querySelector('button').onclick = () => dlg.close();
+    dlg.onclose = () => dlg.remove();
+    picker.onchange = draw;
+    draw();
+  }
+  async function interests(row, focusId = null) {
+    const fromTasks = !!focusId;
     const path = 'units/' + row.id + '/interests';
     const dlg = document.createElement('dialog');
     const stages = {
@@ -478,6 +688,7 @@ const NuraEstate = (() => {
       records = await api(path);
       list.replaceChildren();
       if (!records.length) return tr('Sin interesados registrados.', 'No buyers yet.');
+      if (focusId) records.sort((a, b) => Number(b.id === focusId) - Number(a.id === focusId));
       records.forEach((deal) => {
         const article = document.createElement('article');
         const closed = ['LOST', 'WON'].includes(deal.stage);
@@ -534,6 +745,19 @@ const NuraEstate = (() => {
               return render();
             });
           };
+          article.append(
+            followup(
+              deal,
+              (body) =>
+                run(async () => {
+                  await api(path + '/' + deal.id + '/followup', { ...body, version: deal.version }, 'POST');
+                  focusId = deal.id;
+                  await render();
+                  return tr('Seguimiento guardado.', 'Follow-up saved.');
+                }),
+              deal.id === focusId,
+            ),
+          );
           article.append(form);
         }
         if (admin() && (deal.stage !== 'LOST' || deal.referral))
@@ -581,6 +805,7 @@ const NuraEstate = (() => {
         });
       if (key === 'visit') {
         const deal = records.find((r) => r.id === Number(id));
+        dlg.onclose = () => dlg.remove();
         dlg.close();
         openCalendarScheduleModal(null, 'lead', { ...deal, estate_id: deal.id, quote_number: row.folio });
       }
@@ -588,7 +813,8 @@ const NuraEstate = (() => {
     dlg.onclose = () => {
       const active = dlg.isConnected;
       dlg.remove();
-      if (active && dirty && el('#re-filters')) load();
+      if (active && fromTasks && root.classList.contains('active')) switchTab('daily-queue');
+      else if (active && dirty && el('#re-filters')) load();
     };
     await run(render);
   }
@@ -848,5 +1074,5 @@ const NuraEstate = (() => {
     };
     dlg.showModal();
   }
-  return { open, configure, title, allowed };
+  return { open, configure, title, allowed, fromQueue };
 })();

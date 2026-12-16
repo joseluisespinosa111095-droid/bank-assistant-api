@@ -41,6 +41,10 @@ window.Activation = (() => {
     const steps = () => ({
         business:[tr('Configura tu negocio','Set up your business'),
             tr('Guarda el teléfono comercial en Configuración. El logo y la dirección son opcionales.','Save your business phone in Settings. Logo and address are optional.')],
+        estate_unit:[tr('Agrega un inmueble','Add a property'),tr('Guarda una propiedad y su precio.','Save a property and its price.')],
+        estate_buyer:[tr('Vincula un interesado','Link a buyer'),tr('En Inmuebles, abre Interesados y busca un prospecto o cliente.','Open Buyers on a property and search for a lead or customer.')],
+        estate_visit:[tr('Agenda una visita','Book a property visit'),tr('En Interesados, elige Agendar visita.','Choose Schedule visit under Buyers.')],
+        estate_plan:[tr('Programa un seguimiento','Plan a follow-up'),tr('En Interesados, guarda la próxima acción y su fecha.','In Buyers, save a next action and due date.')],
         catalog:[tr('Agrega un producto o servicio','Add a product or service'),
             tr('Guarda un nombre y un precio en el catálogo para reutilizarlos al cotizar.','Save a name and price in the catalog to reuse on quotes.')],
         quote:[tr('Crea tu primera cotización','Create your first quote'),
@@ -115,6 +119,10 @@ window.Activation = (() => {
             switchTab('perfil');
             el('tb-business-phone').focus();
             el('tenant-branding-card').scrollIntoView({block:'center'});
+        }
+        if (step.startsWith('estate_') && hasModule('REAL_ESTATE')) {
+            switchTab('estate');
+            if(step==='estate_unit') document.querySelector('#tab-estate [data-action=new]')?.click();
         }
         if (step==='catalog') openCommerceCatalogModal();
         if (step==='quote') openCommerceQuoteModal();

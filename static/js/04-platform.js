@@ -714,6 +714,7 @@
         let platformSlugManuallyEdited = false;
 
         function resetShellMode() {
+            window.resetDailyQueue?.();
             NuraEstate.configure(null);
             hidePlatformNotice();
             if (typeof resetTenantBrandingDraft === 'function') {

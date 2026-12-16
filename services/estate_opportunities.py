@@ -10,6 +10,7 @@ from models import (
     CustomerModel,
     InteractionModel,
 )
+from services import estate_followups
 from services.audit import record_audit_event
 from services.real_estate import get
 
@@ -61,6 +62,8 @@ def listing(db, user, key):
             "id": row.id,
             "stage": row.stage,
             "version": row.version,
+            "owner_user_id": row.owner_user_id,
+            "can_follow": user.role == "OWNER_ADMIN" or row.owner_user_id == user.id,
             "visits": [],
             **contact(db, user.tenant_id, row),
         }
@@ -73,6 +76,7 @@ def listing(db, user, key):
         if not stamp.tzinfo:
             stamp = stamp.replace(tzinfo=timezone.utc)
         output[int(event.calendar_ref.split("/")[1])]["visits"].append(stamp)
+    estate_followups.describe(db, user, output)
     if output and user.role == "OWNER_ADMIN":
         from services import estate_referrals
 
@@ -165,6 +169,7 @@ def advance(db, user, key, deal_id, data):
             )
         if visits(db, user.tenant_id, [x.id for x in closing]).first():
             raise HTTPException(409, "OPEN_VISITS")
+        estate_followups.close_tasks(db, user.tenant_id, [x.id for x in closing], now)
         for other in closing:
             if other.id != deal.id:
                 other.closed_at = now

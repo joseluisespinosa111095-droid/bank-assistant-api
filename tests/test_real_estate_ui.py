@@ -218,3 +218,50 @@ def test_owner_ledger_and_external_receipt_confirmation():
     })()
     """)
     assert result == {"blocked": True, "amount": 1200000, "hidden": True}
+
+
+def test_followup_from_queue_and_owner_report():
+    result = _estate_eval("""
+    (async()=>{
+      const by=s=>document.querySelector(s);
+      const wait=async fn=>{
+        for(let i=0;i<120;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+        throw Error('Timeout '+fn);
+      };
+      NuraI18n.currentLang='es';
+      currentUser={role:'OWNER_ADMIN',id:1,enabled_modules:['CORE','REAL_ESTATE']};
+      const row={id:3,title:'Casa Mar',folio:'RE-3',price_minor:15000,currency:'USD',kind:'HOUSE',status:'AVAILABLE',updated_at:new Date().toISOString()};
+      const first={id:4,stage:'OFFER',version:1,contact_name:'Ana',active:true,visits:[],can_follow:true,owner_name:'Alex'};
+      let body;
+      window.fetch=async (url,opts={})=>{
+        if(url==='/api/daily-queue')return Response.json({enabled_modules:currentUser.enabled_modules,due_today:body?[]:[{unit_id:3,entity_type:'estate',entity_id:5,last_note:'Enviar propuesta',title:row.title,reference_code:row.folio,owner_name:'Alex',client_name:'José'}]});
+        if(url.endsWith('/units/3'))return Response.json(row);
+        if(url.endsWith('/interests'))return Response.json([first,{...first,id:5,contact_name:'José',followup:body?null:{action:'Enviar propuesta',due_at:new Date().toISOString()}}]);
+        if(url.endsWith('/5/followup')){body=JSON.parse(opts.body);return Response.json({version:2});}
+        if(url.includes('real-estate/results?'))return Response.json({active:2,opened:2,scheduled:1,attended:0,sales:1,amounts:{MXN:100000,USD:200000},due:4,on_time:3,percent:75});
+        const items=url.includes('units')?[row]:[];
+        return Response.json({total:items.length,items});
+      };
+      document.getElementById('app-view').classList.remove('hidden');
+      applyShellMode(false,currentUser);
+      switchTab('daily-queue');
+      await wait(()=>by('#dq-due-today-list article button'));
+      by('#dq-due-today-list article button').click();
+      await wait(()=>by('dialog details[open] .re-follow'));
+      const form=by('dialog details[open] .re-follow');
+      const firstCard=by('dialog article strong').textContent;
+      const dlg=form.closest('dialog');
+      const overflow=dlg.scrollWidth>dlg.clientWidth+1;
+      form.elements.result.value='Contestó';
+      form.requestSubmit();
+      await wait(()=>body&&dlg.textContent.includes('Seguimiento guardado'));
+      dlg.querySelector('[data-action=close]').click();
+      await wait(()=>by('#tab-daily-queue.active')&&!by('#dq-due-today-list article'));
+      switchTab('estate');
+      by('#tab-estate [data-action=results]').click();
+      await wait(()=>by('dialog')?.textContent.includes('75%'));
+      return {body,firstCard,overflow,split:by('dialog').textContent.includes('USD')&&by('dialog').textContent.includes('MXN')};
+    })()
+    """)
+    assert result["body"] == {"mode":"DONE","version":1,"result":"Contestó"}
+    assert result["firstCard"] == "José" and result["split"] and not result["overflow"]

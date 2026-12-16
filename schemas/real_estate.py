@@ -112,3 +112,26 @@ class Receipt(Input):
     received_minor: Price
     currency: Currency
     receipt: str = Field(min_length=1, max_length=120)
+
+
+class Followup(Input):
+    version: int = Field(strict=True, gt=0)
+    mode: Literal["PLAN", "DONE", "ASSIGN"]
+    owner_user_id: int | None = Field(None, strict=True, gt=0)
+    action: str | None = Field(None, min_length=1, max_length=240)
+    due_at: str | None = Field(None, min_length=10, max_length=40)
+    result: str | None = Field(None, min_length=1, max_length=300)
+
+    @model_validator(mode="after")
+    def validate_action(self):
+        if bool(self.action) != bool(self.due_at):
+            raise ValueError("Provide both action and date")
+        if (self.mode == "ASSIGN") != bool(self.owner_user_id) or (
+            self.mode == "ASSIGN" and self.action
+        ):
+            raise ValueError("Choose an assignee separately")
+        if (self.mode == "DONE") != bool(self.result) or (
+            self.mode == "PLAN" and not self.action
+        ):
+            raise ValueError("Invalid follow-up")
+        return self
