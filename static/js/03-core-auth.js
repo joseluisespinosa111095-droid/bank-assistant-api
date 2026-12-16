@@ -315,6 +315,7 @@
         }
 
         function mostrarAuthView() {
+            NuraHome.configure(null);
             window.NuraSales?.reset();
             currentUser = null;
             resetShellMode();
@@ -444,11 +445,13 @@
             const targetTab = document.getElementById('tab-' + tabId);
             if (!targetTab) return;
 
+            const returningHome = tabId === 'home' && !targetTab.classList.contains('active');
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.side-nav-item').forEach(el => el.classList.remove('active'));
 
             targetTab.classList.add('active');
+            if (returningHome && !platformMode && hasModule('COMMERCE')) loadDashboardSummary();
             if (platformMode && tabId === 'perfil') {
                 document.getElementById('btn-platform-account')?.classList.add('active');
                 document.getElementById('side-btn-platform-account')?.classList.add('active');

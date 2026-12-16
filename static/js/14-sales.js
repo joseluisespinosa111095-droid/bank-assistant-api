@@ -86,7 +86,7 @@ window.NuraSales = (() => {
         return card(row(`<strong>${esc(s.customer)}</strong>`,btn('sale','Ver venta',s.id)) +
             muted(s.number+' · '+s.quote)+`<strong>Saldo ${money(s.balance)}</strong>`+due);
     }
-    function list(id=null) {
+    function list(id=null, scope='all') {
         selected = null;
         closeMobileDrawer({restoreFocus:false});
         read('Ventas y abonos',async()=>{
@@ -94,8 +94,10 @@ window.NuraSales = (() => {
             return () => {
                 today = data.today;
                 if (id) return detail(data.items.find(x=>x.id===id));
-                const items = data.items.sort((a,b)=>Number(!a.balance)-Number(!b.balance));
-                show('Ventas y abonos',card(muted('Por cobrar en ventas comerciales')+
+                const items = data.items.filter(s => scope === 'overdue'
+                    ? s.schedule.some(row => row.pending > 0 && row.due < today)
+                    : scope === 'pending' ? s.balance > 0 : true).sort((a,b)=>Number(!a.balance)-Number(!b.balance));
+                show(scope === 'overdue' ? 'Ventas con mensualidades vencidas' : scope === 'pending' ? 'Ventas con saldo' : 'Ventas y abonos',card(muted(scope === 'overdue' ? 'Saldo total de estas ventas, incluidas cuotas futuras' : 'Por cobrar en ventas comerciales')+
                     `<p class="sale-total">${money(items.reduce((sum,s)=>sum+s.balance,0))}</p>`)+
                     '<input type="search" id="sale-search" aria-label="Buscar venta" placeholder="Cliente, venta o cotización">'+
                     '<div class="sale-stack" id="sale-results"></div>');
@@ -103,7 +105,7 @@ window.NuraSales = (() => {
                 const filter = () => {
                     const found = items.filter(x=>[x.customer,x.number,x.quote].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
                     el('sale-results').innerHTML = found.map(salesCard).join('') || muted(items.length
-                        ? 'Sin coincidencias.' : 'Marca una cotización como ganada y elige Registrar venta.');
+                        ? 'Sin coincidencias.' : scope !== 'all' ? 'No hay ventas en esta categoría.' : 'Marca una cotización como ganada y elige Registrar venta.');
                 };
                 search.oninput = filter;
                 filter();

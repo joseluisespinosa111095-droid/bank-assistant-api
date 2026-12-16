@@ -483,6 +483,7 @@ def get_commerce_summary(
     recent_limit: int = 5,
 ) -> dict:
     """Executive summary metrics for the Dashboard COMMERCE card & recent activity."""
+    from services.sales import sales_summary
     crm_tz = get_crm_timezone()
     now_local = datetime.now(crm_tz)
     month_start_utc = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
@@ -538,6 +539,10 @@ def get_commerce_summary(
     ]
 
     return {
+        "sales": sales_summary(db, tenant_id, now_local),
+        "local_time": now_local.isoformat(),
+        "follow_ups_due": sum(1 for q in all_quotes if q.status in OPEN_COMMERCE_QUOTE_STATUSES
+                              and q.next_action_at and _as_utc(q.next_action_at).astimezone(crm_tz).date() <= now_local.date()),
         "open_pipeline_amount": float(open_pipeline),
         "open_pipeline_amount_decimal": str(open_pipeline),
         "open_quotes_count": open_count,

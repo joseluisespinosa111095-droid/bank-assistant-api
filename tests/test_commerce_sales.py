@@ -95,3 +95,25 @@ def test_unaccepted_and_role_gates(d1_env):
         db.get(UserModel,d1_env['u_a']).role='SALES_AGENT'
         db.commit()
     assert c.post(q+'/sale',headers=h,json=p).status_code == 403
+
+
+def test_dashboard_cashflow_and_overdue_are_tenant_scoped(d1_env):
+    from models import CommerceSale, CommercePayment
+    from services.sales import local_day
+    c, h, q, p = accepted(d1_env)
+    today = local_day()
+    p.update(amount=50000, months=3, first_due=today.isoformat())
+    sale = c.post(q+'/sale', headers=h, json=p).json()
+    summary = lambda: c.get(BASE+'/summary').json()['sales']
+    assert summary()['overdue'] == 0
+    with d1_env['SessionLocal']() as db:
+        db.get(CommerceSale, sale['id']).first_due = today - timedelta(days=1)
+        db.get(CommercePayment, sale['payments'][0]['id']).created_at = datetime.now(timezone.utc)-timedelta(days=40)
+        db.commit()
+    pay = dict(amount=10000, expected_balance=100001, method='card', key=str(uuid4()))
+    assert c.post(f"{BASE}/sales/{sale['id']}/payments", headers=h, json=pay).is_success
+    assert summary() == dict(received_today=10000, payments_today=1, received_month=10000,
+        sold_today=150001, sold_month=150001, balance=90001, customers=1,
+        overdue=23334, overdue_customers=1, overdue_installments=1)
+    other, _ = _login('ventas@clinicasur.mx')
+    assert not any(other.get(BASE+'/summary').json()['sales'].values())

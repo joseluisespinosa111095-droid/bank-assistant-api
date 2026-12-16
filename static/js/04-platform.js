@@ -126,6 +126,7 @@
         }
 
         function applyShellMode(platformMode, user) {
+            if (platformMode) NuraHome.configure(null);
             hidePlatformNotice();
 
             const sideCommercial = document.getElementById('sidebar-commercial-nav');
@@ -388,19 +389,6 @@
                 _setLabelText('dash-new-quote', isEs ? '+ Nueva cotización' : '+ New quote');
                 document.getElementById('dash-btn-simulator')?.classList.toggle('module-hidden', hasCommerce || !hasLending);
 
-                // Visual priority: in hybrid COMMERCE + LENDING, place Resumen Comercial right below Citas de Hoy
-                const tabHomeEl = document.getElementById('tab-home');
-                const commSection = document.getElementById('dash-commerce-section');
-                const todayCard = document.getElementById('dash-today-appointments-card');
-                const coreLendingGrid = document.getElementById('dash-core-lending-grid');
-                if (tabHomeEl && commSection) {
-                    if (isHybridCommerceLending && todayCard && todayCard.parentNode === tabHomeEl) {
-                        todayCard.insertAdjacentElement('afterend', commSection);
-                    } else if (coreLendingGrid && coreLendingGrid.parentNode === tabHomeEl) {
-                        coreLendingGrid.insertAdjacentElement('afterend', commSection);
-                    }
-                }
-
                 if (typeof syncHybridLendingSectionUI === 'function') {
                     syncHybridLendingSectionUI(isHybridCommerceLending, hasLending);
                 }
@@ -454,6 +442,7 @@
                             : 'Real-time leads pipeline, customers directory, call list queue, and recent CRM activity';
                     }
                 }
+                NuraHome.configure(user);
             }
         }
 

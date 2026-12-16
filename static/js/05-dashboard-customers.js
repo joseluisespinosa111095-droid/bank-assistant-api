@@ -167,8 +167,14 @@ function setDashboardPrivacyMetric(elementId, centsValue) {
     el.innerText = isPrivacyOn ? '••••••••' : formatted;
 }
 
+let dashboardRefreshQueued = false;
 async function loadDashboardSummary() {
-    if (isDashboardSummaryLoading) return;
+    if (isDashboardSummaryLoading) {
+        dashboardRefreshQueued = true;
+        return;
+    }
+    const viewer = currentUser;
+    NuraHome.loading();
 
     isDashboardSummaryLoading = true;
     const errBox = document.getElementById('dashboard-summary-error');
@@ -192,6 +198,7 @@ async function loadDashboardSummary() {
         }
 
         const coreData = await coreRes.json();
+        if (viewer !== currentUser) return;
         if (!coreData || typeof coreData !== 'object' || Array.isArray(coreData)) {
             throw new Error('Invalid dashboard response.');
         }
@@ -301,6 +308,25 @@ async function loadDashboardSummary() {
             await loadDashboardTodayAppointments();
         }
 
+        if (viewer !== currentUser) return;
+        // Commerce Executive Summary & Recent Quotes (ONLY when COMMERCE module is enabled)
+        if (typeof hasModule === 'function' && hasModule('COMMERCE')) {
+            const commRes = await fetch('/api/commerce/summary');
+            if (commRes.status === 401) {
+                mostrarAuthView();
+                return;
+            }
+            if (commRes.ok) {
+                const commData = await commRes.json();
+                if (viewer !== currentUser) return;
+                NuraHome.render(coreCounts, commData);
+                commerceRecentQuotes = Array.isArray(commData.recent_quotes) ? commData.recent_quotes : [];
+                renderDashRecentActivity();
+            } else if (errBox) {
+                errBox.textContent = NuraI18n.currentLang === 'es' ? 'Ventas no disponibles. Actualiza para reintentar.' : 'Sales unavailable. Refresh to retry.';
+                errBox.classList.remove('hidden');
+            }
+        }
         // 2. Lending Portfolio Dashboard Summary (ONLY when LENDING module is enabled)
         if (typeof hasModule === 'function' && hasModule('LENDING')) {
             const lendRes = await fetch('/api/loans/dashboard-summary');
@@ -406,47 +432,19 @@ async function loadDashboardSummary() {
             await loadBrokerDashboardSummary();
         }
 
-        // 4. Commerce Executive Summary & Recent Quotes (ONLY when COMMERCE module is enabled)
-        if (typeof hasModule === 'function' && hasModule('COMMERCE')) {
-            const commRes = await fetch('/api/commerce/summary');
-            if (commRes.status === 401) {
-                mostrarAuthView();
-                return;
-            }
-            if (commRes.ok) {
-                const commData = await commRes.json();
-                const fmtMxn = (v) => `$${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN`;
-                const openPipeEl = document.getElementById('dash-comm-open-pipeline');
-                const openCntEl = document.getElementById('dash-comm-open-count');
-                const wonMonthEl = document.getElementById('dash-comm-won-month');
-                const wonSubEl = document.getElementById('dash-comm-won-sub');
-
-                if (openPipeEl) {
-                    openPipeEl.dataset.realValue = fmtMxn(commData.open_pipeline_amount);
-                    openPipeEl.innerText = isPrivacyOn ? '••••••••' : openPipeEl.dataset.realValue;
-                }
-                if (openCntEl) openCntEl.innerText = String(commData.open_quotes_count ?? 0);
-                if (wonMonthEl) {
-                    wonMonthEl.dataset.realValue = fmtMxn(commData.won_month_amount);
-                    wonMonthEl.innerText = isPrivacyOn ? '••••••••' : wonMonthEl.dataset.realValue;
-                }
-                if (wonSubEl) {
-                    const wc = Number(commData.won_month_count || 0);
-                    wonSubEl.innerText = `${wc} ${wc === 1 ? 'ganada' : 'ganadas'} en el mes en curso`;
-                }
-                commerceRecentQuotes = Array.isArray(commData.recent_quotes) ? commData.recent_quotes : [];
-                renderDashRecentActivity();
-            }
-        }
     } catch (err) {
         console.error('Dashboard summary error:', err);
 
         if (errBox) {
-            errBox.innerText = 'Unable to refresh dashboard metrics. Please try again.';
+            errBox.innerText = NuraI18n.currentLang === 'es' ? 'No se pudo actualizar el resumen. Vuelve a intentarlo.' : 'Unable to refresh dashboard metrics. Please try again.';
             errBox.classList.remove('hidden');
         }
     } finally {
         isDashboardSummaryLoading = false;
+        if (dashboardRefreshQueued) {
+            dashboardRefreshQueued = false;
+            if (currentUser && !isPlatformSuperadmin(currentUser)) loadDashboardSummary();
+        }
     }
 }
 
