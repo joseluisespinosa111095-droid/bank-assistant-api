@@ -1,3 +1,6 @@
+from fastapi import Request, Response
+from starlette.concurrency import run_in_threadpool
+from services import estate_media as media
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
 from dependencies.auth import require_module, require_roles, verify_csrf
@@ -57,7 +60,7 @@ def units(
             query = query.filter(Unit.price_minor >= min_price)
         if max_price is not None:
             query = query.filter(Unit.price_minor <= max_price)
-    return inventory.page(query, Unit, offset, limit)
+    return media.covers(db, user, inventory.page(query, Unit, offset, limit))
 
 
 @router.get("/developments")
@@ -100,3 +103,49 @@ def create_development(data: s.Development, user=owner, db=session):
 @router.patch("/developments/{key}", dependencies=write)
 def edit_development(key: int, data: s.DevelopmentPatch, user=owner, db=session):
     return inventory.save(db, user, Development, data, key)
+
+
+@router.get("/units/{key}/photos")
+def list_photos(key: int, user=reader, db=session):
+    return media.gallery(db, user, key)
+
+
+@router.post("/units/{key}/photos", status_code=201, dependencies=write)
+async def add_photo(
+    key: int, request: Request, usage_confirmed: bool = False, user=owner, db=session
+):
+    if not usage_confirmed:
+        raise HTTPException(422, "PHOTO_RIGHTS")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > media.MAX_BYTES:
+            raise HTTPException(413, "PHOTO_SIZE")
+        data.extend(chunk)
+    return await run_in_threadpool(media.upload, db, user, key, data)
+
+
+@router.get("/units/{key}/photos/{photo_id}")
+def read_photo(key: int, photo_id: int, thumb: bool = False, user=reader, db=session):
+    inventory.get(db, user, Unit, key)
+    row = media.photos(db, user, key).filter_by(id=photo_id).first()
+    if not row:
+        raise HTTPException(404, "NOT_FOUND")
+    return Response(
+        row.thumbnail if thumb else row.image,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Cross-Origin-Resource-Policy": "same-origin",
+        },
+    )
+
+
+@router.patch("/units/{key}/photos/{photo_id}/cover", dependencies=write)
+def cover_photo(key: int, photo_id: int, user=owner, db=session):
+    return media.change(db, user, key, photo_id)
+
+
+@router.delete("/units/{key}/photos/{photo_id}", dependencies=write)
+def remove_photo(key: int, photo_id: int, user=owner, db=session):
+    return media.change(db, user, key, photo_id, remove=True)

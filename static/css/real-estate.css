@@ -80,7 +80,7 @@
   font-size: 13px;
   font-weight: 600;
 }
-#tab-estate :is(input:not([type="checkbox"]), select, button) {
+#tab-estate :is(input:not([type='checkbox']), select, button) {
   border: 1px solid #d5dfeb;
   border-radius: 11px;
   padding: 10px 12px;
@@ -88,7 +88,7 @@
   min-height: 44px;
   min-width: 0;
 }
-#tab-estate :is(input:not([type="checkbox"]), select) {
+#tab-estate :is(input:not([type='checkbox']), select) {
   font-size: 16px;
   width: 100%;
   font-weight: 400;
@@ -100,7 +100,7 @@
 #tab-estate button:hover {
   border-color: #64748b;
 }
-#tab-estate button:is(.primary, [aria-pressed="true"]) {
+#tab-estate button:is(.primary, [aria-pressed='true']) {
   background: #153766;
   color: white;
   border-color: transparent;
@@ -125,7 +125,7 @@
   background: #fff1ce;
   color: #814509;
 }
-#tab-estate [role="alert"] {
+#tab-estate [role='alert'] {
   color: #ad3030;
   margin: 10px 0;
 }
@@ -146,4 +146,23 @@
     font-size: 13px;
     padding: 9px;
   }
+}
+#tab-estate .re-cover,
+#tab-estate .re-viewer img {
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #edf1f8;
+}
+#tab-estate .re-viewer img {
+  object-fit: contain;
+  max-height: 44dvh;
+}
+#tab-estate .re-viewer .re-row {
+  justify-content: space-between;
+}
+#tab-estate input[type='file'] {
+  max-width: 100%;
+  font-size: 14px;
 }

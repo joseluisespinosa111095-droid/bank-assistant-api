@@ -1626,3 +1626,26 @@ class RealEstateUnit(InventoryRecord, Base):
         Index("ix_re_units_status", "tenant_id", "status"),
         Index("ix_re_units_city", "tenant_id", "city"),
     )
+
+
+class RealEstateMedia(Base):
+    __tablename__ = "re_media"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    unit_id = Column(Integer, nullable=False)
+    uploaded_by = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    position = Column(Integer, nullable=False)
+    digest = Column(String(64), nullable=False)
+    content_type = Column(String(32), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    usage_confirmed = Column(Boolean, nullable=False)
+    image = deferred(Column(LargeBinary, nullable=False))
+    thumbnail = deferred(Column(LargeBinary, nullable=False))
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["re_units.tenant_id", "re_units.id"]),
+        ForeignKeyConstraint(["tenant_id", "uploaded_by"], ["users.tenant_id", "users.id"]),
+        UniqueConstraint("tenant_id", "unit_id", "digest"),
+        UniqueConstraint("tenant_id", "unit_id", "position"),
+        CheckConstraint("size_bytes > 0 AND usage_confirmed"),
+    )

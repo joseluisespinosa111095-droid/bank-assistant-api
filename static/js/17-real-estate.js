@@ -60,18 +60,25 @@ const NuraEstate = (() => {
     if (!allowed(user)) root.classList.remove('active');
     else if (root.classList.contains('active')) open();
   }
-  async function api(path, body) {
-    const init = body
-      ? {
-          method: path.includes('/') ? 'PATCH' : 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
-          body: JSON.stringify(body),
-        }
-      : { cache: 'no-store' };
+  async function api(path, body, method) {
+    const init = method
+      ? { method, headers: { 'X-CSRF-Token': getCookie('csrf_token') }, body }
+      : body
+        ? {
+            method: path.includes('/') ? 'PATCH' : 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCookie('csrf_token') },
+            body: JSON.stringify(body),
+          }
+        : { cache: 'no-store' };
     const res = await fetch('/api/real-estate/' + path, init);
     if (res.ok) return res.json();
     const code = (await res.json().catch(() => ({}))).detail;
     const messages = {
+      PHOTO_BUSY: tr('Intenta de nuevo en unos segundos.', 'Try again in a few seconds.'),
+      PHOTO_SIZE: tr('Foto demasiado grande.', 'Photo too large.'),
+      PHOTO_CONFLICT: tr('Foto repetida o galería modificada.', 'Duplicate or changed gallery.'),
+      PHOTO_INVALID: tr('Usa JPG, PNG o WebP de hasta 25 MP.', 'Use JPG, PNG or WebP up to 25 MP.'),
+      PHOTO_LIMIT: tr('Máximo 16 fotos.', 'Maximum 16 photos.'),
       STALE: tr(
         'El registro cambió. Cierra y actualiza antes de editar.',
         'Record changed. Close and refresh before editing.',
@@ -172,7 +179,7 @@ const NuraEstate = (() => {
           ]
             .filter(Boolean)
             .join(' · ');
-          return `<article>${isUnit ? `<div class="re-row"><small>${esc(row.folio)}</small><b class="${row.status}">${statuses()[row.status]}</b></div>` : ''}
+          return `<article>${row.cover_id ? '<img class="re-cover" loading="lazy" alt="' + esc(row.title) + '" src="' + photoUrl(row.id, row.cover_id) + '?thumb=true">' : ''}${isUnit ? `<div class="re-row"><small>${esc(row.folio)}</small><b class="${row.status}">${statuses()[row.status]}</b></div>` : ''}
        <h3>${esc(isUnit ? row.title : row.name)}</h3><p>${esc(row.city)}, ${esc(row.state)}</p>
        ${
          isUnit
@@ -181,7 +188,7 @@ const NuraEstate = (() => {
            : ''
        }
        <small>${tr('Actualizado', 'Updated')} · ${esc(formatDateTimeShort(row.updated_at))}</small>
-       <div class="re-row">${admin() ? button('edit-' + row.id, tr('Editar', 'Edit')) : ''}${!isUnit ? button('show-' + row.id, tr('Ver unidades', 'View units')) : ''}</div></article>`;
+       <div class="re-row">${admin() ? button('edit-' + row.id, tr('Editar', 'Edit')) : ''}${isUnit ? button('photos-' + row.id, tr('Fotos', 'Photos')) : ''}${!isUnit ? button('show-' + row.id, tr('Ver unidades', 'View units')) : ''}</div></article>`;
         })
         .join('');
     } catch (e) {
@@ -192,6 +199,7 @@ const NuraEstate = (() => {
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action || e.target.closest('dialog')) return;
     const [key, id] = action.split('-');
+    if (key === 'photos') return gallery(units.find((x) => x.id === Number(id)));
     if (key === 'new') return edit(mode);
     if (key === 'edit')
       return edit(
@@ -209,6 +217,165 @@ const NuraEstate = (() => {
     if (['units', 'developments'].includes(key)) mode = key;
     load();
   };
+  const photoUrl = (unit, photo) => '/api/real-estate/units/' + unit + '/photos/' + photo;
+  function gallery(row) {
+    const dlg = document.createElement('dialog');
+    const path = 'units/' + row.id + '/photos';
+    const manage = admin();
+    const label = tr('Fotos', 'Photos');
+    dlg.setAttribute('aria-label', label);
+    dlg.innerHTML =
+      '<header><h3>' +
+      esc(row.title) +
+      '</h3>' +
+      button('close', tr('Cerrar', 'Close')) +
+      '</header>' +
+      '<div class="re-viewer"></div><p role="status"></p>' +
+      (manage
+        ? '<form><label>' +
+          tr(
+            'JPG, PNG o WebP · Hasta 16 fotos, 12 MB por archivo',
+            'JPG, PNG or WebP · Up to 16 photos, 12 MB each',
+          ) +
+          '<input type="file" multiple required accept="image/jpeg,image/png,image/webp"></label><label class="re-archive"><input required type="checkbox">' +
+          tr(
+            'Tengo autorización para usar estas fotos en el CRM.',
+            'I have permission to use these photos in the CRM.',
+          ) +
+          '</label><button class="primary">' +
+          tr('Subir fotos', 'Upload photos') +
+          '</button></form>'
+        : '');
+    root.append(dlg);
+    const viewer = dlg.querySelector('.re-viewer'),
+      note = dlg.querySelector('p'),
+      form = dlg.querySelector('form');
+    let items = [],
+      busy = false,
+      dirty = false,
+      selected = 0;
+    const draw = () => {
+      viewer.replaceChildren();
+      if (!items.length) {
+        viewer.textContent = tr('Aún no hay fotos.', 'No photos yet.');
+        return;
+      }
+      const id = items[selected].id;
+      const img = document.createElement('img');
+      img.alt = row.title + ' · ' + (selected + 1);
+      img.src = photoUrl(row.id, id);
+      img.onerror = () => {
+        if (img.isConnected) note.textContent = tr('Imagen no disponible.', 'Image unavailable.');
+      };
+      viewer.append(img);
+      const controls = document.createElement('div');
+      controls.className = 're-row';
+      controls.innerHTML =
+        button('prev', '←') +
+        '<span>' +
+        (selected + 1) +
+        ' / ' +
+        items.length +
+        (selected === 0 ? tr(' · Portada', ' · Cover') : '') +
+        '</span>' +
+        button('next', '→');
+      controls.firstChild.setAttribute('aria-label', tr('Anterior', 'Previous'));
+      controls.lastChild.setAttribute('aria-label', tr('Siguiente', 'Next'));
+      viewer.append(controls);
+      if (manage) {
+        const actions = document.createElement('div');
+        actions.className = 're-row';
+        actions.innerHTML =
+          (selected ? button('cover', tr('Usar como portada', 'Set cover')) : '') +
+          button('remove', tr('Eliminar', 'Delete'));
+        viewer.append(actions);
+      }
+    };
+    async function run(work) {
+      if (busy) return;
+      busy = true;
+      dlg.querySelectorAll('button,input').forEach((x) => (x.disabled = true));
+      note.textContent = tr('Cargando…', 'Loading…');
+      try {
+        const message = await work();
+        if (!dlg.isConnected) return;
+        items = await api(path);
+        selected = Math.min(selected, Math.max(0, items.length - 1));
+        draw();
+        note.textContent = message || '';
+      } catch (e) {
+        note.textContent = e.message;
+      } finally {
+        busy = false;
+        dlg.querySelectorAll('button,input').forEach((x) => (x.disabled = false));
+      }
+    }
+    dlg.oncancel = (e) => {
+      if (busy) e.preventDefault();
+    };
+    dlg.onclose = () => {
+      const refresh = dirty && dlg.isConnected && el('#re-filters');
+      dlg.remove();
+      if (refresh) load();
+    };
+    dlg.onclick = (e) => {
+      const action = e.target.closest('[data-action]')?.dataset.action;
+      if (!action || busy) return;
+      if (action === 'close') return dlg.close();
+      if (['prev', 'next', 'cancel'].includes(action)) {
+        selected =
+          (selected + (action === 'prev' ? -1 : action === 'next' ? 1 : 0) + items.length) % items.length;
+        return draw();
+      }
+      if (!manage) return;
+      if (action === 'remove') {
+        e.target.parentElement.innerHTML =
+          button('confirm', tr('Eliminar definitivamente', 'Permanently delete')) +
+          button('cancel', tr('Cancelar', 'Cancel'));
+        return;
+      }
+      run(async () => {
+        const cover = action === 'cover';
+        await api(
+          path + '/' + items[selected].id + (cover ? '/cover' : ''),
+          null,
+          cover ? 'PATCH' : 'DELETE',
+        );
+        dirty = true;
+        selected = 0;
+      });
+    };
+    if (form)
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const files = Array.from(form.querySelector('input').files);
+        if (files.length + items.length > 16) {
+          note.textContent = tr('Máximo 16 fotos.', 'Maximum 16 photos.');
+          return;
+        }
+        run(async () => {
+          let saved = 0;
+          const errors = [];
+          for (const file of files) {
+            if (!dlg.isConnected) return;
+            note.textContent =
+              tr('Subiendo ', 'Uploading ') + (saved + errors.length + 1) + ' / ' + files.length;
+            try {
+              if (file.size > 12 * 1024 * 1024) throw Error(tr('Supera 12 MB', 'Over 12 MB'));
+              await api(path + '?usage_confirmed=true', file, 'POST');
+              dirty = true;
+              saved++;
+            } catch (e) {
+              errors.push(file.name + ' · ' + e.message);
+            }
+          }
+          form.reset();
+          return tr('Fotos guardadas: ', 'Photos saved: ') + saved + '. ' + errors.join(' / ');
+        });
+      };
+    dlg.showModal();
+    run(async () => {});
+  }
   function edit(type, row = {}, onCreated) {
     if (!admin()) return;
     const unit = type === 'units';

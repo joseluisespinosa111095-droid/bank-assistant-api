@@ -67,3 +67,54 @@ def test_private_inventory_navigation_and_inline_development():
     assert result["unit"]["price_minor"] == 35000025
     assert result["unit"]["development_id"] == 1
     assert result["unit"]["city"] == "Punta Mita"
+
+
+def test_gallery_file_consent_cover_and_delete():
+    result = _run_cdp_eval("""
+    (async()=>{
+      currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','REAL_ESTATE']};
+      const by=s=>document.querySelector('#tab-estate '+s);
+      const wait=async fn=>{
+        for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+        throw Error('Gallery timeout '+fn);
+      };
+      let photos=[{id:2}],uploaded=false;
+      const row={id:1,title:'Casa',folio:'RE-1',price_minor:15000,currency:'USD',kind:'HOUSE',status:'AVAILABLE',updated_at:new Date().toISOString()};
+      window.fetch=async (url,opts={})=>{
+        if(url.includes('/photos')){
+          if(opts.method==='POST'){
+            uploaded=opts.body instanceof File&&url.includes('usage_confirmed=true');
+            photos.push({id:3});
+          }
+          if(opts.method==='PATCH')photos.reverse();
+          if(opts.method==='DELETE')photos.shift();
+          return Response.json(photos);
+        }
+        const items=url.includes('units')?[row]:[];
+        return Response.json({total:items.length,items});
+      };
+      document.getElementById('app-view').classList.remove('hidden');
+      applyShellMode(false,currentUser);
+      switchTab('estate');
+      await wait(()=>by('article'));
+      by('[data-action=photos-1]').click();
+      await wait(()=>by('dialog img'));
+      const form=by('dialog form');
+      const files=new DataTransfer();
+      files.items.add(new File(['example'],'one.jpg',{type:'image/jpeg'}));
+      form.querySelector('[type=file]').files=files.files;
+      const blocked=!form.checkValidity();
+      form.querySelector('[type=checkbox]').checked=true;
+      form.requestSubmit();
+      await wait(()=>photos.length===2&&!by('dialog button').disabled);
+      by('dialog [data-action=next]').click();
+      by('dialog [data-action=cover]').click();
+      await wait(()=>photos[0].id===3&&!by('dialog button').disabled);
+      by('dialog [data-action=remove]').click();
+      by('dialog [data-action=confirm]').click();
+      await wait(()=>photos.length===1&&!by('dialog button').disabled);
+      const dlg=by('dialog');
+      return {uploaded,blocked,remaining:photos[0].id,overflow:dlg.scrollWidth>dlg.clientWidth+1};
+    })()
+    """)
+    assert result == {"uploaded": True, "blocked": True, "remaining": 2, "overflow": False}
