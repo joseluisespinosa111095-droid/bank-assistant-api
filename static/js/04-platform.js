@@ -315,7 +315,7 @@
                 }
                 if (mobBtnHomeLabel) {
                     mobBtnHomeLabel.innerText = hasCommerce
-                        ? (isEs ? 'Panel' : 'Home')
+                        ? (isEs ? 'Inicio' : 'Home')
                         : (isEs ? 'Panel Principal' : 'Dashboard');
                 }
                 const isHybridCommerceLending = Boolean(hasCommerce && hasLending);
@@ -326,7 +326,7 @@
 
                 const privacyBtn = document.getElementById('privacy-btn');
                 if (privacyBtn) {
-                    const showPrivacy = Boolean(hasLending || hasBroker);
+                    const showPrivacy = Boolean(hasLending || hasBroker || hasCommerce);
                     privacyBtn.classList.toggle('module-hidden', !showPrivacy);
                     privacyBtn.classList.toggle('hidden', !showPrivacy);
                 }
@@ -383,6 +383,11 @@
                     isHybridCommerceLending ? t('hybrid.dash.open_simulator') : t('dash.open_simulator')
                 );
 
+                const canQuote = ['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR'].includes(user?.role);
+                document.getElementById('dash-new-quote')?.classList.toggle('module-hidden', !hasCommerce || !canQuote);
+                _setLabelText('dash-new-quote', isEs ? '+ Nueva cotización' : '+ New quote');
+                document.getElementById('dash-btn-simulator')?.classList.toggle('module-hidden', hasCommerce || !hasLending);
+
                 // Visual priority: in hybrid COMMERCE + LENDING, place Resumen Comercial right below Citas de Hoy
                 const tabHomeEl = document.getElementById('tab-home');
                 const commSection = document.getElementById('dash-commerce-section');
@@ -408,6 +413,7 @@
 
                 const dashTitle = document.getElementById('dash-main-title');
                 const dashSubtitle = document.getElementById('dash-main-subtitle');
+                if (dashSubtitle) dashSubtitle.classList.toggle('hidden', hasCommerce);
                 if (dashTitle) {
                     if (isHybridCommerceLending) {
                         dashTitle.innerText = t('hybrid.dash.title');
@@ -418,7 +424,7 @@
                     } else if (hasBroker) {
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo de Broker' : 'Executive Broker Dashboard';
                     } else if (hasCommerce) {
-                        dashTitle.innerText = isEs ? 'Panel Ejecutivo Comercial' : 'Executive Commerce Dashboard';
+                        dashTitle.innerText = t('hybrid.dash.title');
                     } else {
                         dashTitle.innerText = isEs ? 'Panel Ejecutivo CRM' : 'Executive CRM Dashboard';
                     }

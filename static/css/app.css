@@ -298,3 +298,16 @@
     .cal-month .cal-days { min-width: 1100px; }
     .cal-list [data-cal-date] button[title] { visibility: visible; opacity: 1; }
 }
+
+/* Keep the quote form inside narrow mobile viewports, including iOS date inputs. */
+#cq-form input, #cq-form select, #cq-form textarea {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+@media (max-width: 639px) {
+    #cq-form input, #cq-form select, #cq-form textarea { font-size: 16px; }
+    #cq-form button, #cq-form input, #cq-form select { min-height: 44px; }
+    #cq-next-action-at { appearance: none; }
+    #cq-form button[aria-label="Quitar concepto"] { min-width: 44px; }
+}

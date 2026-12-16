@@ -22,7 +22,7 @@
             dictionaries: {
                 en: {
                     // --- Sections & Navigation ---
-                    "section.home": "Dashboard",
+                    "section.home": "Home",
                     "section.daily-queue": "My Day in NURA",
                     "section.calendar": "Agenda",
                     "section.leads": "Leads & Pipeline",
@@ -38,8 +38,8 @@
                     "section.platform-account": "Account",
                     "nav.credit_ops": "Credit Operations",
                     "nav.core_modules": "Core CRM",
-                    "nav.side.home": "Dashboard",
-                    "nav.side.leads": "Leads & Pipeline",
+                    "nav.side.home": "Home",
+                    "nav.side.leads": "Leads",
                     "nav.side.customers": "Customers",
                     "nav.side.loans": "Loans",
                     "nav.side.simulator": "Loan Simulator",
@@ -215,7 +215,7 @@
                     "dash.err.permissions": "Insufficient permissions to view dashboard metrics.",
 
                     // --- Hybrid COMMERCE + LENDING softened commercial labels ---
-                    "hybrid.dash.title": "Executive Dashboard",
+                    "hybrid.dash.title": "Today’s overview",
                     "hybrid.dash.subtitle": "Real-time overview of appointments, sales, and collections",
                     "hybrid.dash.funnel_title": "Customers & Prospects Funnel",
                     "hybrid.dash.lending_section": "Financing & Collections",
@@ -223,14 +223,14 @@
                     "hybrid.dash.kpi_c.title": "C. Overdue Payments",
                     "hybrid.dash.dist.title": "Financing Status Breakdown",
                     "hybrid.nav.section_lending": "Financing",
-                    "hybrid.nav.loans": "Payment Plans",
+                    "hybrid.nav.loans": "Payments & balances",
                     "hybrid.nav.simulator": "Payment Simulator",
                     "hybrid.dash.open_simulator": "Open Payment Simulator",
                     "hybrid.lending.active_one": "({count} active)",
                     "hybrid.lending.active_other": "({count} active)",
                     "hybrid.lending.show": "Show section ▾",
                     "hybrid.lending.hide": "Hide ▴",
-                    "hybrid.loans.title": "Payment Plans & Collections",
+                    "hybrid.loans.title": "Payments & balances",
                     "hybrid.loans.subtitle": "Installment tracking, remaining balances, and collections follow-up",
                     "hybrid.loans.new_btn": "+ New Payment Plan",
                     "hybrid.loans.seg.book": "Active Plans",
@@ -755,7 +755,7 @@
 
                 es: {
                     // --- Sections & Navigation ---
-                    "section.home": "Panel Principal",
+                    "section.home": "Inicio",
                     "section.daily-queue": "Tu Día en NURA",
                     "section.calendar": "Agenda",
                     "section.leads": "Prospectos y Pipeline",
@@ -771,8 +771,8 @@
                     "section.platform-account": "Cuenta",
                     "nav.credit_ops": "Operaciones de Crédito",
                     "nav.core_modules": "CRM Principal",
-                    "nav.side.home": "Panel Principal",
-                    "nav.side.leads": "Prospectos y Pipeline",
+                    "nav.side.home": "Inicio",
+                    "nav.side.leads": "Prospectos",
                     "nav.side.customers": "Clientes",
                     "nav.side.loans": "Préstamos",
                     "nav.side.simulator": "Simulador de Crédito",
@@ -948,7 +948,7 @@
                     "dash.err.permissions": "Permisos insuficientes para consultar las métricas del panel.",
 
                     // --- Hybrid COMMERCE + LENDING softened commercial labels ---
-                    "hybrid.dash.title": "Panel Ejecutivo",
+                    "hybrid.dash.title": "Resumen de hoy",
                     "hybrid.dash.subtitle": "Resumen en tiempo real de citas, ventas y cobranza",
                     "hybrid.dash.funnel_title": "EMBUDO DE CLIENTES Y PROSPECTOS",
                     "hybrid.dash.lending_section": "Financiamiento y Cobranza",
@@ -956,14 +956,14 @@
                     "hybrid.dash.kpi_c.title": "C. Pagos Vencidos",
                     "hybrid.dash.dist.title": "Estado de Financiamientos",
                     "hybrid.nav.section_lending": "Financiamiento",
-                    "hybrid.nav.loans": "Planes de Pago",
+                    "hybrid.nav.loans": "Cobros y saldos",
                     "hybrid.nav.simulator": "Simulador de Pagos",
                     "hybrid.dash.open_simulator": "Abrir Simulador de Pagos",
                     "hybrid.lending.active_one": "({count} activo)",
                     "hybrid.lending.active_other": "({count} activos)",
                     "hybrid.lending.show": "Ver sección ▾",
                     "hybrid.lending.hide": "Ocultar ▴",
-                    "hybrid.loans.title": "Planes de Pago y Cobranza",
+                    "hybrid.loans.title": "Cobros y saldos",
                     "hybrid.loans.subtitle": "Control de mensualidades, saldos pendientes y seguimiento de cobranza",
                     "hybrid.loans.new_btn": "+ Nuevo Plan de Pago",
                     "hybrid.loans.seg.book": "Planes Activos",

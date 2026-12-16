@@ -14,7 +14,6 @@
         quotesPayload: null,
         quotesById: new Map(),
         catalogItems: [],
-        quoteContactKind: 'lead', // 'lead' | 'customer'
         contactLoadSeq: 0,
         draftLines: [],
         nextDraftLineUid: 1,
@@ -893,7 +892,10 @@
             credentials: 'same-origin',
             headers: _headersJson(false),
         });
-        if (!res.ok) return [];
+        if (!res.ok) {
+            commState.catalogItems = [];
+            return [];
+        }
         const data = await res.json().catch(() => ({ items: [] }));
         commState.catalogItems = Array.isArray(data.items) ? data.items : [];
         return commState.catalogItems;
@@ -902,6 +904,7 @@
     function _populateCatalogPicker() {
         const picker = document.getElementById('cq-catalog-picker');
         if (!picker) return;
+        picker.parentElement.classList.toggle('hidden', !commState.catalogItems.length);
         if (commState.catalogItems.length === 0) {
             picker.innerHTML = '<option value="">Catálogo vacío — agrega conceptos libres o crea ítems en Catálogo</option>';
             return;
@@ -912,52 +915,172 @@
         }).join('');
     }
 
-    async function setCommerceQuoteContactKind(kind) {
-        const normalized = kind === 'customer' ? 'customer' : 'lead';
-        commState.quoteContactKind = normalized;
+    const cq = key => document.getElementById('cq-' + key);
+    let quoteSession = 0;
+    let contactTimer;
+
+    function contactOption(kind, record) {
+        const customer = kind === 'customer';
+        const code = customer ? record.customer_number : record.lead_number;
+        const name = customer ? record.full_legal_name : record.full_name;
+        return new Option([customer ? 'Cliente' : 'Prospecto', name, code].filter(Boolean).join(' · '),
+            kind + ':' + record.id);
+    }
+
+    function eligible(kind, record) {
+        return record?.id && (kind === 'customer' ? record.status === 'ACTIVE'
+            : !['LOST', 'CONVERTED'].includes(record.stage));
+    }
+
+    function searchTerm(value) {
+        const text = value.trim();
+        return /^[+()\d .-]+$/.test(text)
+            ? text.replace(/\D/g, '').replace(/^521?(?=\d{10}$)/, '') : text;
+    }
+
+    async function contactPage(kind, term, page) {
+        const params = new URLSearchParams({page, page_size: 25, search: term});
+        if (kind === 'customer') params.set('status', 'ACTIVE');
+        const res = await fetch('/api/' + (kind === 'customer' ? 'customers' : 'leads') + '?' + params);
+        if (!res.ok) throw new Error('No se pudieron consultar los contactos.');
+        const data = await res.json();
+        return {items: data.items.filter(r => eligible(kind, r)), more: page * 25 < data.total};
+    }
+
+    async function searchContacts(page = 1, preferred = null) {
+        clearTimeout(contactTimer);
         const seq = ++commState.contactLoadSeq;
-
-        const leadBtn = document.getElementById('cq-kind-lead');
-        const custBtn = document.getElementById('cq-kind-customer');
-        const labelEl = document.getElementById('cq-contact-label');
-        const selectEl = document.getElementById('cq-contact-select');
-
-        const activeCls = 'py-1.5 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
-        const inactiveCls = 'py-1.5 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
-        if (leadBtn) {
-            leadBtn.className = normalized === 'lead' ? activeCls : inactiveCls;
-            leadBtn.setAttribute('aria-selected', normalized === 'lead' ? 'true' : 'false');
-        }
-        if (custBtn) {
-            custBtn.className = normalized === 'customer' ? activeCls : inactiveCls;
-            custBtn.setAttribute('aria-selected', normalized === 'customer' ? 'true' : 'false');
-        }
-        if (labelEl) {
-            labelEl.innerText = normalized === 'customer' ? 'CLIENTE *' : 'PROSPECTO *';
-        }
-        if (!selectEl) return;
-
-        selectEl.innerHTML = `<option value="">${normalized === 'customer' ? 'Cargando clientes activos...' : 'Cargando prospectos activos...'}</option>`;
+        const select = cq('contact-select');
+        const term = searchTerm(cq('search').value);
+        if (page === 1) select.replaceChildren(new Option('Selecciona un contacto', ''));
+        cq('more').textContent = 'Ver más resultados';
+        cq('more').classList.add('hidden');
+        cq('results').textContent = 'Buscando…';
         try {
-            if (normalized === 'customer') {
-                const res = await fetch('/api/customers?page=1&page_size=100&status=ACTIVE');
-                if (seq !== commState.contactLoadSeq) return;
-                const data = res.ok ? await res.json() : { items: [] };
-                const activeCusts = (data.items || []).filter(c => c && c.status === 'ACTIVE');
-                selectEl.innerHTML = '<option value="">— Selecciona un cliente activo —</option>' +
-                    activeCusts.map(c => `<option value="${Number(c.id)}">${_esc(c.customer_number)} — ${_esc(c.full_legal_name)}</option>`).join('');
-            } else {
-                const res = await fetch('/api/leads?page=1&page_size=100');
-                if (seq !== commState.contactLoadSeq) return;
-                const data = res.ok ? await res.json() : { items: [] };
-                const openLeads = (data.items || []).filter(l => l && !['CONVERTED', 'LOST'].includes(l.stage));
-                selectEl.innerHTML = '<option value="">— Selecciona un prospecto activo —</option>' +
-                    openLeads.map(l => `<option value="${Number(l.id)}">${_esc(l.lead_number)} — ${_esc(l.full_name)}</option>`).join('');
-            }
-        } catch (_) {
+            const kinds = ['customer', 'lead'];
+            const pages = await Promise.all(kinds.map(kind => contactPage(kind, term, page)));
             if (seq !== commState.contactLoadSeq) return;
-            selectEl.innerHTML = `<option value="">No se pudieron cargar ${normalized === 'customer' ? 'clientes' : 'prospectos'}</option>`;
+            pages.forEach((result, i) => result.items.forEach(record => {
+                select.add(contactOption(kinds[i], record));
+            }));
+            cq('more').classList.toggle('hidden', !pages.some(p => p.more));
+            cq('more').onclick = () => searchContacts(page + 1);
+            cq('results').textContent = select.length > 1 ? '' : 'Sin coincidencias activas en esta página.';
+            if (preferred) {
+                const {kind, id} = preferred;
+                const value = kind + ':' + id;
+                if (!Array.from(select.options).some(o => o.value === value)) {
+                    const res = await fetch('/api/' + (kind === 'customer' ? 'customers/' : 'leads/') + id);
+                    const record = res.ok && await res.json();
+                    if (seq !== commState.contactLoadSeq || select.value) return;
+                    if (!eligible(kind, record)) {
+                        cq('results').textContent = 'Selecciona otro contacto activo.';
+                        return;
+                    }
+                    select.add(contactOption(kind, record));
+                }
+                select.value = value;
+                cq('results').textContent = '';
+            }
+        } catch {
+            if (seq !== commState.contactLoadSeq) return;
+            cq('results').textContent = 'No se pudieron cargar los contactos.';
+            cq('more').textContent = 'Reintentar';
+            cq('more').classList.remove('hidden');
+            cq('more').onclick = () => searchContacts(page, preferred);
         }
+    }
+
+    function showContactEditor(editing) {
+        cq('lookup').disabled = editing;
+        cq('lookup').classList.toggle('hidden', editing);
+        cq('create').disabled = !editing;
+        cq('create').classList.toggle('hidden', !editing);
+        cq('submit-btn').disabled = editing;
+        cq('create-error').textContent = '';
+    }
+
+    async function saveQuoteContact() {
+        if (!_canWriteCommerce() || cq('create').disabled) return;
+        for (const input of cq('create').querySelectorAll('input')) {
+            input.value = input.value.trim();
+            if (!input.reportValidity()) return;
+        }
+        const session = quoteSession;
+        const kind = cq('type').value;
+        const payload = {first_name: cq('first').value, last_name: cq('last').value,
+            phone_primary: cq('phone').value, email: cq('email').value || null};
+        const phone = searchTerm(payload.phone_primary);
+        if (!/^\d{10,15}$/.test(phone)) {
+            cq('create-error').textContent = 'Revisa el teléfono. Debe tener de 10 a 15 dígitos.';
+            return;
+        }
+        cq('create').disabled = true;
+        cq('create-error').textContent = 'Guardando…';
+        try {
+            // The customer endpoint checks customer phones only. Avoid copying an open lead.
+            if (kind === 'customer') {
+                const leads = await contactPage('lead', phone, 1);
+                if (session !== quoteSession) return;
+                if (leads.items.some(r => searchTerm(r.phone_primary || '') === phone)) {
+                    throw new Error('Ya existe un prospecto con ese teléfono. Vuelve a buscar para usarlo.');
+                }
+            }
+            const res = await fetch(kind === 'customer' ? '/api/customers' : '/api/leads', {
+                method: 'POST', credentials: 'same-origin', headers: _headersJson(true),
+                body: JSON.stringify(payload),
+            });
+            const record = await res.json();
+            if (session !== quoteSession) return;
+            if (res.status === 409) throw new Error('El teléfono o correo ya existe. Vuelve a buscar para usar el contacto.');
+            if (!res.ok || !record.id) throw new Error('No se pudo guardar. Revisa los datos y tus permisos.');
+            clearTimeout(contactTimer);
+            ++commState.contactLoadSeq;
+            cq('search').value = '';
+            const option = contactOption(kind, record);
+            cq('contact-select').replaceChildren(option);
+            option.selected = true;
+            cq('more').classList.add('hidden');
+            cq('results').textContent = 'Contacto guardado y seleccionado.';
+            showContactEditor(false);
+            for (const input of cq('create').querySelectorAll('input')) input.value = '';
+            cq('contact-select').focus();
+        } catch (err) {
+            if (session !== quoteSession) return;
+            cq('create').disabled = false;
+            cq('create-error').textContent = err instanceof TypeError || err instanceof SyntaxError
+                ? 'No se pudo confirmar el alta. Busca el contacto antes de volver a intentarlo.' : err.message;
+        }
+    }
+
+    function setupQuoteContacts(kind, id) {
+        showContactEditor(false);
+        cq('type').value = kind;
+        cq('add').classList.toggle('hidden', !_canWriteCommerce());
+        cq('add').onclick = () => {
+            showContactEditor(true);
+            const term = searchTerm(cq('search').value);
+            if (/^\d{10,15}$/.test(term)) cq('phone').value = term;
+            cq('first').focus();
+        };
+        cq('back').onclick = () => {
+            showContactEditor(false);
+            if (cq('phone').value) cq('search').value = cq('phone').value;
+            searchContacts();
+            cq('search').focus();
+        };
+        cq('save').onclick = saveQuoteContact;
+        cq('search').oninput = () => {
+            clearTimeout(contactTimer);
+            ++commState.contactLoadSeq;
+            cq('contact-select').replaceChildren(new Option('Buscando…', ''));
+            cq('more').classList.add('hidden');
+            contactTimer = setTimeout(searchContacts, 300);
+        };
+        cq('search').onkeydown = e => {
+            if (e.key === 'Enter') { e.preventDefault(); searchContacts(); }
+        };
+        return searchContacts(1, id && Number.isSafeInteger(Number(id)) ? {kind, id: Number(id)} : null);
     }
 
     function _renderDraftLines() {
@@ -985,20 +1108,22 @@
                             oninput="updateCommerceDraftLine(${ln.uid}, 'description', this.value)"
                             class="w-full fintech-input bg-white rounded-lg px-2.5 py-1.5 text-xs text-slate-900">
                     </div>
-                    <div class="col-span-4 sm:col-span-2">
-                        <input type="number" value="${_esc(ln.quantity)}" min="0.01" step="any" required placeholder="Cant."
+                    <div class="col-span-5 sm:col-span-2">
+                        <label class="block text-slate-600 sm:sr-only" for="cq-qty-${ln.uid}">Cantidad</label>
+                        <input inputmode="decimal" id="cq-qty-${ln.uid}" type="number" value="${_esc(ln.quantity)}" min="0.01" step="any" required placeholder="Cant."
                             oninput="updateCommerceDraftLine(${ln.uid}, 'quantity', this.value)"
                             class="w-full fintech-input bg-white rounded-lg px-2.5 py-1.5 text-xs tabular-nums text-slate-900 text-right">
                     </div>
-                    <div class="col-span-5 sm:col-span-2">
-                        <input type="number" value="${_esc(ln.unit_price)}" min="0" step="0.01" required placeholder="Precio"
+                    <div class="col-span-7 sm:col-span-2">
+                        <label class="block text-slate-600 sm:sr-only" for="cq-price-${ln.uid}">Precio unitario</label>
+                        <input inputmode="decimal" id="cq-price-${ln.uid}" type="number" value="${_esc(ln.unit_price)}" min="0" step="0.01" required placeholder="Precio"
                             oninput="updateCommerceDraftLine(${ln.uid}, 'unit_price', this.value)"
                             class="w-full fintech-input bg-white rounded-lg px-2.5 py-1.5 text-xs tabular-nums text-slate-900 text-right">
                     </div>
-                    <div class="col-span-2 sm:col-span-2 text-right">
+                    <div class="col-span-9 sm:col-span-2 text-right">
                         <span id="cq-line-sub-${ln.uid}" class="text-xs font-semibold text-slate-800 tabular-nums">${_esc(_fmtMXN(sub))}</span>
                     </div>
-                    <div class="col-span-1 text-right">
+                    <div class="col-span-3 sm:col-span-1 text-right">
                         <button type="button" onclick="removeCommerceDraftLine(${ln.uid})" aria-label="Quitar concepto" class="h-7 w-7 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 inline-flex items-center justify-center transition">✕</button>
                     </div>
                 </div>
@@ -1072,7 +1197,7 @@
 
     async function openCommerceQuoteModal(defaultKind = 'lead', preselectContactId = null, options = {}) {
         const modal = document.getElementById('commerce-quote-modal');
-        if (!modal) return;
+        if (!modal || !_canWriteCommerce()) return;
         const dupQuote = (options && options.duplicateFrom && typeof options.duplicateFrom === 'object')
             ? options.duplicateFrom
             : null;
@@ -1092,35 +1217,25 @@
         const nextInput = document.getElementById('cq-next-action-at');
         if (nextInput) nextInput.value = _localDateTimeFromOffsetDays(1, 10);
 
+        const session = ++quoteSession;
+        const kind = defaultKind === 'customer' ? 'customer' : 'lead';
+        cq('lines-container').replaceChildren();
+        cq('form').querySelector('[onclick="addCommerceQuoteLine()"]').disabled = true;
+        cq('notes').disabled = Boolean(dupQuote);
+        cq('live-total').textContent = _fmtMXN(0);
+        cq('picker-row').classList.add('hidden');
+        cq('form').scrollTop = 0;
         modal.classList.remove('hidden');
-
-        await Promise.all([
-            setCommerceQuoteContactKind(defaultKind === 'customer' ? 'customer' : 'lead'),
-            _fetchActiveCatalog(),
-        ]);
-        if (preselectContactId && Number.isSafeInteger(Number(preselectContactId))) {
-            const contactSel = document.getElementById('cq-contact-select');
-            const targetVal = String(Number(preselectContactId));
-            if (contactSel) {
-                const exists = Array.from(contactSel.options).some(opt => opt.value === targetVal);
-                if (!exists) {
-                    try {
-                        const kind = defaultKind === 'customer' ? 'customer' : 'lead';
-                        const detailRes = await fetch(kind === 'customer' ? `/api/customers/${targetVal}` : `/api/leads/${targetVal}`);
-                        if (detailRes.ok) {
-                            const rec = await detailRes.json();
-                            const opt = document.createElement('option');
-                            opt.value = targetVal;
-                            opt.textContent = kind === 'customer'
-                                ? `${rec.customer_number || ''} — ${rec.full_legal_name || ''}`
-                                : `${rec.lead_number || ''} — ${rec.full_name || ''}`;
-                            contactSel.appendChild(opt);
-                        }
-                    } catch (_) {}
-                }
-                contactSel.value = targetVal;
-            }
+        setupQuoteContacts(kind, preselectContactId);
+        try {
+            await _fetchActiveCatalog();
+        } catch {
+            if (session !== quoteSession) return;
+            commState.catalogItems = [];
         }
+        if (session !== quoteSession) return;
+        cq('form').querySelector('[onclick="addCommerceQuoteLine()"]').disabled = false;
+        cq('notes').disabled = false;
         _populateCatalogPicker();
         if (dupQuote && Array.isArray(dupQuote.items) && dupQuote.items.length > 0) {
             commState.draftLines = dupQuote.items.map(ln => ({
@@ -1139,13 +1254,6 @@
             _renderDraftLines();
         }
 
-        requestAnimationFrame(() => {
-            if (preselectContactId) {
-                document.getElementById('cq-catalog-picker')?.focus();
-            } else {
-                document.getElementById('cq-contact-select')?.focus();
-            }
-        });
     }
 
     async function duplicateCommerceQuote(quoteId, btnEl) {
@@ -1191,6 +1299,9 @@
     }
 
     function closeCommerceQuoteModal() {
+        clearTimeout(contactTimer);
+        ++quoteSession;
+        ++commState.contactLoadSeq;
         document.getElementById('commerce-quote-modal')?.classList.add('hidden');
     }
 
@@ -1200,8 +1311,9 @@
         const submitBtn = document.getElementById('cq-submit-btn');
         errBox?.classList.add('hidden');
 
-        const contactKind = commState.quoteContactKind === 'customer' ? 'customer' : 'lead';
-        const contactId = Number(document.getElementById('cq-contact-select')?.value);
+        if (cq('lookup').disabled) return;
+        const [contactKind, rawId] = cq('contact-select').value.split(':');
+        const contactId = Number(rawId);
         const nextActionAt = (document.getElementById('cq-next-action-at')?.value || '').trim();
         const notes = (document.getElementById('cq-notes')?.value || '').trim();
 
@@ -1213,7 +1325,7 @@
         };
 
         if (!Number.isSafeInteger(contactId) || contactId <= 0) {
-            showErr(contactKind === 'customer' ? 'Selecciona un cliente activo.' : 'Selecciona un prospecto activo.');
+            showErr('Selecciona un cliente o prospecto activo.');
             return;
         }
         if (commState.draftLines.length === 0) {
@@ -1627,7 +1739,6 @@
     window.confirmVoluntaryLeadConversionFromQuote = confirmVoluntaryLeadConversionFromQuote;
     window.buildCommerceQuotePrintHtml = buildCommerceQuotePrintHtml;
     window.printCommerceQuote = printCommerceQuote;
-    window.setCommerceQuoteContactKind = setCommerceQuoteContactKind;
     window.addCommerceQuoteLineFromCatalog = addCommerceQuoteLineFromCatalog;
     window.addCommerceQuoteLine = addCommerceQuoteLine;
     window.updateCommerceDraftLine = updateCommerceDraftLine;
