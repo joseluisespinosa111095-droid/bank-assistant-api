@@ -38,7 +38,7 @@ from core.utils import (
 )
 from dependencies.auth import require_module, require_roles, resolve_tenant_owner_user_id, verify_csrf
 from dependencies.db import get_db
-from models import CustomerModel, FollowUpLogModel, InteractionModel, LeadModel, LeadStageHistoryModel, UserModel
+from models import CommerceQuoteModel, CustomerModel, FollowUpLogModel, InteractionModel, LeadModel, LeadStageHistoryModel, UserModel
 from schemas.core_crm import (
     CalendarActivityCreateRequest,
     CalendarActivityDispositionRequest,
@@ -705,6 +705,30 @@ def create_calendar_activity(
     day_iso = local_dt.date().isoformat()
     time_hm = local_dt.strftime("%H:%M")
 
+    quote_ref, link = None, {}
+    if payload.quote_id is not None:
+        tid = current_user.tenant_id
+        if not is_module_enabled(db, tid, "COMMERCE"):
+            raise HTTPException(403, "COMMERCE no está habilitado.")
+        if act_type != "MEETING" or payload.new_lead or sched_utc <= now_utc:
+            raise HTTPException(422, "Selecciona una cita futura para el contacto de la cotización.")
+        quote = db.query(CommerceQuoteModel).filter_by(
+            tenant_id=tid, id=payload.quote_id).with_for_update().first()
+        if not quote:
+            raise HTTPException(404, "Cotización no encontrada.")
+        if quote.status == "closed_lost":
+            raise HTTPException(409, "No se puede agendar desde una cotización perdida.")
+        customer_id = quote.customer_id
+        if quote.lead_id:
+            prospect = db.query(LeadModel).filter_by(tenant_id=tid, id=quote.lead_id).with_for_update().first()
+            if not prospect:
+                raise HTTPException(404, "Prospecto no encontrado.")
+            customer_id = prospect.converted_customer_id
+        if (customer_id, None if customer_id else quote.lead_id) != (payload.customer_id, payload.lead_id):
+            raise HTTPException(409, "El contacto ya no coincide con la cotización. Actualiza y vuelve a intentarlo.")
+        quote_ref = f"quote/{quote.id}"
+        link = {"quote_id": quote.id}
+
     try:
         if payload.new_lead is not None or has_lead:
             if payload.new_lead is not None:
@@ -730,6 +754,7 @@ def create_calendar_activity(
             _check_calendar_slot(db, current_user.tenant_id, sched_utc, lead=lead,
                                  warn=payload.check_conflicts)
             interaction = InteractionModel(
+                calendar_ref=quote_ref,
                 tenant_id=current_user.tenant_id,
                 lead_id=lead.id,
                 customer_id=lead.converted_customer_id,
@@ -761,6 +786,7 @@ def create_calendar_activity(
                 ip_address=ip,
                 details={
                     "contact_type": "lead",
+                    **link,
                     "activity_type": act_type,
                     "scheduled_at": local_dt.isoformat(),
                 },
@@ -802,6 +828,7 @@ def create_calendar_activity(
         _check_calendar_slot(db, current_user.tenant_id, sched_utc, customer=customer,
                              warn=payload.check_conflicts)
         interaction = InteractionModel(
+            calendar_ref=quote_ref,
             tenant_id=current_user.tenant_id,
             lead_id=None,
             customer_id=customer.id,
@@ -827,6 +854,7 @@ def create_calendar_activity(
             ip_address=ip,
             details={
                 "contact_type": "customer",
+                **link,
                 "activity_type": act_type,
                 "scheduled_at": local_dt.isoformat(),
             },

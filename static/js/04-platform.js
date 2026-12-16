@@ -443,6 +443,7 @@
                     }
                 }
                 NuraHome.configure(user);
+                Activation.labels(user);
             }
         }
 
@@ -691,6 +692,7 @@
                     tenantBrandingDraftInitialized = true;
                     _renderTenantBrandingPreview(tenantBrandingDraftLogo);
                     syncTenantBrandingUI(currentUser, false);
+                    Activation.afterBusiness();
                     NuraUI.toast('Identidad de la empresa guardada', { type: 'success' });
                 } catch (err) {
                     if (errBox) {
@@ -1115,6 +1117,7 @@
             const lenderInput = document.getElementById('plat-create-lending-entity-name');
             if (lenderInput) lenderInput.value = '';
             document.getElementById('plat-create-lending-config-box')?.classList.add('hidden');
+            document.getElementById('act-package').value = '';
             const listEl = document.getElementById('plat-create-modules-list');
             if (listEl) listEl.innerHTML = '<p class="text-[11px] text-slate-400 py-2">Loading module catalog...</p>';
 

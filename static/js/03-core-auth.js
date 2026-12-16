@@ -24,10 +24,10 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'broker', 'commerce', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'broker', 'commerce', 'results', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
-        const COMMERCE_TABS = new Set(['commerce']);
+        const COMMERCE_TABS = new Set(['commerce','results']);
 
         function isPlatformSuperadmin(user) {
             return Boolean(user && user.is_superadmin === true && user.tenant_slug === 'platform');
@@ -53,6 +53,7 @@
             get loans() { return (hasModule('COMMERCE') && hasModule('LENDING')) ? t('hybrid.nav.loans') : t('section.loans'); },
             get simulator() { return (hasModule('COMMERCE') && hasModule('LENDING')) ? t('sim.title.hybrid') : t('section.simulator'); },
             get broker() { return t('section.broker'); },
+            get results() { return NuraI18n.currentLang === 'es' ? 'Resultados' : 'Results'; },
             get commerce() { return t('section.commerce'); },
             get perfil() { return isPlatformSuperadmin(currentUser) ? t('section.platform-account') : t('section.perfil'); },
             get ia() { return t('section.ia'); },
@@ -315,6 +316,7 @@
         }
 
         function mostrarAuthView() {
+            Activation.reset();
             NuraHome.configure(null);
             window.NuraSales?.reset();
             currentUser = null;
@@ -451,6 +453,7 @@
             document.querySelectorAll('.side-nav-item').forEach(el => el.classList.remove('active'));
 
             targetTab.classList.add('active');
+            Activation.navigate(tabId);
             if (returningHome && !platformMode && hasModule('COMMERCE')) loadDashboardSummary();
             if (platformMode && tabId === 'perfil') {
                 document.getElementById('btn-platform-account')?.classList.add('active');
@@ -464,7 +467,7 @@
                 );
                 if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'broker', 'commerce', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + tabId)?.classList.add('active');

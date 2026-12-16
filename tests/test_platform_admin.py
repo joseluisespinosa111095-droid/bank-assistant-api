@@ -593,6 +593,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
     PLATFORM_ROUTES = {
         ("GET", "/api/admin/schema-status"),
         ("GET", "/api/platform/modules"),
+        ("GET", "/api/platform/adoption"),
         ("GET", "/api/platform/tenants"),
         ("POST", "/api/platform/tenants"),
         ("GET", "/api/platform/tenants/{tenant_id}"),
@@ -675,6 +676,9 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("GET", "/api/commerce/quotes/{quote_id}/pdf"),
         ("GET", "/api/commerce/payments/{payment_id}/pdf"),
         ("GET", "/api/dashboard/summary"),
+        ("GET", "/api/onboarding"),
+        ("POST", "/api/onboarding/queue"),
+        ("GET", "/api/commerce/results"),
         ("GET", "/api/daily-queue"),
         ("POST", "/api/daily-queue/{entity_type}/{entity_id}/nudge"),
         ("POST", "/api/daily-queue/{entity_type}/{entity_id}/whatsapp-event"),
