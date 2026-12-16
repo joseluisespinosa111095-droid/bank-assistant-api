@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261215-mobile">
+    <link rel="stylesheet" href="/static/css/app.css?v=021-1">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -256,6 +256,9 @@
                                 <span>Cotizaciones</span>
                             </button>
 
+                            <button type="button" onclick="NuraSales.list()" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Ventas y abonos
+                            </button>
                             <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                                 <span>Catálogo</span>
@@ -1146,6 +1149,7 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                                    <button type="button" onclick="NuraSales.history(currentSelectedCustomer.id)" class="commerce-only-ui btn-primary py-3 px-4 rounded-xl text-xs">Historial del cliente</button>
                                     <button type="button" id="btn-customer-create-quote" onclick="openCommerceQuoteForCurrentCustomer()" class="commerce-only-ui hidden py-2 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-semibold text-xs transition">
                                         + Crear Cotización
                                     </button>
@@ -1500,7 +1504,9 @@
                     <!-- ========================================================= -->
                     <!-- MODULE 4: LOANS — LOAN SERVICING & BOOK (#tab-loans)      -->
                     <!-- ========================================================= -->
+
                     <section id="tab-loans" class="tab-content space-y-5">
+                        <button type="button" onclick="NuraSales.list()" class="commerce-only-ui nura-btn-secondary w-full sm:w-auto px-4 py-3 rounded-xl text-sm font-semibold">Ver saldos de ventas y registrar abonos →</button>
                         <div id="loans-master-view" class="space-y-5">
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <div>
@@ -2511,6 +2517,7 @@
                             </div>
                         </div>
 
+                        <button type="button" onclick="NuraSales.list()" class="nura-btn-secondary w-full sm:w-auto px-4 py-3 rounded-xl text-sm font-semibold">Ventas y abonos →</button>
                         <div id="comm-error-box" role="alert" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
 
                         <!-- Single Prominent Minimalist KPI: Monto por cerrar -->
@@ -5022,8 +5029,12 @@
                             </div>
 
                             <div>
-                                <label for="cq-notes" class="block text-xs font-medium text-slate-600 mb-1">Notas (opcional)</label>
-                                <textarea id="cq-notes" rows="2" maxlength="2500" placeholder="Condiciones de entrega, vigencia o comentarios para el cliente..." class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></textarea>
+                                <label for="cq-terms" class="block text-xs font-semibold text-slate-700">Condiciones para el cliente (opcional)</label>
+                                <p class="mb-1 text-xs text-slate-600">Aparecen en el PDF y en el mensaje de cotización.</p>
+                                <textarea id="cq-terms" rows="2" maxlength="1000" placeholder="Ej. Precio válido por 7 días" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
+                                <label for="cq-notes" class="block mt-3 text-xs font-semibold text-slate-700">Notas internas (opcional)</label>
+                                <p class="mb-1 text-xs text-slate-600">Solo para el equipo. Se excluyen del PDF y de WhatsApp.</p>
+                                <textarea id="cq-notes" rows="2" maxlength="2500" placeholder="Ej. Llamar mañana para confirmar la cita" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
                             </div>
                         </div>
                     </div>
@@ -5038,10 +5049,10 @@
 
         <!-- NURA COMMERCE: CAMBIAR ESTATUS MODAL -->
         <div id="commerce-status-modal" role="dialog" aria-modal="true" aria-labelledby="commerce-status-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl border border-slate-200/80 max-h-[90dvh] overflow-y-auto">
                 <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div>
-                        <h3 id="commerce-status-modal-title" class="font-bold text-slate-900 text-base">Cambiar estatus</h3>
+                        <h3 id="commerce-status-modal-title" class="font-bold text-slate-900 text-base">Estatus y notas</h3>
                         <p id="cs-subtitle" class="text-[11px] text-slate-500 mt-0.5"></p>
                     </div>
                     <button type="button" onclick="closeCommerceStatusModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">✕</button>
@@ -5062,12 +5073,16 @@
 
                     <div id="cs-next-action-wrap">
                         <label for="cs-next-action-at" class="block text-xs font-medium text-slate-600 mb-1">Próxima acción *</label>
-                        <input type="datetime-local" id="cs-next-action-at" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs tabular-nums">
+                        <input type="datetime-local" id="cs-next-action-at" class="min-w-0 max-w-full appearance-none w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs tabular-nums">
                     </div>
 
                     <div>
-                        <label for="cs-notes" class="block text-xs font-medium text-slate-600 mb-1">Notas</label>
-                        <textarea id="cs-notes" rows="2" maxlength="2500" placeholder="Comentarios de seguimiento o motivo de cierre..." class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></textarea>
+                        <label for="cs-terms" class="block text-xs font-semibold text-slate-700">Condiciones para el cliente (opcional)</label>
+                        <p class="mb-1 text-xs text-slate-600">Aparecen en el PDF y en el mensaje de cotización.</p>
+                        <textarea id="cs-terms" rows="2" maxlength="1000" placeholder="Ej. Precio válido por 7 días" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
+                        <label for="cs-notes" class="block mt-3 text-xs font-semibold text-slate-700">Notas internas (opcional)</label>
+                        <p class="mb-1 text-xs text-slate-600">Solo para el equipo. Se excluyen del PDF y de WhatsApp.</p>
+                        <textarea id="cs-notes" rows="2" maxlength="2500" placeholder="Ej. Llamar mañana para confirmar la cita" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
                     </div>
 
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -5150,19 +5165,19 @@
 
                     <div>
                         <label for="wap-message" class="block text-[11px] font-semibold text-slate-600 mb-1.5">Mensaje editable para WhatsApp</label>
-                        <textarea id="wap-message" rows="7" maxlength="2000" class="w-full fintech-input bg-white rounded-xl p-3 text-xs leading-relaxed text-slate-800"></textarea>
+                        <textarea id="wap-message" rows="7" maxlength="3000" class="w-full fintech-input bg-white rounded-xl p-3 text-base sm:text-sm leading-relaxed text-slate-800"></textarea>
                     </div>
 
                     <div id="wap-status-banner" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-medium"></div>
 
                     <p class="text-[11px] text-slate-500 leading-relaxed">
-                        <strong>Paso 1:</strong> Revisa el mensaje y pulsa <strong>Abrir WhatsApp</strong> (esto solo abre <code>wa.me</code> y <strong>no</strong> marca el envío como realizado).<br>
-                        <strong>Paso 2:</strong> Cuando lo hayas enviado, pulsa <strong>Confirmar envío</strong> (declaración manual del asesor; no es confirmación automática de Meta/WhatsApp).
+                        Revisa el destinatario y el mensaje. Después de enviarlo en WhatsApp, pulsa <strong>Confirmar envío</strong> para registrarlo en NURA.
                     </p>
                 </div>
 
                 <div class="px-4 sm:px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-2">
+                        <button type="button" id="wap-share-pdf" onclick="sharePreparedQuote()" class="hidden text-xs font-semibold text-brand-600 py-3 px-3">Compartir PDF</button>
                         <button type="button" id="wap-print-btn" onclick="handleWhatsAppPrintQuoteClick()" class="hidden py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
                             Imprimir / PDF
                         </button>
@@ -5262,20 +5277,26 @@
     <div id="nura-toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[130] flex flex-col items-stretch sm:items-end gap-2.5 w-auto sm:w-full sm:max-w-sm pointer-events-none no-print"></div>
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
+    <dialog id="sales-dialog" aria-labelledby="sales-heading" class="no-print">
+        <div class="sale-top"><h2 id="sales-heading"></h2><button type="button" aria-label="Cerrar" onclick="NuraSales.close()">✕</button></div>
+        <div id="sales-body"></div>
+        <p role="alert" id="sales-error" hidden></p>
+    </dialog>
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
-    <script src="/static/js/03-core-auth.js?v=20261210-ab1"></script>
+    <script src="/static/js/03-core-auth.js?v=021-1"></script>
     <script src="/static/js/04-platform.js?v=20261215-mobile"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261215-mobile"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=20261215-terms"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261210-hp1"></script>
+    <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
     <script src="/static/js/08-team-assistant.js?v=20261215-mobile"></script>
-    <script src="/static/js/09-extensions.js?v=20261206-sim2"></script>
+    <script src="/static/js/09-extensions.js?v=20261215-print"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261214-ux1"></script>
-    <script src="/static/js/12-daily-queue.js?v=20261210-ab1"></script>
-    <script src="/static/js/13-commerce.js?v=20261215-mobile"></script>
+    <script src="/static/js/12-daily-queue.js?v=20261215-terms"></script>
+    <script src="/static/js/14-sales.js?v=021-1"></script>
+    <script src="/static/js/13-commerce.js?v=021-1"></script>
 </body>
 </html>

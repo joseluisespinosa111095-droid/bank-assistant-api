@@ -1059,6 +1059,7 @@ def record_calendar_activity_disposition(
             history_content = f"{base_msg}: {clean_note}" if clean_note else base_msg
 
         log_interaction = InteractionModel(
+            calendar_ref=target_interactions[0].calendar_ref if len(target_interactions) == 1 else None,
             tenant_id=current_user.tenant_id,
             lead_id=lead.id if lead is not None else None,
             customer_id=customer.id if customer is not None else (lead.converted_customer_id if lead else None),

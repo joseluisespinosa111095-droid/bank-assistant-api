@@ -22,6 +22,7 @@ from models import (
     CommerceItemModel,
     CommerceQuoteItemModel,
     CommerceQuoteModel,
+    CommerceSale,
     CustomerModel,
     FollowUpLogModel,
     LeadModel,
@@ -149,6 +150,7 @@ def serialize_commerce_quote(
         "quote_number": quote.quote_number,
         "lead_id": quote.lead_id,
         "lead_stage": lead.stage if lead else None,
+        "converted_customer_id": lead.converted_customer_id if lead else None,
         "customer_id": quote.customer_id,
         "contact_type": contact_type,
         "contact_name": contact_name,
@@ -160,6 +162,7 @@ def serialize_commerce_quote(
         "currency": "MXN",
         "next_action_at": _as_utc(quote.next_action_at).isoformat() if quote.next_action_at else None,
         "notes": quote.notes,
+        "customer_terms": quote.customer_terms,
         "items": [serialize_commerce_quote_line(ln) for ln in lines],
         "created_at": _as_utc(quote.created_at).isoformat() if quote.created_at else None,
         "updated_at": _as_utc(quote.updated_at).isoformat() if quote.updated_at else None,
@@ -401,13 +404,16 @@ def _hydrate_quotes(db: Session, tenant_id: int, quotes: list[CommerceQuoteModel
         else {}
     )
 
+    sales = dict(db.query(CommerceSale.quote_id, CommerceSale.id).filter(
+        CommerceSale.tenant_id == tenant_id, CommerceSale.quote_id.in_(quote_ids)
+    ).all())
     return [
         serialize_commerce_quote(
             q,
             lines=lines_by_quote.get(q.id, []),
             lead=leads_map.get(q.lead_id) if q.lead_id is not None else None,
             customer=custs_map.get(q.customer_id) if q.customer_id is not None else None,
-        )
+        ) | {"sale_id": sales.get(q.id)}
         for q in quotes
     ]
 
@@ -525,7 +531,6 @@ def get_commerce_summary(
             "currency": q["currency"],
             "status": q["status"],
             "next_action_at": q["next_action_at"],
-            "notes": q["notes"],
             "created_at": q["created_at"],
             "updated_at": q["updated_at"],
         }
@@ -556,6 +561,7 @@ def create_commerce_quote(
     next_action_explicitly_set: bool,
     notes: Optional[str],
     items: list[dict],
+    customer_terms: Optional[str] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
     has_lead = lead_id is not None
@@ -670,6 +676,7 @@ def create_commerce_quote(
         total_amount=total_amount,
         next_action_at=parsed_next_action,
         notes=clean_notes,
+        customer_terms=(customer_terms or "").strip() or None,
         created_at=now_utc,
         updated_at=now_utc,
     )
@@ -724,12 +731,14 @@ def update_commerce_quote(
     status: Optional[str] = None,
     next_action_at: Optional[str] = None,
     notes: Optional[str] = None,
+    customer_terms: Optional[str] = None,
     fields_set: Optional[Iterable[str]] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
     quote = (
         db.query(CommerceQuoteModel)
         .filter(CommerceQuoteModel.id == quote_id, CommerceQuoteModel.tenant_id == tenant_id)
+        .with_for_update()
         .first()
     )
     if not quote:
@@ -748,6 +757,11 @@ def update_commerce_quote(
         target_status = clean_status
         if target_status != quote.status:
             updated_fields.append("status")
+
+    if target_status != "closed_won" and quote.status == "closed_won" and db.query(CommerceSale.id).filter_by(
+        tenant_id=tenant_id, quote_id=quote.id
+    ).first():
+        raise CommerceValidationError("Esta cotización ya tiene una venta registrada.")
 
     target_next_action = quote.next_action_at
     if "next_action_at" in provided:
@@ -770,6 +784,9 @@ def update_commerce_quote(
     if "notes" in provided:
         quote.notes = (notes or "").strip() or None
         updated_fields.append("notes")
+    if "customer_terms" in provided:
+        quote.customer_terms = (customer_terms or "").strip() or None
+        updated_fields.append("customer_terms")
 
     quote.updated_at = datetime.now(timezone.utc)
     db.flush()
@@ -1053,7 +1070,7 @@ def mark_quote_whatsapp_event(
             items=[serialize_commerce_quote_line(ln) for ln in lines],
             total_amount=_q2(quote.total_amount),
             currency="MXN",
-            notes=quote.notes,
+            customer_terms=quote.customer_terms,
         )
 
     now_utc = datetime.now(timezone.utc)
@@ -1132,7 +1149,7 @@ def apply_quote_daily_queue_result(
 ) -> dict:
     """Explicit write contract for Tu Dia en NURA follow-up results on COMMERCE quotes.
 
-    Preserves `quote.notes` (commercial quote terms) untouched; stores the follow-up note
+    Preserves `quote.notes` (internal notes) untouched; stores the follow-up note
     strictly in `FollowUpLogModel`; clears `next_action_at` on `closed_won`/`closed_lost`;
     and emits `COMMERCE_QUOTE_UPDATED` audit whenever `status` or `next_action_at` changes.
     """
@@ -1161,6 +1178,11 @@ def apply_quote_daily_queue_result(
             )
         target_status = cand_status
 
+    if target_status != "closed_won" and quote.status == "closed_won" and db.query(CommerceSale.id).filter_by(
+        tenant_id=tenant_id, quote_id=quote.id
+    ).first():
+        raise CommerceValidationError("Esta cotización ya tiene una venta registrada.")
+
     parsed_next_action = _parse_iso_datetime_utc(next_action_at)
     final_next_action_utc: Optional[datetime] = None
 
@@ -1186,7 +1208,7 @@ def apply_quote_daily_queue_result(
         quote.next_action_at = final_next_action_utc
         updated_fields.append("next_action_at")
 
-    # Never overwrite quote.notes (commercial terms); touch updated_at on follow-up
+    # Never overwrite quote.notes (internal notes); touch updated_at on follow-up
     quote.updated_at = now_utc
 
     log_entry = FollowUpLogModel(

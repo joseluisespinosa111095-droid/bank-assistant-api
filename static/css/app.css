@@ -60,7 +60,7 @@
             body { background: #FFFFFF !important; color: #0F172A !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             aside, header, nav, #floating-executive-btn, .no-print, #auth-view { display: none !important; }
             body:not(.printing-custom-doc) #print-view-container { display: none !important; }
-            body.printing-custom-doc #app-view { display: none !important; }
+            body:not(.printing-simulator) #app-view { display: none !important; }
             body.printing-custom-doc #print-view-container { display: block !important; padding: 12mm 14mm !important; box-sizing: border-box !important; }
             body.printing-proposal-compact #print-view-container { padding: 10mm 13mm !important; box-sizing: border-box !important; }
             body.printing-proposal-compact #print-view-container > div:first-child { padding-bottom: 10px !important; margin-bottom: 12px !important; }
@@ -68,10 +68,10 @@
             body.printing-proposal-compact #print-view-content { gap: 10px !important; }
             #app-view, .lg\:pl-64, main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; display: block !important; }
             .tab-content { display: none !important; }
-            body:not(.printing-custom-doc) #tab-simulator { display: block !important; padding: 12mm 14mm !important; box-sizing: border-box !important; }
-            body:not(.printing-custom-doc) #sim-schedule-collapse-body { display: block !important; }
-            body:not(.printing-custom-doc) #print-document-header,
-            body:not(.printing-custom-doc) #print-document-footer { display: block !important; }
+            body.printing-simulator #tab-simulator { display: block !important; padding: 12mm 14mm !important; box-sizing: border-box !important; }
+            body.printing-simulator #sim-schedule-collapse-body { display: block !important; }
+            body.printing-simulator #print-document-header,
+            body.printing-simulator #print-document-footer { display: block !important; }
             .fintech-card { border: 1px solid #CBD5E1 !important; box-shadow: none !important; border-radius: 8px !important; break-inside: avoid; }
             table { width: 100% !important; border-collapse: collapse !important; font-size: 9.5pt !important; }
             thead { display: table-header-group !important; }
@@ -310,4 +310,50 @@
     #cq-form button, #cq-form input, #cq-form select { min-height: 44px; }
     #cq-next-action-at { appearance: none; }
     #cq-form button[aria-label="Quitar concepto"] { min-width: 44px; }
+}
+
+/* Sales and customer activity */
+#sales-dialog {
+    margin: auto; width: min(560px, 95vw); max-height: 90vh; max-height: 90dvh;
+    background: white; color: #0f172a; border: 0; border-radius: 20px;
+    box-shadow: 0 25px 70px #0f172a33; padding: 0; font-size: 14px; overflow: hidden;
+}
+#sales-dialog[open] { display: flex; flex-direction: column; }
+#sales-dialog::backdrop { background: #0f172a88; backdrop-filter: blur(4px); }
+#sales-dialog .sale-top, #sales-dialog .sale-row {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between;
+}
+#sales-dialog .sale-top { padding: 10px 18px; border-bottom: 1px solid #e2e8f0; }
+#sales-dialog h2 { font-size: 18px; font-weight: 800; }
+#sales-dialog h3 { font-size: 14px; font-weight: 700; margin: 10px 0 2px; }
+#sales-body { padding: 18px; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+#sales-body, #sales-dialog form, #sales-dialog .sale-stack { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+#sales-dialog .sale-muted { color: #52637b; font-size: 13px; }
+#sales-dialog .sale-card { border: 1px solid #e2e8f0; padding: 14px; background: #f8fafc; border-radius: 14px; }
+#sales-dialog .sale-total { font-size: 22px; letter-spacing: -.5px; font-weight: 750; }
+#sales-dialog .sale-paid { color: #047857; }
+#sales-dialog .sale-late, #sales-error { color: #be123c; }
+#sales-error { background: #fff1f2; padding: 12px 18px; font-size: 14px; }
+#sales-dialog button, #sales-dialog a {
+    display: inline-flex; align-items: center; justify-content: center; color: #0068c8;
+    padding: 9px 12px; border-radius: 12px; background: white; border: 1px solid #dce5ef;
+    font-weight: 600; font-size: 14px; min-height: 44px; min-width: 44px;
+}
+#sales-dialog .sale-primary { background: #0068c8; color: white; border-color: #0068c8; }
+#sales-dialog button:disabled { opacity: .55; }
+#sales-dialog label { display: block; font-size: 13px; font-weight: 600; }
+#sales-dialog input, #sales-dialog select {
+    display: block; margin-top: 5px; border: 1px solid #cbd5e1; background: white;
+    border-radius: 12px; padding: 10px; width: 100%; min-width: 0; max-width: 100%;
+    font-size: 16px; min-height: 44px; font-weight: 400; color: #0f172a;
+}
+#sales-dialog input[type=date], #sales-dialog input[type=datetime-local] { appearance: none; }
+#sales-dialog [hidden] { display: none !important; }
+@media(max-width: 639px) {
+    #tab-commerce table:has(#comm-quotes-tbody), #comm-quotes-tbody { display: block; width: 100%; }
+    #tab-commerce table:has(#comm-quotes-tbody) thead { display: none; }
+    #comm-quotes-tbody tr { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid #e2e8f0; }
+    #comm-quotes-tbody td { padding: 0; text-align: left; min-width: 0; white-space: normal; }
+    #comm-quotes-tbody td:last-child > .inline-flex { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+    #comm-quotes-tbody td:last-child button { min-height: 44px; font-size: 13px; }
 }

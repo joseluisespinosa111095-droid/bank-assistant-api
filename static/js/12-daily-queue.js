@@ -131,6 +131,12 @@
                         ${amountStr ? `<div class="text-right shrink-0"><p class="text-xs font-extrabold font-mono text-slate-900">${_esc(amountStr)}</p></div>` : ''}
                     </div>
 
+                    ${item.entity_type === 'loan' && item.installment_count > 1 ? `
+                        <p class="text-xs text-slate-600">${isEs
+                            ? 'El total agrupa varias cuotas. WhatsApp recuerda la primera pendiente por'
+                            : 'Total includes multiple installments. WhatsApp reminds about the first outstanding payment of'}
+                            <strong>${_esc(_fmtAmount(item.first_installment_cents, item.currency))}</strong>.
+                        </p>` : ''}
                     <div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
                         <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${_esc(noteText)}</p>
                     </div>

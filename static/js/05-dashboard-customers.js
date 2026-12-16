@@ -271,7 +271,6 @@ async function loadDashboardSummary() {
                                     <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${stCls}">${escapeHtml(stLbl)}</span>
                                 </div>
                                 <p class="text-slate-700 font-medium mt-1 truncate">${escapeHtml(q.contact_name || '')} · <span class="privacy-metric font-semibold tabular-nums" data-real-value="${escapeHtml(amtTxt)}">${isPrivacyOn ? '••••••••' : escapeHtml(amtTxt)}</span></p>
-                                ${q.notes ? `<p class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(q.notes)}</p>` : ''}
                             </div>
                             <span class="text-[10px] text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(formatDateTimeShort(q.updated_at || q.created_at))}</span>
                         </button>

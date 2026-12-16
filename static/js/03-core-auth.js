@@ -315,6 +315,7 @@
         }
 
         function mostrarAuthView() {
+            window.NuraSales?.reset();
             currentUser = null;
             resetShellMode();
             if (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang !== 'en') {

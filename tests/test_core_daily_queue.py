@@ -481,6 +481,14 @@ def test_02_daily_queue_blocks_and_module_decoupling(dq_env):
             due_date=today_local + timedelta(days=1),
             remaining_cents=200000,
         )
+        # A second payment in the same window is included in the card total only.
+        db.add(LoanInstallmentModel(
+            tenant_id=dq_env["t_a"], loan_id=loan_soon.id, installment_number=2,
+            due_date=today_local + timedelta(days=1), beginning_principal_cents=50000,
+            principal_due_cents=50000, interest_due_cents=0, scheduled_payment_cents=50000,
+            ending_principal_cents=0, principal_paid_cents=0, interest_paid_cents=0,
+            amount_paid_cents=0, remaining_amount_cents=50000,
+        ))
         # Active loan due in 10 days -> MUST NOT appear in collections_due
         _, loan_far = _seed_active_loan(
             db,
@@ -573,6 +581,11 @@ def test_02_daily_queue_blocks_and_module_decoupling(dq_env):
     assert loan_far_id not in coll_ids
     assert qa["collections_due"][0]["source_module"] == "LENDING"
     assert qa["collections_due"][0]["amount"] == 3500.0
+    assert qa["collections_due"][0]["installment_count"] == 1
+    grouped = qa["collections_due"][1]
+    assert grouped["installment_count"] == 2
+    assert grouped["amount_cents"] == 250000
+    assert grouped["first_installment_cents"] == 200000
 
     # Verify Tenant C (CORE-only): collections_due is [] without error and loan nudge is 403
     c_c, h_c = _login("owner@tenantc.com")

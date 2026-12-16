@@ -241,15 +241,35 @@ if (typeof window.openCustomerDetail === 'function') {
 }
 
 // --- UTILIDADES COMPARTIDAS DE IMPRESIÓN Y EXPORTACIÓN CSV ---
+// Mobile browsers may return from print() before they capture the page.
+// Keep the target until printing ends or a new interaction begins.
+function clearPrintTarget() {
+    document.body.classList.remove('printing-custom-doc', 'printing-proposal-compact', 'printing-simulator');
+    window.removeEventListener('afterprint', clearPrintTarget);
+    window.removeEventListener('pointerdown', clearPrintTarget, true);
+    window.removeEventListener('keydown', clearPrintTarget, true);
+}
+
+function printTarget(mode, compact = false) {
+    clearPrintTarget();
+    document.body.classList.add(mode);
+    document.body.classList.toggle('printing-proposal-compact', compact);
+    window.addEventListener('afterprint', clearPrintTarget);
+    window.addEventListener('pointerdown', clearPrintTarget, true);
+    window.addEventListener('keydown', clearPrintTarget, true);
+    try {
+        window.print();
+    } catch (error) {
+        clearPrintTarget();
+        throw error;
+    }
+}
+
 function executePrint(title, metaId, contentHtml) {
     if (typeof syncTenantBrandingUI === 'function') {
         syncTenantBrandingUI();
     }
-    const appView = document.getElementById('app-view');
     const isCompactProposal = typeof contentHtml === 'string' && contentHtml.includes('print-proposal-doc');
-    document.body.classList.add('printing-custom-doc');
-    document.body.classList.toggle('printing-proposal-compact', isCompactProposal);
-    if (appView) appView.classList.add('no-print');
 
     const subtitleEl = document.getElementById('print-global-doc-subtitle');
     if (subtitleEl) {
@@ -264,16 +284,7 @@ function executePrint(title, metaId, contentHtml) {
     document.getElementById('print-meta-id').innerText = metaId;
     document.getElementById('print-view-content').innerHTML = contentHtml;
 
-    const cleanup = () => {
-        document.body.classList.remove('printing-custom-doc');
-        document.body.classList.remove('printing-proposal-compact');
-        if (appView) appView.classList.remove('no-print');
-        window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-
-    window.print();
-    cleanup();
+    printTarget('printing-custom-doc', isCompactProposal);
 }
 
 // --- EXPORTACIÓN A EXCEL / CSV (UTF-8 BOM CON PREVENCIÓN DE INYECCIÓN DE FÓRMULAS) ---

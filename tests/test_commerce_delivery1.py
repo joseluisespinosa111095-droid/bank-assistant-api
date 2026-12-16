@@ -114,7 +114,7 @@ def _extract_imports(py_file: Path) -> set[str]:
 @pytest.fixture(scope="module")
 def d1_template_db(tmp_path_factory) -> Path:
     tmpl_dir = tmp_path_factory.mktemp("commerce_d1_template")
-    tmpl_db = tmpl_dir / "template_019.db"
+    tmpl_db = tmpl_dir / "template_020.db"
     db_url = f"sqlite:///{tmpl_db.as_posix()}"
     res = _run_alembic(["upgrade", "head"], db_url)
     assert res.returncode == 0, f"Alembic upgrade head failed:\n{res.stdout}\n{res.stderr}"
@@ -416,6 +416,9 @@ def test_03_three_event_whatsapp_lifecycle_strict_semantics_and_log_separation(d
     assert quote["quote_number"] in prep_data["message"]
     assert prep_data["whatsapp_url"].startswith("https://wa.me/525581112233?text=")
 
+    # Pre-existing notes are internal even if they look like customer terms.
+    assert quote["customer_terms"] is None
+    assert "Garantia" not in prep_data["message"] and "Garantia" not in prep_data["whatsapp_url"]
     # Step 2: whatsapp_open_requested on quote -> does NOT alter status or next_action_at
     edited_msg = f"Hola Mateo, te envio cotizacion {quote['quote_number']} por $4,500.00 MXN."
     r_open = c_a.post(
@@ -662,18 +665,20 @@ def test_04_daily_queue_deal_result_preserves_quote_notes_and_closure_clears_nex
         db.close()
 
 
-def test_05_zero_migrations_019_head_and_quote_pdf_print_rules():
-    """Confirm schema remains strictly at 019 (head) and quote PDF hides internal status + fixes tfoot."""
+def test_05_quote_terms_020_head_and_quote_pdf_print_rules():
+    """Check the quote terms migration and quote PDF boundaries."""
     from core.config import EXPECTED_ALEMBIC_REVISION
 
-    assert EXPECTED_ALEMBIC_REVISION == "019"
+    assert EXPECTED_ALEMBIC_REVISION == "021"
     versions = sorted(p.name for p in (REPO_ROOT / "alembic" / "versions").glob("*.py"))
-    assert not any(v.startswith("020") for v in versions), versions
+    assert "020_quote_customer_terms.py" in versions
 
     commerce_js = (REPO_ROOT / "static" / "js" / "13-commerce.js").read_text(encoding="utf-8")
     start_idx = commerce_js.index("function buildCommerceQuotePrintHtml")
     end_idx = commerce_js.index("async function printCommerceQuote", start_idx)
     print_fn_src = commerce_js[start_idx:end_idx]
+    assert "quote.notes" not in print_fn_src
+    assert "quote.customer_terms" in print_fn_src
     assert "Estatus:" not in print_fn_src
     assert "print-commerce-quote-table" in print_fn_src
 
@@ -860,3 +865,50 @@ def test_08_block_a_b_frontend_structure_contracts():
     assert "function openCommerceCatalogFromNav()" in commerce_js
 
 
+
+
+def test_customer_terms_are_separate_from_team_notes(d1_env):
+    c_a, h_a = _login("ventas@tallernorte.mx")
+    lead = c_a.post("/api/leads", headers=h_a, json={
+        "first_name": "Ana", "last_name": "Ruiz", "phone_primary": "5581112266",
+    }).json()
+    quote = c_a.post("/api/commerce/quotes", headers=h_a, json={
+        "lead_id": lead["id"], "notes": "PRIVADO",
+        "customer_terms": "Vigencia siete dias",
+        "next_action_at": datetime.now(timezone.utc).isoformat(),
+        "items": [{"description": "Servicio", "quantity": 1, "unit_price": 1500}],
+    }).json()
+    assert quote["customer_terms"] == "Vigencia siete dias"
+    quote_id = quote["id"]
+    endpoint = f"/api/commerce/quotes/{quote_id}"
+    assert c_a.patch(endpoint, headers=h_a, json={"customer_terms": "  Precio por 7 dias  "}).status_code == 200
+    updated = c_a.patch(endpoint, headers=h_a, json={"notes": "PRIVADO llamar el viernes"}).json()
+    assert updated["customer_terms"] == "Precio por 7 dias"
+    for mode in ("share", "followup"):
+        shared = c_a.post(endpoint + "/whatsapp-events", headers=h_a,
+                          json={"event": "whatsapp_prepared", "template_mode": mode}).json()
+        assert "PRIVADO" not in shared["message"] and "PRIVADO" not in shared["whatsapp_url"]
+        assert ("Precio por 7 dias" in shared["message"]) == (mode == "share")
+    cleared = c_a.patch(endpoint, headers=h_a, json={"customer_terms": None}).json()
+    assert cleared["customer_terms"] is None and cleared["notes"].startswith("PRIVADO")
+
+
+def test_quote_terms_upgrade_keeps_legacy_notes_private(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy.db"
+    url = f"sqlite:///{path.as_posix()}"
+    up = _run_alembic(["upgrade", "019"], url)
+    assert up.returncode == 0, up.stderr
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO commerce_quotes
+            (tenant_id, lead_id, quote_number, notes, next_action_at)
+            VALUES (1, 1, 'COT-TEST', 'Llamar', CURRENT_TIMESTAMP)""")
+    up = _run_alembic(["upgrade", "head"], url)
+    assert up.returncode == 0, up.stderr
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT notes,customer_terms FROM commerce_quotes").fetchall() == [("Llamar", None)]
+    down = _run_alembic(["downgrade", "019"], url)
+    assert down.returncode == 0, down.stderr
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT notes FROM commerce_quotes").fetchall() == [("Llamar",)]
