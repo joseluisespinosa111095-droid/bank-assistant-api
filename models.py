@@ -1679,3 +1679,29 @@ class EstateOpportunity(Base):
         Index("uq_re_open_lead", "tenant_id","unit_id","lead_id",unique=True,sqlite_where=text("closed_at IS NULL"),postgresql_where=text("closed_at IS NULL")),
         Index("uq_re_open_customer", "tenant_id","unit_id","customer_id",unique=True,sqlite_where=text("closed_at IS NULL"),postgresql_where=text("closed_at IS NULL")),
     )
+
+
+class EstateReferral(Base):
+    __tablename__ = "re_referrals"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    opportunity_id = Column(Integer, nullable=False)
+    recorded_by = Column(Integer, nullable=False)
+    partner = Column(String(120), nullable=False)
+    reference = Column(String(120), nullable=False)
+    rate_bps = Column(Integer, nullable=False)
+    share_bps = Column(Integer, nullable=False)
+    received_minor = Column(BigInteger)
+    receipt = Column(String(120))
+    received_at = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    version = Column(Integer, nullable=False, default=1)
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "opportunity_id"], ["re_opportunities.tenant_id", "re_opportunities.id"]),
+        ForeignKeyConstraint(["tenant_id", "recorded_by"], ["users.tenant_id", "users.id"]),
+        UniqueConstraint("tenant_id", "opportunity_id"),
+        UniqueConstraint("tenant_id", "reference"),
+        UniqueConstraint("tenant_id", "receipt"),
+        CheckConstraint("rate_bps BETWEEN 0 AND 10000 AND share_bps BETWEEN 0 AND 10000"),
+        CheckConstraint("(received_minor IS NULL AND receipt IS NULL AND received_at IS NULL) OR (received_minor IS NOT NULL AND received_minor > 0 AND receipt IS NOT NULL AND received_at IS NOT NULL)"),
+    )

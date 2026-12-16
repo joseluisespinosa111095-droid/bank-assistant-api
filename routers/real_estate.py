@@ -1,3 +1,4 @@
+from services import estate_referrals as referrals
 from services import estate_opportunities as deals
 from fastapi import Request, Response
 from starlette.concurrency import run_in_threadpool
@@ -165,3 +166,23 @@ def create_interest(key: int, data: s.Interest, user=reader, db=session):
 @router.patch("/units/{key}/interests/{deal_id}", dependencies=write)
 def update_interest(key: int, deal_id: int, data: s.Progress, user=reader, db=session):
     return deals.advance(db, user, key, deal_id, data)
+
+
+@router.get("/referrals")
+def referral_list(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    user=owner,
+    db=session,
+):
+    return referrals.entries(db, user, offset, limit)
+
+
+@router.put("/interests/{deal_id}/referral", dependencies=write)
+def set_referral(deal_id: int, data: s.Referral, user=owner, db=session):
+    return referrals.save(db, user, deal_id, data)
+
+
+@router.post("/interests/{deal_id}/receipt", dependencies=write)
+def record_receipt(deal_id: int, data: s.Receipt, user=owner, db=session):
+    return referrals.save(db, user, deal_id, data, receipt=True)

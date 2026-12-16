@@ -75,6 +75,7 @@ const NuraEstate = (() => {
     if (res.ok) return res.json();
     const code = (await res.json().catch(() => ({}))).detail;
     const messages = {
+      REFERENCE_IN_USE: tr('Referencia ya registrada.', 'Reference already registered.'),
       OPEN_VISITS: tr(
         'Resuelve primero las visitas pendientes en Agenda.',
         'Resolve pending visits in Calendar first.',
@@ -116,7 +117,7 @@ const NuraEstate = (() => {
     mode = 'units';
     root.innerHTML = `<header><div><small>${tr('INVENTARIO PRIVADO', 'PRIVATE INVENTORY')}</small><h2>${title()}</h2></div>
    ${admin() ? button('new', tr('+ Nuevo inmueble', '+ New property'), 'primary') : ''}</header>
-   <div class="re-row">${button('units', tr('Propiedades', 'Properties'))}${button('developments', tr('Desarrollos', 'Developments'))}${button('refresh', tr('Actualizar', 'Refresh'))}</div>
+   <div class="re-row">${button('units', tr('Propiedades', 'Properties'))}${button('developments', tr('Desarrollos', 'Developments'))}${admin() ? button('ledger', tr('Referidos', 'Referrals')) : ''}${button('refresh', tr('Actualizar', 'Refresh'))}</div>
    <form id="re-filters" class="re-grid">
    ${field(tr('Buscar', 'Search'), 'q', '', 'maxlength="160" placeholder="' + tr('Ciudad, título o folio', 'City, title or ID') + '"')}
    ${select(tr('Disponibilidad', 'Availability'), 'status', { '': tr('Todas', 'All'), ...statuses() })}
@@ -211,6 +212,7 @@ const NuraEstate = (() => {
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action || e.target.closest('dialog')) return;
     const [key, id] = action.split('-');
+    if (key === 'ledger' && admin()) return ledger();
     if (key === 'interests') return interests(units.find((x) => x.id === Number(id)));
     if (key === 'photos') return gallery(units.find((x) => x.id === Number(id)));
     if (key === 'new') return edit(mode);
@@ -230,6 +232,197 @@ const NuraEstate = (() => {
     if (['units', 'developments'].includes(key)) mode = key;
     load();
   };
+  function referralPanel(deal, refresh, run) {
+    const ref = deal.referral;
+    const panel = document.createElement('details');
+    const amounts = (minor) => money({ currency: ref.currency, price_minor: minor });
+    const labels = {
+      ESTIMATE: tr('Estimación', 'Estimate'),
+      PENDING: tr('Pendiente', 'Pending'),
+      RECEIVED: tr('Recibido', 'Received'),
+      CANCELLED: tr('Descartado', 'Lost'),
+    };
+    const path = 'interests/' + deal.id;
+    panel.innerHTML =
+      '<summary>' +
+      tr('Referido', 'Referral') +
+      (ref ? ' · ' + labels[ref.status] + ' · ' + esc(ref.reference) : '') +
+      '</summary>';
+    if (ref) {
+      panel.insertAdjacentHTML(
+        'beforeend',
+        '<p>' +
+          esc(ref.partner) +
+          ' · ' +
+          esc(ref.folio) +
+          '</p><p>' +
+          tr('Base', 'Basis') +
+          ' ' +
+          amounts(ref.basis_minor) +
+          ' × ' +
+          ref.rate_bps / 100 +
+          '% × ' +
+          ref.share_bps / 100 +
+          '%</p><strong>' +
+          tr('Estimado', 'Estimate') +
+          ' · ' +
+          amounts(ref.expected_minor) +
+          '</strong>',
+      );
+      if (ref.status === 'RECEIVED') {
+        panel.insertAdjacentHTML(
+          'beforeend',
+          '<p>' +
+            tr('Recibido', 'Received') +
+            ' · ' +
+            amounts(ref.received_minor) +
+            ' · ' +
+            esc(ref.receipt) +
+            ' · ' +
+            esc(formatDateTimeShort(ref.received_at)) +
+            '</p>',
+        );
+        return panel;
+      }
+      if (ref.status === 'CANCELLED') return panel;
+    }
+    const edit = document.createElement('form');
+    edit.className = 're-grid';
+    const percent = 'type="number" min="0" max="100" step=".01" required';
+    edit.innerHTML =
+      field(tr('Socio', 'Partner'), 'partner', ref?.partner, 'required maxlength="120"') +
+      field(
+        tr('Referencia del acuerdo', 'Agreement reference'),
+        'reference',
+        ref?.reference,
+        'required maxlength="120"',
+      ) +
+      field(tr('Comisión total (%)', 'Total fee (%)'), 'rate', ref ? ref.rate_bps / 100 : '', percent) +
+      field(
+        tr('Tu parte de la comisión (%)', 'Your share of fee (%)'),
+        'share',
+        ref ? ref.share_bps / 100 : '',
+        percent,
+      ) +
+      '<button>' +
+      tr('Guardar referido', 'Save referral') +
+      '</button>';
+    edit.onsubmit = (e) => {
+      e.preventDefault();
+      const f = edit.elements;
+      run(async () => {
+        await api(
+          path + '/referral',
+          {
+            version: ref?.version || 0,
+            reference: f.reference.value,
+            partner: f.partner.value,
+            rate_bps: cents(f.rate.value),
+            share_bps: cents(f.share.value),
+          },
+          'PUT',
+        );
+        await refresh();
+        return tr('Referido guardado.', 'Referral saved.');
+      });
+    };
+    panel.append(edit);
+    if (ref?.status === 'PENDING') {
+      const form = document.createElement('form');
+      form.innerHTML =
+        '<p>' +
+        tr(
+          'Registra únicamente el importe final recibido fuera de NURA. Una vez confirmado, se bloquea la edición.',
+          'Record the final amount received outside NURA. Confirmation locks editing.',
+        ) +
+        '</p>' +
+        field(
+          tr('Importe recibido', 'Amount received') + ' (' + ref.currency + ')',
+          'amount',
+          '',
+          'type="number" min=".01" step=".01" required',
+        ) +
+        field(tr('Folio del comprobante', 'Receipt ID'), 'receipt', '', 'required maxlength="120"') +
+        '<label class="re-archive"><input type="checkbox" required>' +
+        tr('Confirmo que recibí el pago.', 'I confirm receipt.') +
+        '</label><button>' +
+        tr('Registrar cobro', 'Record receipt') +
+        '</button>';
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        run(async () => {
+          await api(
+            path + '/receipt',
+            {
+              version: ref.version,
+              currency: ref.currency,
+              received_minor: cents(form.elements.amount.value),
+              receipt: form.elements.receipt.value,
+            },
+            'POST',
+          );
+          await refresh();
+          return tr('Cobro registrado.', 'Receipt saved.');
+        });
+      };
+      panel.append(form);
+    }
+    return panel;
+  }
+  function ledger() {
+    const dlg = document.createElement('dialog');
+    dlg.setAttribute('aria-label', tr('Referidos', 'Referrals'));
+    dlg.innerHTML =
+      '<header><h3>' +
+      tr('Referidos', 'Referrals') +
+      '</h3>' +
+      button('close', tr('Cerrar', 'Close')) +
+      '</header><p role="status"></p><div class="re-deals"></div><footer class="re-row"></footer>';
+    root.append(dlg);
+    dlg.showModal();
+    const note = dlg.querySelector('p'),
+      items = dlg.querySelector('.re-deals');
+    let page = 0,
+      waiting = false;
+    const run = async (job) => {
+      if (waiting) return;
+      waiting = true;
+      note.textContent = tr('Cargando…', 'Loading…');
+      try {
+        note.textContent = (await job()) || '';
+      } catch (e) {
+        note.textContent = e.message;
+      } finally {
+        waiting = false;
+        note.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    const refresh = async () => {
+      const data = await api('referrals?limit=20&offset=' + page * 20);
+      items.replaceChildren();
+      for (const ref of data.items) {
+        const article = document.createElement('article');
+        article.append(referralPanel({ id: ref.opportunity_id, referral: ref }, refresh, run));
+        items.append(article);
+      }
+      dlg.querySelector('footer').innerHTML =
+        (page ? button('prev', tr('Anterior', 'Previous')) : '') +
+        ((page + 1) * 20 < data.total ? button('next', tr('Siguiente', 'Next')) : '');
+      return data.total
+        ? tr('Total de registros', 'Total records') + ' · ' + data.total
+        : tr('Sin referidos', 'No referrals');
+    };
+    dlg.onclick = (e) => {
+      const action = e.target.dataset.action;
+      if (action === 'close') dlg.close();
+      if (!waiting && ['prev', 'next'].includes(action)) {
+        page += action === 'prev' ? -1 : 1;
+        run(refresh);
+      }
+    };
+    dlg.onclose = () => dlg.remove();
+    run(refresh);
+  }
   async function interests(row) {
     const path = 'units/' + row.id + '/interests';
     const dlg = document.createElement('dialog');
@@ -343,6 +536,8 @@ const NuraEstate = (() => {
           };
           article.append(form);
         }
+        if (admin() && (deal.stage !== 'LOST' || deal.referral))
+          article.append(referralPanel(deal, render, run));
         list.append(article);
       });
     };

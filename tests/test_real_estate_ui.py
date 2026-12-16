@@ -2,8 +2,19 @@
 from tests.test_broker_frontend import _run_cdp_eval
 
 
+def _estate_eval(script):
+    # Let the static server's initial unauthenticated response reset the shell
+    # before installing the test identity and mock responses.
+    return _run_cdp_eval("""(async () => {
+        const url = new URL('/api/auth/me', location.origin).href;
+        for (let i = 0; i < 150 && !performance.getEntriesByName(url).length; i++)
+            await new Promise(resolve => setTimeout(resolve, 20));
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        return """ + script.strip() + """; })()""")
+
+
 def test_private_inventory_navigation_and_inline_development():
-    result = _run_cdp_eval("""
+    result = _estate_eval("""
     (async () => {
         const by = s => document.querySelector('#tab-estate '+s);
         const until = async fn => {
@@ -70,7 +81,7 @@ def test_private_inventory_navigation_and_inline_development():
 
 
 def test_gallery_file_consent_cover_and_delete():
-    result = _run_cdp_eval("""
+    result = _estate_eval("""
     (async()=>{
       currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','REAL_ESTATE']};
       const by=s=>document.querySelector('#tab-estate '+s);
@@ -121,7 +132,7 @@ def test_gallery_file_consent_cover_and_delete():
 
 
 def test_estate_visit_opens_linked_calendar():
-    result = _run_cdp_eval("""
+    result = _estate_eval("""
     (async()=>{
       currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','REAL_ESTATE']};
       const by=s=>document.querySelector('#tab-estate '+s);
@@ -166,3 +177,44 @@ def test_estate_visit_opens_linked_calendar():
     """)
     assert result["lead_id"] == 8 and result["estate_id"] == 15
     assert result["activity_type"] == "MEETING" and "quote_id" not in result
+
+
+def test_owner_ledger_and_external_receipt_confirmation():
+    result = _estate_eval("""
+    (async()=>{
+      currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','REAL_ESTATE']};
+      const by=s=>document.querySelector('#tab-estate '+s);
+      const wait=async fn=>{
+        for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+        throw Error('Timeout '+fn);
+      };
+      const referral={opportunity_id:7,status:'PENDING',version:1,currency:'USD',folio:'RE-1',
+        expected_minor:1250000,basis_minor:50000000,reference:'F-123',partner:'Socio',rate_bps:500,share_bps:5000};
+      let payload;
+      window.fetch=async (url,opts={})=>{
+        if(url.endsWith('/receipt')){
+            payload=JSON.parse(opts.body);
+            return Response.json(payload);
+        }
+        const items=url.includes('/referrals')?[referral]:[];
+        return Response.json({total:items.length,items});
+      };
+      document.getElementById('app-view').classList.remove('hidden');
+      applyShellMode(false,currentUser);
+      switchTab('estate');
+      by('[data-action=ledger]').click();
+      await wait(()=>by('dialog summary'));
+      by('dialog summary').click();
+      const form=by('details form:last-child');
+      form.elements.amount.value='12000';
+      form.elements.receipt.value='RC-1';
+      const blocked=!form.checkValidity();
+      form.querySelector('[type=checkbox]').checked=true;
+      form.requestSubmit();
+      await wait(()=>payload);
+      currentUser.role='SALES_AGENT';
+      applyShellMode(false,currentUser);
+      return {blocked,amount:payload.received_minor,hidden:!by('[data-action=ledger]')};
+    })()
+    """)
+    assert result == {"blocked": True, "amount": 1200000, "hidden": True}

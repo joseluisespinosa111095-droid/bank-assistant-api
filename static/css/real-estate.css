@@ -175,3 +175,14 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
+#tab-estate summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+  min-height: 44px;
+}
+#tab-estate details form {
+  border-top: 1px solid #dce4ef;
+  margin-top: 12px;
+  padding-top: 12px;
+}

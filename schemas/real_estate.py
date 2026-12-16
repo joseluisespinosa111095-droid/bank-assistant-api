@@ -97,3 +97,18 @@ class Progress(Input):
         ) != bool(self.price_minor):
             raise ValueError("Only a won sale requires a closing price and currency")
         return self
+
+
+class Referral(Input):
+    partner: str = Field(min_length=1, max_length=120)
+    reference: str = Field(min_length=1, max_length=120)
+    rate_bps: int = Field(strict=True, ge=0, le=10000)
+    share_bps: int = Field(strict=True, ge=0, le=10000)
+    version: int = Field(strict=True, ge=0)
+
+
+class Receipt(Input):
+    version: int = Field(strict=True, gt=0)
+    received_minor: Price
+    currency: Currency
+    receipt: str = Field(min_length=1, max_length=120)

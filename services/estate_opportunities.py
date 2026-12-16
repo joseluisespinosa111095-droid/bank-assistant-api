@@ -73,6 +73,16 @@ def listing(db, user, key):
         if not stamp.tzinfo:
             stamp = stamp.replace(tzinfo=timezone.utc)
         output[int(event.calendar_ref.split("/")[1])]["visits"].append(stamp)
+    if output and user.role == "OWNER_ADMIN":
+        from services import estate_referrals
+
+        for item, deal, unit in estate_referrals.query(db, user).filter(
+            Deal.unit_id == key
+        ):
+            if deal.id in output:
+                output[deal.id]["referral"] = estate_referrals.describe(
+                    item, deal, unit
+                )
     return list(output.values())
 
 
