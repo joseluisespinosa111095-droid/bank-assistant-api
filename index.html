@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=20261215-print">
+    <link rel="stylesheet" href="/static/css/app.css?v=021-1">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -256,6 +256,9 @@
                                 <span>Cotizaciones</span>
                             </button>
 
+                            <button type="button" onclick="NuraSales.list()" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Ventas y abonos
+                            </button>
                             <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                                 <span>Catálogo</span>
@@ -1146,6 +1149,7 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                                    <button type="button" onclick="NuraSales.history(currentSelectedCustomer.id)" class="commerce-only-ui btn-primary py-3 px-4 rounded-xl text-xs">Historial del cliente</button>
                                     <button type="button" id="btn-customer-create-quote" onclick="openCommerceQuoteForCurrentCustomer()" class="commerce-only-ui hidden py-2 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-semibold text-xs transition">
                                         + Crear Cotización
                                     </button>
@@ -1500,7 +1504,9 @@
                     <!-- ========================================================= -->
                     <!-- MODULE 4: LOANS — LOAN SERVICING & BOOK (#tab-loans)      -->
                     <!-- ========================================================= -->
+
                     <section id="tab-loans" class="tab-content space-y-5">
+                        <button type="button" onclick="NuraSales.list()" class="commerce-only-ui nura-btn-secondary w-full sm:w-auto px-4 py-3 rounded-xl text-sm font-semibold">Ver saldos de ventas y registrar abonos →</button>
                         <div id="loans-master-view" class="space-y-5">
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <div>
@@ -2511,6 +2517,7 @@
                             </div>
                         </div>
 
+                        <button type="button" onclick="NuraSales.list()" class="nura-btn-secondary w-full sm:w-auto px-4 py-3 rounded-xl text-sm font-semibold">Ventas y abonos →</button>
                         <div id="comm-error-box" role="alert" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
 
                         <!-- Single Prominent Minimalist KPI: Monto por cerrar -->
@@ -5170,6 +5177,7 @@
 
                 <div class="px-4 sm:px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-2">
+                        <button type="button" id="wap-share-pdf" onclick="sharePreparedQuote()" class="hidden text-xs font-semibold text-brand-600 py-3 px-3">Compartir PDF</button>
                         <button type="button" id="wap-print-btn" onclick="handleWhatsAppPrintQuoteClick()" class="hidden py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
                             Imprimir / PDF
                         </button>
@@ -5269,10 +5277,15 @@
     <div id="nura-toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[130] flex flex-col items-stretch sm:items-end gap-2.5 w-auto sm:w-full sm:max-w-sm pointer-events-none no-print"></div>
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
+    <dialog id="sales-dialog" aria-labelledby="sales-heading" class="no-print">
+        <div class="sale-top"><h2 id="sales-heading"></h2><button type="button" aria-label="Cerrar" onclick="NuraSales.close()">✕</button></div>
+        <div id="sales-body"></div>
+        <p role="alert" id="sales-error" hidden></p>
+    </dialog>
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
-    <script src="/static/js/03-core-auth.js?v=20261210-ab1"></script>
+    <script src="/static/js/03-core-auth.js?v=021-1"></script>
     <script src="/static/js/04-platform.js?v=20261215-mobile"></script>
     <script src="/static/js/05-dashboard-customers.js?v=20261215-terms"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
@@ -5283,6 +5296,7 @@
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261214-ux1"></script>
     <script src="/static/js/12-daily-queue.js?v=20261215-terms"></script>
-    <script src="/static/js/13-commerce.js?v=20261215-terms"></script>
+    <script src="/static/js/14-sales.js?v=021-1"></script>
+    <script src="/static/js/13-commerce.js?v=021-1"></script>
 </body>
 </html>

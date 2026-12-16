@@ -351,6 +351,9 @@
                     </td>
                     <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5 justify-end">
+                            ${q.status === 'closed_won' && (q.sale_id || NuraSales.canCollect() || !q.converted_customer_id && q.lead_id && canWrite) ? `
+                            <button type="button" onclick="NuraSales.start(${Number(q.id)})" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">${q.sale_id ? 'Ver venta' : q.lead_id && !q.converted_customer_id ? 'Convertir a cliente' : 'Registrar venta'}</button>` : ''}
+                            <button type="button" onclick="NuraSales.pdf('quotes',${Number(q.id)})" class="rounded-lg border border-slate-200 bg-white text-brand-600 px-3 py-2 text-xs font-semibold">Compartir PDF</button>
                             ${canWrite ? `<button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
                                 Preparar WhatsApp
                             </button>` : ''}
@@ -625,6 +628,7 @@
             (wapState.mode === 'daily_queue' && wapState.entityType === 'deal' && wapState.entityId)
         );
         if (printBtn) printBtn.classList.toggle('hidden', !showPrint);
+        document.getElementById('wap-share-pdf')?.classList.toggle('hidden', !showPrint);
 
         if (msgEl) {
             msgEl.value = 'Preparando mensaje...';
@@ -1552,6 +1556,8 @@
                         contactName: data.contact_name,
                         quoteNumber: data.quote_number,
                     });
+                } else if (payload.status === 'closed_won' && NuraSales.canCollect()) {
+                    NuraSales.start(quoteId);
                 }
             } catch (err) {
                 if (errBox) {
@@ -1782,6 +1788,7 @@
     window.openCommerceQuoteWhatsApp = openCommerceQuoteWhatsApp;
     window.openWhatsAppPrepareModal = openWhatsAppPrepareModal;
     window.closeWhatsAppPrepareModal = closeWhatsAppPrepareModal;
+    window.sharePreparedQuote = () => NuraSales.pdf('quotes', wapState.quoteId);
     window.handleWhatsAppPrintQuoteClick = handleWhatsAppPrintQuoteClick;
     window.handleWhatsAppCopyMessageClick = handleWhatsAppCopyMessageClick;
     window.handleWhatsAppOpenClick = handleWhatsAppOpenClick;

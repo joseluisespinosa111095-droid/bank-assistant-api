@@ -181,6 +181,7 @@ from routers import (
     auth as auth_router,
     broker as broker_router,
     commerce as commerce_router,
+    sales as sales_router,
     customers as customers_router,
     daily_queue as daily_queue_router,
     dashboard as dashboard_router,
@@ -215,6 +216,7 @@ app.include_router(leads_router.router)
 app.include_router(loans_router.router)
 app.include_router(broker_router.router)
 app.include_router(commerce_router.router)
+app.include_router(sales_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(daily_queue_router.router)
 app.include_router(assistant_router.router)

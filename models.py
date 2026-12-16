@@ -387,8 +387,10 @@ class LeadStageHistoryModel(Base):
 
 
 class InteractionModel(Base):
+    calendar_ref = Column(String(64))
     __tablename__ = "interactions"
     __table_args__ = (
+        Index("ix_interaction_calendar_ref", "tenant_id", "calendar_ref"),
         CheckConstraint("lead_id IS NOT NULL OR customer_id IS NOT NULL", name="ck_interactions_target_present"),
         ForeignKeyConstraint(
             ["tenant_id", "lead_id"],
@@ -1503,3 +1505,52 @@ class CommerceQuoteItemModel(Base):
 
     quote = relationship("CommerceQuoteModel", back_populates="items")
     catalog_item = relationship("CommerceItemModel")
+
+
+class CommerceSale(Base):
+    __tablename__ = "commerce_sales"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    quote_id = Column(Integer, nullable=False)
+    customer_id = Column(Integer, nullable=False)
+    number = Column(String(32), nullable=False)
+    total = Column(BigInteger, nullable=False)
+    deposit = Column(BigInteger, nullable=False)
+    months = Column(Integer, nullable=False)
+    first_due = Column(Date)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id"),
+        UniqueConstraint("tenant_id", "quote_id"),
+        UniqueConstraint("tenant_id", "number"),
+        ForeignKeyConstraint(["tenant_id", "quote_id"], ["commerce_quotes.tenant_id", "commerce_quotes.id"]),
+        ForeignKeyConstraint(["tenant_id", "customer_id"], ["customers.tenant_id", "customers.id"]),
+        CheckConstraint("total > 0 AND deposit >= 0 AND deposit <= total"),
+        CheckConstraint("(months = 0 AND deposit = total AND first_due IS NULL) OR "
+                        "(months BETWEEN 1 AND 120 AND total - deposit >= months AND first_due IS NOT NULL)"),
+        Index("ix_sale_customer", "tenant_id", "customer_id"),
+    )
+
+
+class CommercePayment(Base):
+    __tablename__ = "commerce_payments"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    sale_id = Column(Integer, nullable=False)
+    actor_id = Column(Integer, nullable=False)
+    number = Column(String(32), nullable=False)
+    request_key = Column(String(36), nullable=False)
+    amount = Column(BigInteger, nullable=False)
+    balance = Column(BigInteger, nullable=False)
+    method = Column(String(20), nullable=False)
+    customer_name = Column(String(180), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "request_key"),
+        UniqueConstraint("tenant_id", "number"),
+        UniqueConstraint("tenant_id", "sale_id", "balance"),
+        ForeignKeyConstraint(["tenant_id", "sale_id"], ["commerce_sales.tenant_id", "commerce_sales.id"]),
+        ForeignKeyConstraint(["tenant_id", "actor_id"], ["users.tenant_id", "users.id"]),
+        CheckConstraint("amount > 0 AND balance >= 0"),
+        CheckConstraint("method IN ('cash','card','transfer','other')"),
+    )

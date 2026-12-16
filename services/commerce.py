@@ -22,6 +22,7 @@ from models import (
     CommerceItemModel,
     CommerceQuoteItemModel,
     CommerceQuoteModel,
+    CommerceSale,
     CustomerModel,
     FollowUpLogModel,
     LeadModel,
@@ -149,6 +150,7 @@ def serialize_commerce_quote(
         "quote_number": quote.quote_number,
         "lead_id": quote.lead_id,
         "lead_stage": lead.stage if lead else None,
+        "converted_customer_id": lead.converted_customer_id if lead else None,
         "customer_id": quote.customer_id,
         "contact_type": contact_type,
         "contact_name": contact_name,
@@ -402,13 +404,16 @@ def _hydrate_quotes(db: Session, tenant_id: int, quotes: list[CommerceQuoteModel
         else {}
     )
 
+    sales = dict(db.query(CommerceSale.quote_id, CommerceSale.id).filter(
+        CommerceSale.tenant_id == tenant_id, CommerceSale.quote_id.in_(quote_ids)
+    ).all())
     return [
         serialize_commerce_quote(
             q,
             lines=lines_by_quote.get(q.id, []),
             lead=leads_map.get(q.lead_id) if q.lead_id is not None else None,
             customer=custs_map.get(q.customer_id) if q.customer_id is not None else None,
-        )
+        ) | {"sale_id": sales.get(q.id)}
         for q in quotes
     ]
 
@@ -733,6 +738,7 @@ def update_commerce_quote(
     quote = (
         db.query(CommerceQuoteModel)
         .filter(CommerceQuoteModel.id == quote_id, CommerceQuoteModel.tenant_id == tenant_id)
+        .with_for_update()
         .first()
     )
     if not quote:
@@ -751,6 +757,11 @@ def update_commerce_quote(
         target_status = clean_status
         if target_status != quote.status:
             updated_fields.append("status")
+
+    if target_status != "closed_won" and quote.status == "closed_won" and db.query(CommerceSale.id).filter_by(
+        tenant_id=tenant_id, quote_id=quote.id
+    ).first():
+        raise CommerceValidationError("Esta cotización ya tiene una venta registrada.")
 
     target_next_action = quote.next_action_at
     if "next_action_at" in provided:
@@ -1166,6 +1177,11 @@ def apply_quote_daily_queue_result(
                 f"Invalid quote status '{stage}'. Allowed: {', '.join(sorted(VALID_COMMERCE_QUOTE_STATUSES))}."
             )
         target_status = cand_status
+
+    if target_status != "closed_won" and quote.status == "closed_won" and db.query(CommerceSale.id).filter_by(
+        tenant_id=tenant_id, quote_id=quote.id
+    ).first():
+        raise CommerceValidationError("Esta cotización ya tiene una venta registrada.")
 
     parsed_next_action = _parse_iso_datetime_utc(next_action_at)
     final_next_action_utc: Optional[datetime] = None
