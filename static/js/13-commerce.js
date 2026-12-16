@@ -469,7 +469,7 @@
         if (typeof executePrint === 'function') {
             executePrint('COTIZACIÓN COMERCIAL', quote.quote_number || `COT-${quote.id}`, html);
         } else {
-            window.print();
+            NuraUI.toast('No se pudo preparar la cotización. Recarga la página e inténtalo de nuevo.', { type: 'error' });
         }
     }
 

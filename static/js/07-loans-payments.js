@@ -2969,6 +2969,5 @@
                 executePrint(title, currentSimulationId, buildSimulatorProposalPrintHtml(currentSimulationResult));
                 return;
             }
-            document.body.classList.remove('printing-custom-doc');
-            window.print();
+            printTarget('printing-simulator');
         }
