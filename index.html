@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=25-1">
+    <link rel="stylesheet" href="/static/css/app.css?v=26-1">
 </head>
 <body class="min-h-screen overflow-x-hidden">
 
@@ -236,7 +236,11 @@
                             <button type="button" id="side-btn-sales" onclick="NuraSales.list()" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Ventas y abonos</span>
                             </button>
-                            <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                            <button type="button" id="side-btn-results" onclick="switchTab('results')" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V4m5 12V8"/></svg>
+                            <span>Resultados</span>
+                        </button>
+                        <button type="button" onclick="openCommerceCatalogFromNav()" id="side-btn-commerce-catalog" class="commerce-only-ui side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                                 <span>Catálogo</span>
                             </button>
@@ -442,6 +446,7 @@
 
                         <section id="home-tasks" class="fintech-card commerce-only-ui"></section>
                         </div>
+                        <div class="activation" id="start-guide" hidden></div>
                         <section id="dash-commerce-section" class="commerce-only-ui"></section>
 
                         <!-- HYBRID COMMERCE + LENDING COLLAPSIBLE FINANCING BAR (ONLY WHEN COMMERCE + LENDING ARE BOTH ENABLED) -->
@@ -675,6 +680,7 @@
                     <!-- MODULE 1B: TU DIA EN NURA (#tab-daily-queue)              -->
                     <!-- ========================================================= -->
                     <section id="tab-daily-queue" class="tab-content space-y-6">
+                        <div id="act-queue" class="activation" hidden></div>
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div>
                                 <div class="flex items-center gap-2">
@@ -2475,7 +2481,15 @@
                     <!-- ========================================================= -->
                     <!-- MODULE 5C: NURA COMMERCE — COTIZACIONES (#tab-commerce)   -->
                     <!-- ========================================================= -->
-                    <section id="tab-commerce" class="tab-content commerce-only-ui space-y-5">
+                    <section id="tab-results" class="tab-content commerce-only-ui activation">
+                            <div class="act-line"><h1>Resultados</h1>
+                            <select class="fintech-input" id="act-period" aria-label="Periodo">
+                                <option value="today">Hoy</option><option value="7d" selected>Últimos 7 días</option>
+                                <option value="30d">Últimos 30 días</option><option value="month">Este mes</option>
+                            </select></div>
+                            <div id="act-report" aria-live="polite"></div>
+                        </section>
+                        <section id="tab-commerce" class="tab-content commerce-only-ui space-y-5">
                         <!-- Clean Header -->
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div>
@@ -2562,6 +2576,7 @@
                     <!-- MODULE 6: PROFILE & TEAM (#tab-perfil)                    -->
                     <!-- ========================================================= -->
                     <section id="tab-perfil" class="tab-content space-y-5 pb-4">
+                        <button type="button" id="review-guide" class="hidden nura-btn-secondary py-2 px-4" onclick="Activation.reopen()">Revisar guía de inicio</button>
                         <div>
                             <h1 id="profile-section-title" class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Profile, Team & Security Audit</h1>
                             <p id="profile-section-subtitle" class="text-xs text-slate-500 mt-0.5">Manage your personal details, team member accounts, RBAC roles, and system audit logs</p>
@@ -2757,6 +2772,10 @@
                         </div>
 
                         <!-- DIRECTORY CARD: SEARCH, FILTER & RESPONSIVE TABLE -->
+                        <details id="adoption" class="activation fintech-card">
+                            <summary>Adopción de empresas · últimos 7 días</summary>
+                            <div id="act-organizations" aria-live="polite"></div>
+                        </details>
                         <div id="platform-orgs-content" class="fintech-card bg-white overflow-hidden">
                             <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-between gap-2.5">
                                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
@@ -4225,6 +4244,14 @@
                             <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">3. Modules &amp; Entitlements</p>
                             <p class="text-[11px] text-slate-500 mt-0.5">Select the commercial modules enabled for this organization. CORE CRM is always included.</p>
                         </div>
+                        <div class="activation act-line">
+                            <label for="act-package">Configuración inicial</label>
+                            <select class="fintech-input" id="act-package">
+                                <option value="">Personalizada</option><option value="CORE">Solo CRM</option>
+                                <option value="CORE,COMMERCE">Ventas</option>
+                                <option value="CORE,COMMERCE,LENDING">Ventas y financiamiento</option>
+                            </select>
+                        </div>
                         <div id="plat-create-modules-list" class="space-y-2">
                             <p class="text-[11px] text-slate-400">Loading module catalog...</p>
                         </div>
@@ -5155,6 +5182,7 @@
                 <div class="px-4 sm:px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-2">
                         <button type="button" id="wap-share-pdf" onclick="sharePreparedQuote()" class="hidden text-xs font-semibold text-brand-600 py-3 px-3">Compartir PDF</button>
+                        <button type="button" id="wap-appointment" class="hidden text-sm font-semibold text-brand-700 px-3 py-2">Agendar cita</button>
                         <button type="button" id="wap-print-btn" onclick="handleWhatsAppPrintQuoteClick()" class="hidden py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
                             Imprimir / PDF
                         </button>
@@ -5262,9 +5290,10 @@
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
-    <script src="/static/js/03-core-auth.js?v=25-1"></script>
-    <script src="/static/js/04-platform.js?v=25-1"></script>
-    <script src="/static/js/15-home.js?v=25-1"></script>
+    <script src="/static/js/03-core-auth.js?v=26-1"></script>
+    <script src="/static/js/04-platform.js?v=26-1"></script>
+    <script src="/static/js/16-activation.js?v=26-1"></script>
+                        <script src="/static/js/15-home.js?v=25-1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=25-1"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
@@ -5272,9 +5301,9 @@
     <script src="/static/js/09-extensions.js?v=20261215-print"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
-    <script src="/static/js/11-calendar.js?v=25-1"></script>
+    <script src="/static/js/11-calendar.js?v=26-1"></script>
     <script src="/static/js/12-daily-queue.js?v=20261215-terms"></script>
     <script src="/static/js/14-sales.js?v=25-1"></script>
-    <script src="/static/js/13-commerce.js?v=021-1"></script>
+    <script src="/static/js/13-commerce.js?v=26-1"></script>
 </body>
 </html>

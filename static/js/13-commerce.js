@@ -353,6 +353,7 @@
                         <div class="inline-flex items-center gap-1.5 justify-end">
                             ${q.status === 'closed_won' && (q.sale_id || NuraSales.canCollect() || !q.converted_customer_id && q.lead_id && canWrite) ? `
                             <button type="button" onclick="NuraSales.start(${Number(q.id)})" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">${q.sale_id ? 'Ver venta' : q.lead_id && !q.converted_customer_id ? 'Convertir a cliente' : 'Registrar venta'}</button>` : ''}
+                            ${q.status !== 'closed_lost' ? `<button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-brand-700" onclick="Activation.book(${Number(q.id)})">Agendar cita</button>` : ''}
                             <button type="button" onclick="NuraSales.pdf('quotes',${Number(q.id)})" class="rounded-lg border border-slate-200 bg-white text-brand-600 px-3 py-2 text-xs font-semibold">Compartir PDF</button>
                             ${canWrite ? `<button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
                                 Preparar WhatsApp
@@ -629,6 +630,9 @@
         );
         if (printBtn) printBtn.classList.toggle('hidden', !showPrint);
         document.getElementById('wap-share-pdf')?.classList.toggle('hidden', !showPrint);
+        const appointment = document.getElementById('wap-appointment');
+        appointment.classList.toggle('hidden', !showPrint || !wapState.quoteId);
+        appointment.onclick = () => Activation.book(wapState.quoteId, () => session === wapSession && !wapState.busy);
 
         if (msgEl) {
             msgEl.value = 'Preparando mensaje...';
@@ -1432,6 +1436,7 @@
                     commState.quotesById.set(Number(data.id), data);
                 }
                 closeCommerceQuoteModal();
+                Activation.refresh();
                 loadCommerceQuotes();
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                 if (typeof loadDailyQueue === 'function') loadDailyQueue();
@@ -1714,6 +1719,7 @@
                     throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
                 }
                 resetCommerceCatalogForm();
+                Activation.refresh();
                 await loadCommerceCatalogList();
                 NuraUI.toast(isEdit ? 'Ítem actualizado' : 'Ítem agregado al catálogo', { type: 'success' });
             } catch (err) {

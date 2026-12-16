@@ -468,3 +468,45 @@
     #dash-today-appts-list { max-height: 60vh; }
     #dash-today-appts-list [data-today-appt-row] > div:first-of-type { min-width: min(160px,100%); }
 }
+
+/* Guided setup and reporting use the shared workspace controls. */
+.activation[hidden], #cal-sched-form [hidden] { display: none !important; }
+.activation { min-width: 0; color: var(--nura-text-primary); font-size: 15px; }
+.activation :is(.fintech-card,select), details.activation { padding: clamp(14px,1.5vw,22px); }
+.activation h1 { font-size: clamp(24px,2.25vw,34px); font-weight: 800; letter-spacing: -.035em; }
+.activation h2 { font-size: 20px; font-weight: 750; margin: 18px 0 10px; }
+.activation h3 { font-size: 15px; font-weight: 600; }
+.activation p { color: #485c75; line-height: 1.55; font-size: 14px; margin: 6px 0 12px; }
+.activation summary { cursor: pointer; font-weight: 700; padding-block: 6px; }
+.activation progress { display: block; accent-color: var(--nura-brand); width: 100%; height: 10px; margin: 10px 0; }
+.act-line { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.activation select { padding: 9px 14px; max-width: 100%; min-height: 44px; }
+.activation .btn-primary { border-radius: 10px; padding: 10px 16px; }
+.act-step { display: flex; align-items: baseline; gap: 12px; border-top: 1px solid var(--nura-border); }
+.act-step b { color: #047857; font-size: 18px; }
+.act-link { text-align: left; color: var(--nura-brand); font-weight: 650; min-height: 42px; }
+.act-link:hover { text-decoration: underline; }
+#start-guide details:not([open]) { border-radius: 16px 16px 0 0; padding-block: 10px; }
+#start-guide details[open] + .act-next { display:none; }
+.act-next { background: #edf5ff; padding: 3px 20px 10px; border: 1px solid #d5e5fb; border-top: none; border-radius: 0 0 16px 16px; }
+.act-next p,.act-step p { margin-top: 0; margin-bottom: 4px; }
+.act-metrics,.act-rates { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin:18px 0; }
+.act-rates { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.activation strong { display:block; font-size:28px; font-weight:800; margin-top:10px; }
+.act-rates strong { color:var(--nura-brand); }
+.act-scroll { overflow-x:auto; }
+.act-scroll table { width:100%; text-align:left; white-space:nowrap; }
+.act-scroll :is(td,th) { padding:12px; border-bottom:1px solid var(--nura-border); }
+.act-scroll th { background:var(--nura-surface-muted); }
+@media(max-width:1180px) { .act-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:550px) {
+    .act-rates { grid-template-columns:1fr; }
+    .act-metrics { gap:8px; }
+    .act-metrics h3 { font-size:14px; overflow-wrap:anywhere; }
+    .act-metrics > :last-child { grid-column:1/-1; }
+}
+
+/* Keep the navigation trigger accessible during successive confirmations. */
+@media (max-width: 639px) {
+    #nura-toast-container { left: 4.5rem; }
+}

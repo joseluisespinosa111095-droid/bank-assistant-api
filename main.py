@@ -185,6 +185,7 @@ from routers import (
     customers as customers_router,
     daily_queue as daily_queue_router,
     dashboard as dashboard_router,
+    activation as activation_router,
     health as health_router,
     leads as leads_router,
     loans as loans_router,
@@ -218,6 +219,7 @@ app.include_router(broker_router.router)
 app.include_router(commerce_router.router)
 app.include_router(sales_router.router)
 app.include_router(dashboard_router.router)
+app.include_router(activation_router.router)
 app.include_router(daily_queue_router.router)
 app.include_router(assistant_router.router)
 

@@ -611,14 +611,26 @@
         };
     }
 
-    function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead') {
+    let linkedQuote = null;
+    function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead', quote = null) {
         if (!scheduleModal || saving || !_canAccessCalendar()) return;
         scheduleOpener = document.activeElement;
         scheduleForm.reset();
         field('datetime').value = (prefillDateIso || _todayLocalIso()) + 'T10:00';
         scheduleModal.classList.remove('hidden');
         scheduleModal.firstElementChild.scrollTop = 0;
-        return setCalendarScheduleContactKind(defaultKind);
+        linkedQuote = quote?.id || null;
+        field('activity-type').disabled = !!linkedQuote;
+        field('change').hidden = !!linkedQuote;
+        field('kind-lead').parentElement.hidden = !!linkedQuote;
+        if (!linkedQuote) return setCalendarScheduleContactKind(defaultKind);
+        const customer = quote.customer_id || quote.converted_customer_id;
+        calState.scheduleContactKind = customer ? 'customer' : 'lead';
+        scheduleMode('selected', {id:customer || quote.lead_id, contact_type:calState.scheduleContactKind,
+            name:quote.contact_name+' · '+quote.quote_number});
+        field('activity-type').value = 'MEETING';
+        field('datetime').value = '';
+        field('datetime').focus();
     }
 
     function closeCalendarScheduleModal() {
@@ -645,6 +657,7 @@
             notes: field('notes').value.trim() || null,
             check_conflicts: !confirmed,
         };
+        if (linkedQuote) payload.quote_id = linkedQuote;
         if (!field('create').disabled && canCreateLead()) {
             const phone = field('phone').value.trim();
             if (!/^\d{10,15}$/.test(phone.replace(/\D/g, ''))) {
@@ -696,6 +709,7 @@
         }
         if (!saved) return;
         closeCalendarScheduleModal();
+        Activation.refresh();
         calState.year = Number(dt.slice(0, 4));
         calState.month = Number(dt.slice(5, 7));
         NuraUI.toast(payload.new_lead ? 'Prospecto creado y cita agendada' : 'Actividad agendada', { type: 'success' });

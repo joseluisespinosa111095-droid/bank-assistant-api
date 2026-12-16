@@ -132,6 +132,7 @@ class CalendarNewLead(BaseModel):
 
 
 class CalendarActivityCreateRequest(BaseModel):
+    quote_id: Optional[int] = Field(default=None, gt=0, strict=True)
     new_lead: Optional[CalendarNewLead] = None
     check_conflicts: bool = False
     lead_id: Optional[int] = None
