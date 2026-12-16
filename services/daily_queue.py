@@ -444,6 +444,8 @@ def get_daily_queue(db: Session, *, tenant_id: int) -> dict:
                 "client_name": customer.full_legal_name,
                 "phone": customer.phone_primary,
                 "title": f"{loan.product_name} · {installment_label}",
+                "installment_count": due_count,
+                "first_installment_cents": int(inst.remaining_amount_cents),
                 "stage_or_status": loan.status,
                 "amount": round(due_cents / 100.0, 2),
                 "amount_cents": due_cents,

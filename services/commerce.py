@@ -160,6 +160,7 @@ def serialize_commerce_quote(
         "currency": "MXN",
         "next_action_at": _as_utc(quote.next_action_at).isoformat() if quote.next_action_at else None,
         "notes": quote.notes,
+        "customer_terms": quote.customer_terms,
         "items": [serialize_commerce_quote_line(ln) for ln in lines],
         "created_at": _as_utc(quote.created_at).isoformat() if quote.created_at else None,
         "updated_at": _as_utc(quote.updated_at).isoformat() if quote.updated_at else None,
@@ -525,7 +526,6 @@ def get_commerce_summary(
             "currency": q["currency"],
             "status": q["status"],
             "next_action_at": q["next_action_at"],
-            "notes": q["notes"],
             "created_at": q["created_at"],
             "updated_at": q["updated_at"],
         }
@@ -556,6 +556,7 @@ def create_commerce_quote(
     next_action_explicitly_set: bool,
     notes: Optional[str],
     items: list[dict],
+    customer_terms: Optional[str] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
     has_lead = lead_id is not None
@@ -670,6 +671,7 @@ def create_commerce_quote(
         total_amount=total_amount,
         next_action_at=parsed_next_action,
         notes=clean_notes,
+        customer_terms=(customer_terms or "").strip() or None,
         created_at=now_utc,
         updated_at=now_utc,
     )
@@ -724,6 +726,7 @@ def update_commerce_quote(
     status: Optional[str] = None,
     next_action_at: Optional[str] = None,
     notes: Optional[str] = None,
+    customer_terms: Optional[str] = None,
     fields_set: Optional[Iterable[str]] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
@@ -770,6 +773,9 @@ def update_commerce_quote(
     if "notes" in provided:
         quote.notes = (notes or "").strip() or None
         updated_fields.append("notes")
+    if "customer_terms" in provided:
+        quote.customer_terms = (customer_terms or "").strip() or None
+        updated_fields.append("customer_terms")
 
     quote.updated_at = datetime.now(timezone.utc)
     db.flush()
@@ -1053,7 +1059,7 @@ def mark_quote_whatsapp_event(
             items=[serialize_commerce_quote_line(ln) for ln in lines],
             total_amount=_q2(quote.total_amount),
             currency="MXN",
-            notes=quote.notes,
+            customer_terms=quote.customer_terms,
         )
 
     now_utc = datetime.now(timezone.utc)
@@ -1132,7 +1138,7 @@ def apply_quote_daily_queue_result(
 ) -> dict:
     """Explicit write contract for Tu Dia en NURA follow-up results on COMMERCE quotes.
 
-    Preserves `quote.notes` (commercial quote terms) untouched; stores the follow-up note
+    Preserves `quote.notes` (internal notes) untouched; stores the follow-up note
     strictly in `FollowUpLogModel`; clears `next_action_at` on `closed_won`/`closed_lost`;
     and emits `COMMERCE_QUOTE_UPDATED` audit whenever `status` or `next_action_at` changes.
     """
@@ -1186,7 +1192,7 @@ def apply_quote_daily_queue_result(
         quote.next_action_at = final_next_action_utc
         updated_fields.append("next_action_at")
 
-    # Never overwrite quote.notes (commercial terms); touch updated_at on follow-up
+    # Never overwrite quote.notes (internal notes); touch updated_at on follow-up
     quote.updated_at = now_utc
 
     log_entry = FollowUpLogModel(

@@ -20,6 +20,7 @@
         editingCatalogItemId: null,
     };
 
+    let wapSession = 0;
     const wapState = {
         mode: null, // 'commerce_quote' | 'daily_queue'
         quoteId: null,
@@ -225,6 +226,7 @@
                     q.contact_name || '',
                     q.contact_code || '',
                     q.notes || '',
+                    q.customer_terms || '',
                 ].join(' ').toLowerCase();
                 const phoneDigits = String(q.contact_phone || '').replace(/\D/g, '');
                 const matchesText = haystack.includes(searchRaw);
@@ -329,7 +331,7 @@
                             <span class="font-mono text-xs font-semibold text-slate-900">${_esc(q.quote_number)}</span>
                             <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${meta.badge}">${_esc(meta.label)}</span>
                         </div>
-                        ${q.notes ? `<p class="text-[11px] text-slate-400 truncate max-w-[240px] mt-0.5">${_esc(q.notes)}</p>` : ''}
+                        ${q.notes ? `<p class="text-[11px] text-slate-400 truncate max-w-[240px] mt-0.5">Nota interna · ${_esc(q.notes)}</p>` : ''}
                     </td>
                     <td class="py-3.5 px-4 align-middle">
                         <div class="flex items-center gap-1.5 flex-wrap">
@@ -349,9 +351,9 @@
                     </td>
                     <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5 justify-end">
-                            <button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
+                            ${canWrite ? `<button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
                                 Preparar WhatsApp
-                            </button>
+                            </button>` : ''}
                             <button type="button" data-comm-print-btn="true" onclick="printCommerceQuote(${Number(q.id)})" class="py-1.5 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition" title="Imprimir o guardar PDF">
                                 Imprimir / PDF
                             </button>
@@ -360,7 +362,7 @@
                                 Duplicar
                             </button>
                             <button type="button" onclick="openCommerceStatusModal(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition">
-                                Cambiar estatus
+                                Estatus y notas
                             </button>
                             ` : ''}
                         </div>
@@ -427,19 +429,19 @@
                     </table>
                 </div>
 
-                ${quote.notes ? `
+                ${quote.customer_terms ? `
                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs space-y-1">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Notas y Condiciones</p>
-                    <p class="text-slate-700 whitespace-pre-line leading-relaxed">${_esc(quote.notes)}</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Condiciones para el cliente</p>
+                    <p class="text-slate-700 whitespace-pre-line leading-relaxed break-words">${_esc(quote.customer_terms)}</p>
                 </div>
                 ` : ''}
 
-                <p class="text-[11px] text-slate-500 italic pt-1">Cotización informativa. Vigencia sugerida: 15 días.</p>
+                <p class="text-[11px] text-slate-500 italic pt-1">Cotización informativa.</p>
             </div>
         `;
     }
 
-    async function printCommerceQuote(quoteOrId) {
+    async function printCommerceQuote(quoteOrId, session = null) {
         let quote = (quoteOrId && typeof quoteOrId === 'object')
             ? quoteOrId
             : commState.quotesById.get(Number(quoteOrId));
@@ -465,6 +467,7 @@
             }
             return;
         }
+        if (session !== null && session !== wapSession) return;
         const html = buildCommerceQuotePrintHtml(quote);
         if (typeof executePrint === 'function') {
             executePrint('COTIZACIÓN COMERCIAL', quote.quote_number || `COT-${quote.id}`, html);
@@ -550,6 +553,18 @@
         const modal = document.getElementById('whatsapp-prepare-modal');
         if (!modal) return;
 
+        const session = ++wapSession;
+        // Detach a prior request's loading button before its finally block runs.
+        for (const [id, label] of [['wap-open-btn', 'Abrir WhatsApp'], ['wap-confirm-btn', 'Confirmar envío']]) {
+            const old = document.getElementById(id);
+            if (old?.getAttribute('aria-busy') === 'true') {
+                const fresh = old.cloneNode(false);
+                fresh.removeAttribute('aria-busy');
+                fresh.textContent = label;
+                old.replaceWith(fresh);
+            }
+        }
+        clearTimeout(wapCopyResetTimer);
         wapState.mode = opts.mode === 'daily_queue' ? 'daily_queue' : 'commerce_quote';
         wapState.quoteId = opts.quoteId ? Number(opts.quoteId) : (opts.entityType === 'deal' ? Number(opts.entityId) : null);
         wapState.quoteObj = opts.quoteObj || (wapState.quoteId ? commState.quotesById.get(wapState.quoteId) : null) || null;
@@ -622,10 +637,15 @@
 
         try {
             const data = await _postWhatsAppEvent('whatsapp_prepared', null);
+            if (session !== wapSession) return;
             wapState.phone = data.phone || null;
             wapState.hasValidPhone = Boolean(data.whatsapp_url);
             if (msgEl) {
                 msgEl.value = data.message || '';
+                msgEl.scrollTop = 0;
+                if (msgEl.value.length > msgEl.maxLength) {
+                    _setWapError('El mensaje supera los 3000 caracteres. Acórtalo o comparte el PDF.');
+                }
                 msgEl.disabled = false;
             }
             if (subEl && (data.contact_name || data.quote_number)) {
@@ -641,17 +661,19 @@
             if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
             if (confirmBtn) confirmBtn.disabled = false;
         } catch (err) {
+            if (session !== wapSession) return;
             if (msgEl) {
                 msgEl.value = '';
                 msgEl.disabled = false;
             }
             _setWapError(err.message || 'No se pudo preparar el mensaje de WhatsApp.');
         } finally {
-            wapState.busy = false;
+            if (session === wapSession) wapState.busy = false;
         }
     }
 
     function closeWhatsAppPrepareModal() {
+        ++wapSession;
         document.getElementById('whatsapp-prepare-modal')?.classList.add('hidden');
     }
 
@@ -705,9 +727,9 @@
         }
         try {
             if (wapState.quoteObj) {
-                await printCommerceQuote(wapState.quoteObj);
+                await printCommerceQuote(wapState.quoteObj, wapSession);
             } else if (wapState.quoteId) {
-                await printCommerceQuote(wapState.quoteId);
+                await printCommerceQuote(wapState.quoteId, wapSession);
             }
         } finally {
             if (printBtn) {
@@ -719,12 +741,17 @@
 
     async function handleWhatsAppOpenClick() {
         if (wapState.busy) return;
+        const session = wapSession;
         const msgEl = document.getElementById('wap-message');
         const openBtn = document.getElementById('wap-open-btn');
         const confirmBtn = document.getElementById('wap-confirm-btn');
         const editedMsg = (msgEl?.value || '').trim();
         _setWapError('');
 
+        if (editedMsg.length > msgEl.maxLength) {
+            _setWapError('Acorta el mensaje a 3000 caracteres o comparte el PDF.');
+            return;
+        }
         if (!editedMsg) {
             _setWapError('Escribe o conserva un mensaje antes de abrir WhatsApp.');
             return;
@@ -736,6 +763,7 @@
             await NuraUI.withButtonLoading(openBtn, 'Abriendo...', async () => {
                 try {
                     const data = await _postWhatsAppEvent('whatsapp_open_requested', editedMsg);
+                    if (session !== wapSession) return;
                     wapState.openedOnce = true;
                     if (data.whatsapp_url) {
                         window.open(data.whatsapp_url, '_blank', 'noopener,noreferrer');
@@ -747,24 +775,30 @@
                         _setWapError('Este contacto no tiene un teléfono válido registrado para abrir WhatsApp.');
                     }
                 } catch (err) {
+                    if (session !== wapSession) return;
                     _setWapError(err.message || 'No se pudo registrar la apertura de WhatsApp.');
                 }
             });
         } finally {
-            wapState.busy = false;
-            if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
-            if (confirmBtn) confirmBtn.disabled = false;
+            if (session === wapSession) wapState.busy = false;
+            if (session === wapSession && openBtn) openBtn.disabled = !wapState.hasValidPhone;
+            if (session === wapSession && confirmBtn) confirmBtn.disabled = false;
         }
     }
 
     async function handleWhatsAppConfirmSendClick() {
         if (wapState.busy) return;
+        const session = wapSession;
         const msgEl = document.getElementById('wap-message');
         const confirmBtn = document.getElementById('wap-confirm-btn');
         const openBtn = document.getElementById('wap-open-btn');
         const editedMsg = (msgEl?.value || '').trim();
         _setWapError('');
 
+        if (editedMsg.length > msgEl.maxLength) {
+            _setWapError('Acorta el mensaje a 3000 caracteres o comparte el PDF.');
+            return;
+        }
         if (!editedMsg) {
             _setWapError('El mensaje no puede estar vacío al confirmar envío.');
             return;
@@ -776,6 +810,7 @@
             await NuraUI.withButtonLoading(confirmBtn, 'Confirmando...', async () => {
                 try {
                     await _postWhatsAppEvent('whatsapp_send_confirmed', editedMsg);
+                    if (session !== wapSession) return;
                     wapState.confirmed = true;
                     closeWhatsAppPrepareModal();
                     if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
@@ -787,12 +822,13 @@
                     if (typeof loadDailyQueue === 'function') loadDailyQueue();
                     if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                 } catch (err) {
+                    if (session !== wapSession) return;
                     _setWapError(err.message || 'No se pudo confirmar el envío.');
                 }
             });
         } finally {
-            wapState.busy = false;
-            if (openBtn) openBtn.disabled = !wapState.hasValidPhone;
+            if (session === wapSession) wapState.busy = false;
+            if (session === wapSession && openBtn) openBtn.disabled = !wapState.hasValidPhone;
         }
     }
 
@@ -1221,7 +1257,7 @@
         const kind = defaultKind === 'customer' ? 'customer' : 'lead';
         cq('lines-container').replaceChildren();
         cq('form').querySelector('[onclick="addCommerceQuoteLine()"]').disabled = true;
-        cq('notes').disabled = Boolean(dupQuote);
+        cq('terms').disabled = Boolean(dupQuote);
         cq('live-total').textContent = _fmtMXN(0);
         cq('picker-row').classList.add('hidden');
         cq('form').scrollTop = 0;
@@ -1235,7 +1271,7 @@
         }
         if (session !== quoteSession) return;
         cq('form').querySelector('[onclick="addCommerceQuoteLine()"]').disabled = false;
-        cq('notes').disabled = false;
+        cq('terms').disabled = false;
         _populateCatalogPicker();
         if (dupQuote && Array.isArray(dupQuote.items) && dupQuote.items.length > 0) {
             commState.draftLines = dupQuote.items.map(ln => ({
@@ -1245,8 +1281,8 @@
                 quantity: String(ln.quantity ?? 1),
                 unit_price: Number(ln.unit_price ?? 0).toFixed(2),
             }));
-            const notesEl = document.getElementById('cq-notes');
-            if (notesEl) notesEl.value = dupQuote.notes || '';
+            // Keep agreed conditions editable, never copy the original team's follow-up.
+            cq('terms').value = dupQuote.customer_terms || '';
             _renderDraftLines();
         } else if (commState.catalogItems.length === 0) {
             addCommerceQuoteLine();
@@ -1365,8 +1401,9 @@
 
         const payload = {
             status: 'quoted',
-            next_action_at: nextActionAt,
+            next_action_at: new Date(nextActionAt).toISOString(),
             notes: notes || null,
+            customer_terms: cq('terms').value.trim() || null,
             items: preparedItems,
         };
         if (contactKind === 'customer') {
@@ -1437,6 +1474,12 @@
         document.getElementById('cs-status').value = quote.status || 'quoted';
         document.getElementById('cs-next-action-at').value = _isoToLocalInputValue(quote.next_action_at);
         document.getElementById('cs-notes').value = quote.notes || '';
+        document.getElementById('cs-terms').value = quote.customer_terms || '';
+        for (const id of ['cs-status', 'cs-next-action-at', 'cs-notes', 'cs-terms']) {
+            const el = document.getElementById(id);
+            el.dataset.initial = el.value;
+        }
+        modal.firstElementChild.scrollTop = 0;
         syncCommerceStatusModalUI();
         modal.classList.remove('hidden');
     }
@@ -1465,11 +1508,20 @@
             return;
         }
 
-        const payload = {
-            status,
-            next_action_at: isOpen ? nextAt : null,
-            notes: notes || null,
+        // Avoid overwriting untouched fields or shifting an existing follow-up time.
+        const changed = id => {
+            const el = document.getElementById(id);
+            return el.value !== el.dataset.initial;
         };
+        const payload = {};
+        if (changed('cs-status')) payload.status = status;
+        if (isOpen && changed('cs-next-action-at')) payload.next_action_at = new Date(nextAt).toISOString();
+        if (changed('cs-notes')) payload.notes = notes || null;
+        if (changed('cs-terms')) payload.customer_terms = document.getElementById('cs-terms').value.trim() || null;
+        if (!Object.keys(payload).length) {
+            closeCommerceStatusModal();
+            return;
+        }
 
         await NuraUI.withButtonLoading(submitBtn, 'Guardando...', async () => {
             try {
@@ -1483,13 +1535,14 @@
                 if (!res.ok) {
                     throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
                 }
+                commState.quotesById.set(quoteId, data);
                 closeCommerceStatusModal();
                 await loadCommerceQuotes();
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                 if (typeof loadDailyQueue === 'function') loadDailyQueue();
-                NuraUI.toast(`Estatus actualizado (${data.quote_number || ''})`, { type: 'success' });
+                NuraUI.toast(`Cotización actualizada (${data.quote_number || ''})`, { type: 'success' });
                 if (
-                    data.status === 'closed_won' &&
+                    payload.status === 'closed_won' && data.status === 'closed_won' &&
                     data.contact_type === 'lead' &&
                     data.lead_id &&
                     data.lead_stage !== 'CONVERTED'

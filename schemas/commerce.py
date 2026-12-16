@@ -31,14 +31,16 @@ class CommerceQuoteCreateRequest(BaseModel):
     customer_id: Optional[int] = None
     status: str = Field(default="quoted", max_length=20)
     next_action_at: Optional[str] = None
-    notes: Optional[str] = Field(default=None, max_length=2500)
+    notes: Optional[str] = Field(default=None, max_length=2500, description="Internal team notes")
+    customer_terms: Optional[str] = Field(default=None, max_length=1000, description="Visible in PDF and WhatsApp")
     items: list[CommerceQuoteLineCreateRequest] = Field(..., min_length=1, max_length=100)
 
 
 class CommerceQuoteUpdateRequest(BaseModel):
     status: Optional[str] = Field(default=None, max_length=20)
     next_action_at: Optional[str] = None
-    notes: Optional[str] = Field(default=None, max_length=2500)
+    notes: Optional[str] = Field(default=None, max_length=2500, description="Internal team notes")
+    customer_terms: Optional[str] = Field(default=None, max_length=1000, description="Visible in PDF and WhatsApp")
 
 
 class CommerceQuoteWhatsAppEventRequest(BaseModel):

@@ -1410,6 +1410,7 @@ class CommerceItemModel(Base):
 
 class CommerceQuoteModel(Base):
     __tablename__ = "commerce_quotes"
+    customer_terms = Column(Text, nullable=True)
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
     quote_number = Column(String(24), index=True, nullable=False)

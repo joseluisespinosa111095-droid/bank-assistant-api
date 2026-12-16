@@ -82,7 +82,7 @@ def build_commerce_quote_share_message(
     items: Iterable[dict],
     total_amount: Decimal | float | int | str,
     currency: str = "MXN",
-    notes: Optional[str] = None,
+    customer_terms: Optional[str] = None,
 ) -> str:
     """Commercial quote breakdown message for sharing via WhatsApp."""
     lines_txt = []
@@ -101,9 +101,9 @@ def build_commerce_quote_share_message(
         "",
         f"Total: {format_mxn_from_decimal(total_amount, currency)}",
     ]
-    clean_notes = (notes or "").strip()
-    if clean_notes:
-        parts.extend(["", f"Notas: {clean_notes}"])
+    terms = (customer_terms or "").strip()
+    if terms:
+        parts.extend(["", f"Condiciones: {terms}"])
     parts.extend(["", "Quedo atento a cualquier duda o comentario."])
     return "\n".join(parts)
 

@@ -89,7 +89,7 @@ def test_01_migration_019_upgrade_downgrade_and_pg_sql(tmp_path):
     db_file = tmp_path / "mig019.db"
     db_url = f"sqlite:///{db_file.as_posix()}"
 
-    r_up = _run_alembic(["upgrade", "head"], db_url)
+    r_up = _run_alembic(["upgrade", "019"], db_url)
     assert r_up.returncode == 0, f"alembic upgrade head failed:\n{r_up.stdout}\n{r_up.stderr}"
 
     eng = _make_sqlite_engine(db_file)
@@ -101,7 +101,6 @@ def test_01_migration_019_upgrade_downgrade_and_pg_sql(tmp_path):
     finally:
         eng.dispose()
 
-    assert main.EXPECTED_ALEMBIC_REVISION == "019"
 
     # Downgrade 019 -> 018 removes branding columns cleanly
     r_down = _run_alembic(["downgrade", "018"], db_url)

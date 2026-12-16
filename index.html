@@ -5022,8 +5022,12 @@
                             </div>
 
                             <div>
-                                <label for="cq-notes" class="block text-xs font-medium text-slate-600 mb-1">Notas (opcional)</label>
-                                <textarea id="cq-notes" rows="2" maxlength="2500" placeholder="Condiciones de entrega, vigencia o comentarios para el cliente..." class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></textarea>
+                                <label for="cq-terms" class="block text-xs font-semibold text-slate-700">Condiciones para el cliente (opcional)</label>
+                                <p class="mb-1 text-xs text-slate-600">Aparecen en el PDF y en el mensaje de cotización.</p>
+                                <textarea id="cq-terms" rows="2" maxlength="1000" placeholder="Ej. Precio válido por 7 días" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
+                                <label for="cq-notes" class="block mt-3 text-xs font-semibold text-slate-700">Notas internas (opcional)</label>
+                                <p class="mb-1 text-xs text-slate-600">Solo para el equipo. Se excluyen del PDF y de WhatsApp.</p>
+                                <textarea id="cq-notes" rows="2" maxlength="2500" placeholder="Ej. Llamar mañana para confirmar la cita" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
                             </div>
                         </div>
                     </div>
@@ -5038,10 +5042,10 @@
 
         <!-- NURA COMMERCE: CAMBIAR ESTATUS MODAL -->
         <div id="commerce-status-modal" role="dialog" aria-modal="true" aria-labelledby="commerce-status-modal-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl border border-slate-200/80 max-h-[90dvh] overflow-y-auto">
                 <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div>
-                        <h3 id="commerce-status-modal-title" class="font-bold text-slate-900 text-base">Cambiar estatus</h3>
+                        <h3 id="commerce-status-modal-title" class="font-bold text-slate-900 text-base">Estatus y notas</h3>
                         <p id="cs-subtitle" class="text-[11px] text-slate-500 mt-0.5"></p>
                     </div>
                     <button type="button" onclick="closeCommerceStatusModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition">✕</button>
@@ -5062,12 +5066,16 @@
 
                     <div id="cs-next-action-wrap">
                         <label for="cs-next-action-at" class="block text-xs font-medium text-slate-600 mb-1">Próxima acción *</label>
-                        <input type="datetime-local" id="cs-next-action-at" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs tabular-nums">
+                        <input type="datetime-local" id="cs-next-action-at" class="min-w-0 max-w-full appearance-none w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs tabular-nums">
                     </div>
 
                     <div>
-                        <label for="cs-notes" class="block text-xs font-medium text-slate-600 mb-1">Notas</label>
-                        <textarea id="cs-notes" rows="2" maxlength="2500" placeholder="Comentarios de seguimiento o motivo de cierre..." class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs"></textarea>
+                        <label for="cs-terms" class="block text-xs font-semibold text-slate-700">Condiciones para el cliente (opcional)</label>
+                        <p class="mb-1 text-xs text-slate-600">Aparecen en el PDF y en el mensaje de cotización.</p>
+                        <textarea id="cs-terms" rows="2" maxlength="1000" placeholder="Ej. Precio válido por 7 días" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
+                        <label for="cs-notes" class="block mt-3 text-xs font-semibold text-slate-700">Notas internas (opcional)</label>
+                        <p class="mb-1 text-xs text-slate-600">Solo para el equipo. Se excluyen del PDF y de WhatsApp.</p>
+                        <textarea id="cs-notes" rows="2" maxlength="2500" placeholder="Ej. Llamar mañana para confirmar la cita" class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-base sm:text-sm"></textarea>
                     </div>
 
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -5150,14 +5158,13 @@
 
                     <div>
                         <label for="wap-message" class="block text-[11px] font-semibold text-slate-600 mb-1.5">Mensaje editable para WhatsApp</label>
-                        <textarea id="wap-message" rows="7" maxlength="2000" class="w-full fintech-input bg-white rounded-xl p-3 text-xs leading-relaxed text-slate-800"></textarea>
+                        <textarea id="wap-message" rows="7" maxlength="3000" class="w-full fintech-input bg-white rounded-xl p-3 text-base sm:text-sm leading-relaxed text-slate-800"></textarea>
                     </div>
 
                     <div id="wap-status-banner" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-medium"></div>
 
                     <p class="text-[11px] text-slate-500 leading-relaxed">
-                        <strong>Paso 1:</strong> Revisa el mensaje y pulsa <strong>Abrir WhatsApp</strong> (esto solo abre <code>wa.me</code> y <strong>no</strong> marca el envío como realizado).<br>
-                        <strong>Paso 2:</strong> Cuando lo hayas enviado, pulsa <strong>Confirmar envío</strong> (declaración manual del asesor; no es confirmación automática de Meta/WhatsApp).
+                        Revisa el destinatario y el mensaje. Después de enviarlo en WhatsApp, pulsa <strong>Confirmar envío</strong> para registrarlo en NURA.
                     </p>
                 </div>
 
@@ -5267,7 +5274,7 @@
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
     <script src="/static/js/03-core-auth.js?v=20261210-ab1"></script>
     <script src="/static/js/04-platform.js?v=20261215-mobile"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=20261215-mobile"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=20261215-terms"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
     <script src="/static/js/08-team-assistant.js?v=20261215-mobile"></script>
@@ -5275,7 +5282,7 @@
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
     <script src="/static/js/11-calendar.js?v=20261214-ux1"></script>
-    <script src="/static/js/12-daily-queue.js?v=20261210-ab1"></script>
-    <script src="/static/js/13-commerce.js?v=20261215-print"></script>
+    <script src="/static/js/12-daily-queue.js?v=20261215-terms"></script>
+    <script src="/static/js/13-commerce.js?v=20261215-terms"></script>
 </body>
 </html>

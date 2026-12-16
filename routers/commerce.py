@@ -231,6 +231,7 @@ def api_create_commerce_quote(
             next_action_at=payload.next_action_at,
             next_action_explicitly_set=("next_action_at" in payload.model_fields_set),
             notes=payload.notes,
+            customer_terms=payload.customer_terms,
             items=[line.model_dump() for line in payload.items],
             ip_address=get_client_ip(request),
         )
@@ -266,6 +267,7 @@ def api_update_commerce_quote(
             status=payload.status,
             next_action_at=payload.next_action_at,
             notes=payload.notes,
+            customer_terms=payload.customer_terms,
             fields_set=payload.model_fields_set,
             ip_address=get_client_ip(request),
         )
