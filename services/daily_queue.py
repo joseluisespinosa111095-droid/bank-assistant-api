@@ -144,7 +144,7 @@ def _fetch_latest_logs_map(db: Session, tenant_id: int) -> dict[tuple[str, int],
     return latest
 
 
-def get_daily_queue(db: Session, *, tenant_id: int) -> dict:
+def get_daily_queue(db: Session, *, tenant_id: int, viewer=None) -> dict:
     enabled_modules = get_enabled_module_codes(db, tenant_id, is_superadmin=False)
     has_lending = LENDING_MODULE_CODE in enabled_modules
     has_broker = BROKER_MODULE_CODE in enabled_modules
@@ -364,6 +364,12 @@ def get_daily_queue(db: Session, *, tenant_id: int) -> dict:
         )
         due_today_entries.extend(deal_due)
         cooling_entries.extend(deal_cooling)
+
+    if "REAL_ESTATE" in enabled_modules and viewer and viewer.tenant_id == tenant_id and viewer.role in ("OWNER_ADMIN", "SALES_AGENT"):
+        from services.estate_followups import queue
+        estate_due, estate_cooling = queue(db, viewer, now_utc, today_end_utc, cooling_cutoff_utc)
+        due_today_entries.extend(estate_due)
+        cooling_entries.extend(estate_cooling)
 
     due_today_entries.sort(key=lambda pair: pair[0])
     cooling_entries.sort(key=lambda pair: pair[0])

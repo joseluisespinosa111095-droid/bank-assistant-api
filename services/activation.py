@@ -7,7 +7,7 @@ from sqlalchemy import func
 
 from core.config import PLATFORM_TENANT_SLUG
 from core.utils import get_crm_timezone
-from models import (AuditLogModel as Audit, CommerceItemModel as Item,
+from models import (EstateOpportunity, RealEstateUnit, EstateFollowup, AuditLogModel as Audit, CommerceItemModel as Item,
                     CommerceQuoteModel as Quote, CommerceSale as Sale,
                     FollowUpLogModel as Touch, TenantModel as Tenant)
 from services.modules import get_tenants_modules_summary_bulk
@@ -16,7 +16,10 @@ from services.whatsapp_helper import WHATSAPP_EVENT_SEND_CONFIRMED
 GUIDE = "ONBOARDING_QUEUE_REVIEWED"
 BOOK = "CALENDAR_ACTIVITY_SCHEDULED"
 RESULT = "DAILY_QUEUE_RESULT_LOGGED"
-ACTIVITY = (BOOK, RESULT, "CALENDAR_ACTIVITY_DISPOSITION", "COMMERCE_ITEM_CREATED",
+ACTIVITY = ("RE_FOLLOWUP_PLAN", "RE_FOLLOWUP_DONE", "RE_FOLLOWUP_ASSIGN",
+            "RE_OPPORTUNITY_INTEREST", "RE_OPPORTUNITY_OFFER", "RE_OPPORTUNITY_NEGOTIATION",
+            "RE_OPPORTUNITY_WON", "RE_OPPORTUNITY_LOST", "REAL_ESTATE_CREATED", "REAL_ESTATE_UPDATED",
+            BOOK, RESULT, "CALENDAR_ACTIVITY_DISPOSITION", "COMMERCE_ITEM_CREATED",
             "COMMERCE_QUOTE_CREATED", "WHATSAPP_SEND_CONFIRMED", "COMMERCE_SALE_REGISTERED",
             "COMMERCE_PAYMENT_RECORDED", "LEAD_CREATED", "CUSTOMER_CREATED")
 
@@ -40,7 +43,7 @@ def meeting(details):
     return info.get('activity_type') == 'MEETING' or str(info.get('reference', '')).startswith('VTA-')
 
 
-def progress(db, tenants, commerce_ids):
+def progress(db, tenants, commerce_ids, estate_ids=()):
     ids = [t.id for t in tenants]
     if not ids:
         return {}
@@ -50,8 +53,16 @@ def progress(db, tenants, commerce_ids):
     catalog = present(db.query(Item.tenant_id).filter(Item.tenant_id.in_(commerce_ids), Item.is_active.is_(True)))
     quoted = present(db.query(Quote.tenant_id).filter(Quote.tenant_id.in_(commerce_ids)))
     reviewed = present(events(db, ids, [GUIDE]).with_entities(Audit.tenant_id))
+    inventory, interests, planned = (
+        [present(db.query(m.tenant_id).filter(m.tenant_id.in_(estate_ids))) for m in
+         (RealEstateUnit, EstateOpportunity, EstateFollowup)] if estate_ids else (set(),set(),set())
+    )
+    toured = set()
     booked = set()
     for tid, details in events(db, ids, [BOOK]).with_entities(Audit.tenant_id, Audit.details_json):
+        if json.loads(details or '{}').get("estate_id"):
+            toured.add(tid)
+            continue
         if tid not in booked and meeting(details):
             booked.add(tid)
     result = {}
@@ -59,7 +70,12 @@ def progress(db, tenants, commerce_ids):
         steps = dict(business=bool(t.name.strip() and (t.business_phone or '').strip()))
         if t.id in commerce_ids:
             steps.update(catalog=t.id in catalog, quote=t.id in quoted)
-        steps.update(appointment=t.id in booked, queue=t.id in reviewed)
+        if t.id in estate_ids:
+            steps.update(estate_unit=t.id in inventory, estate_buyer=t.id in interests,
+                         estate_visit=t.id in toured, estate_plan=t.id in planned)
+        if t.id not in estate_ids or t.id in commerce_ids:
+            steps.update(appointment=t.id in booked)
+        steps.update(queue=t.id in reviewed)
         result[t.id] = dict(steps=steps, percent=round(100 * sum(steps.values()) / len(steps)))
     return result
 
@@ -82,8 +98,10 @@ def results(db, tid, period):
         if kind == RESULT:
             followed += 1
         elif meeting(details):
-            booked += 1
             info = json.loads(details)
+            if info.get("estate_id"):
+                continue
+            booked += 1
             if str(info.get('reference', '')).startswith("VTA-"):
                 visits += 1
             elif str(info.get('quote_id', '')).isdigit():
@@ -101,7 +119,8 @@ def adoption(db):
     tenants = db.query(Tenant).filter(Tenant.slug != PLATFORM_TENANT_SLUG).order_by(Tenant.id).all()
     modules = get_tenants_modules_summary_bulk(db)
     commerce = {t.id for t in tenants if 'COMMERCE' in modules.get(t.id, {}).get('enabled_modules', [])}
-    steps = progress(db, tenants, commerce)
+    estate = {t.id for t in tenants if "REAL_ESTATE" in modules.get(t.id, {}).get("enabled_modules", [])}
+    steps = progress(db, tenants, commerce, estate)
     start, end = bounds('7d')
     actors, days, last = defaultdict(set), defaultdict(set), {}
     tz = get_crm_timezone()

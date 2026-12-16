@@ -1554,3 +1554,177 @@ class CommercePayment(Base):
         CheckConstraint("amount > 0 AND balance >= 0"),
         CheckConstraint("method IN ('cash','card','transfer','other')"),
     )
+
+
+class InventoryRecord:
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    state = Column(String(80), nullable=False)
+    city = Column(String(100), nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_by = Column(Integer, nullable=False)
+    archived_at = Column(DateTime(timezone=True))
+
+
+def _inventory_constraints():
+    return (
+        UniqueConstraint("tenant_id", "id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "updated_by"], ["users.tenant_id", "users.id"]
+        ),
+    )
+
+
+class RealEstateDevelopment(InventoryRecord, Base):
+    __tablename__ = "re_developments"
+    name = Column(String(140), nullable=False)
+    country_code = Column(String(2), nullable=False, default="MX")
+    __table_args__ = (
+        *_inventory_constraints(),
+        Index("ix_re_dev_city", "tenant_id", "city"),
+    )
+
+
+class RealEstateUnit(InventoryRecord, Base):
+    __tablename__ = "re_units"
+    folio = Column(String(32), nullable=False)
+    development_id = Column(Integer)
+    unit_code = Column(String(40))
+    title = Column(String(160), nullable=False)
+    kind = Column(String(20), nullable=False)
+    price_minor = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False)
+    area_m2 = Column(Numeric(12, 2))
+    bedrooms = Column(Integer)
+    bathrooms = Column(Numeric(4, 1))
+    status = Column(String(16), nullable=False)
+    __table_args__ = (
+        *_inventory_constraints(),
+        ForeignKeyConstraint(
+            ["tenant_id", "development_id"],
+            ["re_developments.tenant_id", "re_developments.id"],
+        ),
+        UniqueConstraint("tenant_id", "folio"),
+        UniqueConstraint("tenant_id", "development_id", "unit_code"),
+        CheckConstraint(
+            "development_id IS NULL OR (unit_code IS NOT NULL AND length(trim(unit_code)) > 0 AND unit_code = upper(trim(unit_code)))"
+        ),
+        CheckConstraint("price_minor > 0 AND currency IN ('USD','MXN')"),
+        CheckConstraint("area_m2 > 0 AND bedrooms >= 0 AND bathrooms >= 0"),
+        CheckConstraint("status IN ('AVAILABLE','ON_HOLD','SOLD')"),
+        CheckConstraint("kind IN ('HOUSE','CONDO','LAND','OTHER')"),
+        Index("ix_re_units_status", "tenant_id", "status"),
+        Index("ix_re_units_city", "tenant_id", "city"),
+    )
+
+
+class RealEstateMedia(Base):
+    __tablename__ = "re_media"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    unit_id = Column(Integer, nullable=False)
+    uploaded_by = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    position = Column(Integer, nullable=False)
+    digest = Column(String(64), nullable=False)
+    content_type = Column(String(32), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    usage_confirmed = Column(Boolean, nullable=False)
+    image = deferred(Column(LargeBinary, nullable=False))
+    thumbnail = deferred(Column(LargeBinary, nullable=False))
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["re_units.tenant_id", "re_units.id"]),
+        ForeignKeyConstraint(["tenant_id", "uploaded_by"], ["users.tenant_id", "users.id"]),
+        UniqueConstraint("tenant_id", "unit_id", "digest"),
+        UniqueConstraint("tenant_id", "unit_id", "position"),
+        CheckConstraint("size_bytes > 0 AND usage_confirmed"),
+    )
+
+
+class EstateOpportunity(Base):
+    __tablename__ = "re_opportunities"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    unit_id = Column(Integer, nullable=False)
+    lead_id = Column(Integer)
+    customer_id = Column(Integer)
+    owner_user_id = Column(Integer, nullable=False)
+    stage = Column(String(20), nullable=False, default="INTEREST")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    closed_at = Column(DateTime(timezone=True))
+    price_minor = Column(BigInteger)
+    currency = Column(String(3))
+    version = Column(Integer, nullable=False, default=1)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id"),
+        ForeignKeyConstraint(["tenant_id", "unit_id"], ["re_units.tenant_id", "re_units.id"]),
+        ForeignKeyConstraint(["tenant_id", "lead_id"], ["leads.tenant_id", "leads.id"]),
+        ForeignKeyConstraint(["tenant_id", "customer_id"], ["customers.tenant_id", "customers.id"]),
+        ForeignKeyConstraint(["tenant_id", "owner_user_id"], ["users.tenant_id", "users.id"]),
+        CheckConstraint("(lead_id IS NULL) <> (customer_id IS NULL)"),
+        CheckConstraint("stage IN ('INTEREST','OFFER','NEGOTIATION','WON','LOST')"),
+        CheckConstraint("(stage IN ('WON','LOST')) = (closed_at IS NOT NULL)"),
+        CheckConstraint("stage <> 'WON' OR (price_minor IS NOT NULL AND price_minor > 0 AND currency IS NOT NULL AND currency IN ('USD','MXN'))"),
+        Index("uq_re_won", "tenant_id","unit_id",unique=True,sqlite_where=text("stage='WON'"),postgresql_where=text("stage='WON'")),
+        Index("uq_re_open_lead", "tenant_id","unit_id","lead_id",unique=True,sqlite_where=text("closed_at IS NULL"),postgresql_where=text("closed_at IS NULL")),
+        Index("uq_re_open_customer", "tenant_id","unit_id","customer_id",unique=True,sqlite_where=text("closed_at IS NULL"),postgresql_where=text("closed_at IS NULL")),
+    )
+
+
+class EstateReferral(Base):
+    __tablename__ = "re_referrals"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    opportunity_id = Column(Integer, nullable=False)
+    recorded_by = Column(Integer, nullable=False)
+    partner = Column(String(120), nullable=False)
+    reference = Column(String(120), nullable=False)
+    rate_bps = Column(Integer, nullable=False)
+    share_bps = Column(Integer, nullable=False)
+    received_minor = Column(BigInteger)
+    receipt = Column(String(120))
+    received_at = Column(DateTime(timezone=True))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    version = Column(Integer, nullable=False, default=1)
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "opportunity_id"], ["re_opportunities.tenant_id", "re_opportunities.id"]),
+        ForeignKeyConstraint(["tenant_id", "recorded_by"], ["users.tenant_id", "users.id"]),
+        UniqueConstraint("tenant_id", "opportunity_id"),
+        UniqueConstraint("tenant_id", "reference"),
+        UniqueConstraint("tenant_id", "receipt"),
+        CheckConstraint("rate_bps BETWEEN 0 AND 10000 AND share_bps BETWEEN 0 AND 10000"),
+        CheckConstraint("(received_minor IS NULL AND receipt IS NULL AND received_at IS NULL) OR (received_minor IS NOT NULL AND received_minor > 0 AND receipt IS NOT NULL AND received_at IS NOT NULL)"),
+    )
+
+
+class EstateFollowup(Base):
+    __tablename__ = "re_followups"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    opportunity_id = Column(Integer, nullable=False)
+    owner_user_id = Column(Integer, nullable=False)
+    action = Column(String(240), nullable=False)
+    due_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    outcome = Column(String(16))
+    result = Column(String(300))
+    resolved_at = Column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "opportunity_id"], ["re_opportunities.tenant_id", "re_opportunities.id"]),
+        ForeignKeyConstraint(["tenant_id", "owner_user_id"], ["users.tenant_id", "users.id"]),
+        CheckConstraint("outcome IN ('DONE', 'REPLACED', 'CLOSED')"),
+        CheckConstraint("(outcome IS NULL) = (resolved_at IS NULL)"),
+        Index("uq_estate_pending", "tenant_id", "opportunity_id", unique=True,
+              sqlite_where=text("outcome IS NULL"), postgresql_where=text("outcome IS NULL")),
+        Index("ix_estate_due", "tenant_id", "due_at"),
+    )

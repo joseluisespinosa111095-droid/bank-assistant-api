@@ -126,6 +126,7 @@
         }
 
         function applyShellMode(platformMode, user) {
+            NuraEstate.configure(platformMode ? null : user);
             if (platformMode) NuraHome.configure(null);
             hidePlatformNotice();
 
@@ -713,6 +714,8 @@
         let platformSlugManuallyEdited = false;
 
         function resetShellMode() {
+            window.resetDailyQueue?.();
+            NuraEstate.configure(null);
             hidePlatformNotice();
             if (typeof resetTenantBrandingDraft === 'function') {
                 resetTenantBrandingDraft();

@@ -17,7 +17,8 @@ core = require_module("CORE")
 
 def checklist(db, tenant):
     ids = [tenant.id] if is_module_enabled(db, tenant.id, "COMMERCE") else []
-    return progress(db, [tenant], ids)[tenant.id]
+    estate = [tenant.id] if is_module_enabled(db, tenant.id, "REAL_ESTATE") else []
+    return progress(db, [tenant], ids, estate)[tenant.id]
 
 
 @router.get("/api/onboarding", dependencies=[Depends(core)])

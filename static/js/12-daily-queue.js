@@ -67,6 +67,19 @@
         const key = `${item.entity_type}:${item.entity_id}`;
         dqState.itemsByKey.set(key, item);
 
+        if (item.entity_type === 'estate') {
+            const status = item.inactive_owner ? (isEs?'Reasignar':'Reassign') :
+                item.overdue ? (isEs?'Atrasado':'Overdue') : item.next_action_at ?
+                    (isEs?'Programado':'Scheduled') : (isEs?'Sin próxima acción':'No next step');
+            const when = item.next_action_at ? new Date(item.next_action_at).toLocaleString(NuraI18n.getLocale(), {dateStyle:'medium', timeStyle:'short'}) : '';
+            return `<article class="fintech-card p-4 space-y-2">
+                <p class="text-xs font-semibold text-slate-600">${_esc(item.reference_code)} · ${_esc(status)}</p>
+                <h3 class="font-bold text-slate-900">${_esc(item.client_name)} · ${_esc(item.title)}</h3>
+                <p class="text-sm break-words">${_esc(item.last_note || (isEs?'Definir seguimiento':'Plan follow-up'))}</p>
+                <p class="text-xs text-slate-600">${_esc([item.owner_name,when].filter(Boolean).join(' · '))}</p>
+                <button type="button" class="nura-btn-secondary w-full min-h-[44px]" onclick="NuraEstate.fromQueue(${Number(item.unit_id)},${Number(item.entity_id)})">${isEs?'Abrir oportunidad':'Open opportunity'}</button>
+            </article>`;
+        }
         const modBadge = _moduleBadgeClass(item.source_module);
         const amountStr = _fmtAmount(item.amount_cents, item.currency);
         const noteText = (item.last_note && String(item.last_note).trim())
@@ -271,7 +284,18 @@
         );
     }
 
+    let queueSession = 0;
+    window.resetDailyQueue = () => {
+        queueSession++;
+        dqState.loading = false;
+        dqState.lastPayload = null;
+        dqState.itemsByKey.clear();
+        for(const id of ['dq-due-today-list','dq-cooling-down-list','dq-collections-due-list'])
+            document.getElementById(id)?.replaceChildren();
+        document.getElementById('side-badge-daily-queue')?.classList.add('hidden');
+    };
     async function loadDailyQueue() {
+        const session = queueSession;
         if (dqState.loading) return;
         dqState.loading = true;
         const errBox = document.getElementById('dq-error-box');
@@ -279,6 +303,7 @@
 
         try {
             const res = await fetch('/api/daily-queue', { credentials: 'same-origin' });
+            if (session !== queueSession) return;
             if (res.status === 401) {
                 if (typeof mostrarAuthView === 'function') mostrarAuthView();
                 return;
@@ -292,6 +317,7 @@
                 throw new Error(msg);
             }
             const data = await res.json();
+            if (session !== queueSession) return;
             dqState.lastPayload = data;
             renderDailyQueue(data);
         } catch (err) {
@@ -300,7 +326,7 @@
                 errBox.classList.remove('hidden');
             }
         } finally {
-            dqState.loading = false;
+            if (session === queueSession) dqState.loading = false;
         }
     }
 

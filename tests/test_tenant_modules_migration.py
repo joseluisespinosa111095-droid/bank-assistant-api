@@ -323,10 +323,10 @@ def test_03_constraints_and_orm_roundtrip(tmp_path: Path):
         db.flush()
 
         all_mods = db.query(PlatformModuleModel).order_by(PlatformModuleModel.code).all()
-        assert [m.code for m in all_mods] == ["BROKER", "COMMERCE", "CORE", "FINANCING", "LENDING"]
+        assert [m.code for m in all_mods] == ["BROKER", "COMMERCE", "CORE", "FINANCING", "LENDING", "REAL_ESTATE"]
 
         all_deps = db.query(PlatformModuleDependencyModel).all()
-        assert len(all_deps) == 5
+        assert len(all_deps) == 6
 
         lending_tm = (
             db.query(TenantModuleModel)
