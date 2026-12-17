@@ -1,17 +1,17 @@
 # NURA operations guide
 
-Reviewed 2026-12-15 against main `542969e`. This document describes the phase 2 proposal. Workflows on the default branch take effect after merge, subject to repository Actions settings.
+Application baseline `ebd1d58` · expected Alembic head `026`. See the [repository contract](../README.md) and [pilot acceptance checklist](HAPPY_PATHS.md). Verify the actual deployed commit and database revision separately.
 
 ## Release and rollback
 
-1. Review the PR diff and the NURA tests workflow. Check that `python -m alembic heads` agrees with `EXPECTED_ALEMBIC_REVISION`. Phase 2 has no schema changes. Keep the last healthy commit and deploy ID.
+1. Review the PR diff and the NURA tests workflow. Check that `python -m alembic heads` agrees with `EXPECTED_ALEMBIC_REVISION`. The private real estate pilot requires revisions 022–026, including when the module is disabled. Keep the last healthy commit and deploy ID.
 2. For a schema change, confirm a restorable backup first, test on a disposable cluster, and review old and new application compatibility. Render runs `alembic upgrade head` on startup before Uvicorn. Verify the migration and runtime URLs target the intended database. Never log either URL.
 3. Merging to main starts Render automatically. A post-push test failure alone does not stop that deploy. Watch the deploy until live, then run `python scripts/check_health.py` and compare the public health response's git_commit with the merged SHA. Smoke-test login, a scoped lead search, and the agenda with test records.
 4. If an application-only release fails, use Render's last healthy deploy and reconcile main via a reviewed revert. An application rollback does not undo database changes. For schema incidents pause writes and agree on data recovery before switching databases.
 
 ## Recovery
 
-This branch tests logical recovery on synthetic data. It does not export customer information. In Render, open Nuradb → Recovery and record the actual earliest restorable time, latest export, owner and date of the latest successful restore drill. Those details are not returned by the service metadata API. See [Render recovery](https://render.com/docs/postgresql-backups).
+CI tests logical recovery on synthetic data. It does not export customer information. In Render, open Nuradb → Recovery and record the actual earliest restorable time, latest export, owner and date of the latest successful restore drill. Those details are not returned by the service metadata API. See [Render recovery](https://render.com/docs/postgresql-backups).
 
 For an incident, identify the last safe time in UTC, stop writes, and restore to a separate isolated instance. Confirm the expected revision, tenant counts, loan totals, last payment and booking timestamps, constraints and sequence positions. Measure recovery time and lost changes, obtain approval for cutover and reconcile writes. Retain the original instance through validation. Do not commit archives, connection URLs or data samples.
 
