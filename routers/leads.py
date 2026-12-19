@@ -696,7 +696,13 @@ def create_calendar_activity(
         raise HTTPException(status_code=422, detail="Invalid activity_type. Allowed: CALL, MEETING.")
 
     sched_utc = parse_optional_datetime_utc(payload.scheduled_at)
-    if payload.estate_id and sched_utc:
+    if payload.from_daily_queue:
+        require_roles(*LEAD_CREATE_ROLES)(request=request, user=current_user, db=db)
+        if (payload.estate_id or payload.new_lead or act_type != "MEETING"
+                or not (payload.lead_id or payload.quote_id)
+                or not sched_utc or sched_utc <= datetime.now(timezone.utc)):
+            raise HTTPException(422, "Elige una cita futura para el contacto de este pendiente.")
+    if (payload.estate_id or payload.from_daily_queue) and sched_utc:
         wall_time = datetime.fromisoformat(payload.scheduled_at.strip())
         if wall_time.tzinfo is None:
             try:
@@ -750,6 +756,18 @@ def create_calendar_activity(
             raise HTTPException(409, "El contacto ya no coincide con la cotización. Actualiza y vuelve a intentarlo.")
         quote_ref = f"quote/{quote.id}"
         link = {"quote_id": quote.id}
+        if payload.from_daily_queue and quote.status not in ("quoted", "follow_up"):
+            raise HTTPException(409, "Esta cotización ya se cerró. Actualiza Tu Día.")
+
+    def sync_quote_reminder():
+        # Same transaction as the appointment. Keep the quote open and its private notes intact.
+        if payload.from_daily_queue and payload.quote_id:
+            from services.commerce import apply_quote_daily_queue_result
+            apply_quote_daily_queue_result(
+                db, current_user.tenant_id, current_user, payload.quote_id,
+                note="Cita agendada desde Tu Día", channel="note",
+                next_action_at=sched_utc.isoformat(), ip_address=ip,
+            )
 
     try:
         if payload.new_lead is not None or has_lead:
@@ -802,6 +820,7 @@ def create_calendar_activity(
             lead.updated_at = now_utc
             db.flush()
 
+            sync_quote_reminder()
             record_audit_event(
                 db,
                 "CALENDAR_ACTIVITY_SCHEDULED",
@@ -870,6 +889,7 @@ def create_calendar_activity(
         db.add(interaction)
         db.flush()
 
+        sync_quote_reminder()
         record_audit_event(
             db,
             "CALENDAR_ACTIVITY_SCHEDULED",

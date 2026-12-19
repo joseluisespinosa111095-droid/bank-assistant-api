@@ -140,7 +140,7 @@ window.Activation = (() => {
         }
         if (step==='finish') guide.hidden=true;
     });
-    async function book(id,fromMessage=null) {
+    async function book(id,fromMessage=null,fromDailyQueue=false) {
         const session=generation;
         const opener=document.activeElement;
         try {
@@ -148,7 +148,11 @@ window.Activation = (() => {
             if (session!==generation || !hasModule('COMMERCE') || !opener?.isConnected ||
                 (fromMessage && !fromMessage())) return;
             if (fromMessage) closeWhatsAppPrepareModal();
-            openCalendarScheduleModal(null,'lead',quote);
+            if (fromDailyQueue) {
+                if (!['quoted','follow_up'].includes(quote.status)) throw Error();
+                closeDailyQueueResultModal();
+            }
+            openCalendarScheduleModal(null,'lead',{...quote,fromDailyQueue});
         } catch {
             NuraUI.toast(tr('No se pudo abrir la cotización. Actualiza e intenta otra vez.','Could not load the quote. Refresh and retry.'),{type:'error'});
         }

@@ -756,7 +756,7 @@
                 es: {
                     // --- Sections & Navigation ---
                     "section.home": "Inicio",
-                    "section.daily-queue": "Tu Día en NURA",
+                    "section.daily-queue": "Tu Día",
                     "section.calendar": "Agenda",
                     "section.leads": "Prospectos y Pipeline",
                     "section.customers": "Directorio de Clientes",
