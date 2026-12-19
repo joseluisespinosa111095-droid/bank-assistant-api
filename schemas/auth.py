@@ -62,6 +62,7 @@ class AuthLoginResponse(BaseModel):
 
 
 class AuthMeResponse(BaseModel):
+    crm_timezone: str
     id: int
     tenant_id: int
     tenant_slug: Optional[str] = None

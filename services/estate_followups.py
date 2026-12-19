@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
+from core.utils import crm_wall_time_utc
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
@@ -100,6 +101,8 @@ def change(db, user, key, deal_id, data):
         if data.action:
             try:
                 due = datetime.fromisoformat(data.due_at)
+                if data.crm_local:
+                    due = crm_wall_time_utc(due)
                 if not due.tzinfo:
                     raise ValueError
                 due = utc(due)

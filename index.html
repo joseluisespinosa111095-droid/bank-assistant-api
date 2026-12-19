@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=26-1">
+    <link rel="stylesheet" href="/static/css/app.css?v=ux02-1">
     <link rel="stylesheet" href="/static/css/real-estate.css?v=re041">
 </head>
 <body class="min-h-screen overflow-x-hidden">
@@ -3556,6 +3556,7 @@
                         </div>
                     </div>
 
+                    <button type="button" id="cf-expand" hidden class="font-semibold text-brand-600 py-3"></button>
                     <!-- SECTION 3: ADDITIONAL DETAILS -->
                     <div class="border-t border-slate-100 pt-3 space-y-3">
                         <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Additional Details</h4>
@@ -4739,7 +4740,8 @@
                         </div>
                         <div>
                             <label for="csf-datetime" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Fecha y hora *</label>
-                            <input type="datetime-local" id="csf-datetime" required class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs">
+                            <input type="datetime-local" id="csf-datetime" aria-describedby="csf-zone" required class="w-full fintech-input bg-white rounded-xl px-3 py-2 text-xs">
+                            <small id="csf-zone" class="block mt-1 text-slate-600"></small>
                         </div>
                     </div>
                     <div>
@@ -5070,6 +5072,7 @@
                 </div>
                 <form id="cs-form" onsubmit="handleCommerceStatusSubmit(event)" class="p-6 space-y-4 text-xs">
                     <input type="hidden" id="cs-quote-id">
+                    <p id="cs-sale-info" hidden class="text-sm text-slate-700"></p>
                     <div id="cs-error" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
 
                     <div>
@@ -5188,6 +5191,7 @@
 
                 <div class="px-4 sm:px-6 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-2">
+                        <a id="wap-download-pdf" download class="hidden text-xs font-semibold text-brand-600 py-3 px-3">Descargar PDF</a>
                         <button type="button" id="wap-share-pdf" onclick="sharePreparedQuote()" class="hidden text-xs font-semibold text-brand-600 py-3 px-3">Compartir PDF</button>
                         <button type="button" id="wap-appointment" class="hidden text-sm font-semibold text-brand-700 px-3 py-2">Agendar cita</button>
                         <button type="button" id="wap-print-btn" onclick="handleWhatsAppPrintQuoteClick()" class="hidden py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
@@ -5297,21 +5301,21 @@
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
-    <script src="/static/js/17-real-estate.js?v=re041"></script>
+    <script src="/static/js/17-real-estate.js?v=ux02-1"></script>
     <script src="/static/js/03-core-auth.js?v=re01"></script>
     <script src="/static/js/04-platform.js?v=re041"></script>
     <script src="/static/js/16-activation.js?v=re041"></script>
                         <script src="/static/js/15-home.js?v=25-1"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=25-1"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=ux02-1"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
     <script src="/static/js/08-team-assistant.js?v=20261215-mobile"></script>
     <script src="/static/js/09-extensions.js?v=20261215-print"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
-    <script src="/static/js/11-calendar.js?v=re03"></script>
+    <script src="/static/js/11-calendar.js?v=ux02-1"></script>
     <script src="/static/js/12-daily-queue.js?v=re041"></script>
-    <script src="/static/js/14-sales.js?v=25-1"></script>
-    <script src="/static/js/13-commerce.js?v=26-1"></script>
+    <script src="/static/js/14-sales.js?v=ux02-1"></script>
+    <script src="/static/js/13-commerce.js?v=ux02-1"></script>
 </body>
 </html>

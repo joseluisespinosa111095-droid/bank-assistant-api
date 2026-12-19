@@ -611,8 +611,8 @@
         };
     }
 
-    let linkedQuote = null, linkedEstate = null;
-    function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead', quote = null) {
+    let linkedQuote = null, linkedEstate = null, onReturn = null;
+    function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead', quote = null, returnToBuyer = null) {
         if (!scheduleModal || saving || !_canAccessCalendar()) return;
         scheduleOpener = document.activeElement;
         scheduleForm.reset();
@@ -620,6 +620,11 @@
         scheduleModal.classList.remove('hidden');
         scheduleModal.firstElementChild.scrollTop = 0;
         linkedEstate = quote?.estate_id || null;
+        onReturn = linkedEstate ? returnToBuyer : null;
+        document.getElementById('calendar-schedule-modal-title').textContent = linkedEstate
+          ? (_isEs() ? 'Agendar visita' : 'Schedule visit')
+          : (_isEs() ? 'Agendar llamada o cita' : 'Schedule call or appointment');
+        document.getElementById('csf-zone').textContent = currentUser?.crm_timezone || '';
         linkedQuote = linkedEstate ? null : quote?.id || null;
         const linked = !!(linkedEstate || linkedQuote);
         field('activity-type').disabled = linked;
@@ -646,6 +651,9 @@
         selectedContact = null;
         clearFeedback();
         scheduleOpener?.focus?.({ preventScroll: true });
+        const resume = onReturn;
+        onReturn = null;
+        resume?.();
     }
 
     async function handleCalendarScheduleSubmit(e, confirmed = false) {

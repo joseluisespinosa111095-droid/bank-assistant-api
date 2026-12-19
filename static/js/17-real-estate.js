@@ -74,6 +74,10 @@ const NuraEstate = (() => {
     const res = await fetch('/api/real-estate/' + path, init);
     if (res.ok) return res.json();
     const code = (await res.json().catch(() => ({}))).detail;
+    if (code?.code === 'DUPLICATE_PHONE') {
+      throw Error(tr('Ese teléfono ya existe. Busca el contacto por teléfono para vincularlo.',
+        'Phone already registered. Search by phone to link the existing contact.'));
+    }
     const messages = {
       INVALID_DATE: tr('Elige una fecha futura.', 'Choose a future date.'),
       REFERENCE_IN_USE: tr('Referencia ya registrada.', 'Reference already registered.'),
@@ -425,8 +429,7 @@ const NuraEstate = (() => {
     dlg.onclose = () => dlg.remove();
     run(refresh);
   }
-  const localDate = (iso) =>
-    new Date(iso).toLocaleString(NuraI18n.getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  const crmZone = () => currentUser.crm_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   async function fromQueue(unitId, dealId) {
     const session = currentUser;
     if (!allowed(session)) return;
@@ -450,7 +453,7 @@ const NuraEstate = (() => {
     const task = deal.followup;
     const header = document.createElement('summary');
     header.textContent = task
-      ? task.action + ' · ' + localDate(task.due_at)
+      ? tr('Seguimiento · ', 'Follow-up · ') + task.action + ' · ' + crmDate(task.due_at)
       : tr('Programar seguimiento', 'Schedule follow-up');
     part.append(header);
     const owner = document.createElement('p');
@@ -459,7 +462,7 @@ const NuraEstate = (() => {
     part.append(owner);
     if (deal.last_result) {
       const info = document.createElement('p');
-      info.textContent = localDate(deal.last_result.at) + ' · ' + deal.last_result.result;
+      info.textContent = crmDate(deal.last_result.at) + ' · ' + deal.last_result.result;
       part.append(info);
     }
     if (admin()) {
@@ -505,7 +508,7 @@ const NuraEstate = (() => {
         : '') +
       field(tr('Próxima acción', 'Next action'), 'next', '', 'maxlength="240"') +
       field(
-        tr('Fecha y hora', 'Date and time') + ' · ' + Intl.DateTimeFormat().resolvedOptions().timeZone,
+        tr('Fecha y hora', 'Date and time') + ' · ' + crmZone(),
         'due',
         '',
         'type="datetime-local"',
@@ -534,7 +537,12 @@ const NuraEstate = (() => {
       if (body.mode === 'DONE') body.result = f.result.value.trim();
       if (f.due.value) {
         body.action = f.next.value.trim();
-        body.due_at = new Date(f.due.value).toISOString();
+        if (currentUser.crm_timezone) {
+          body.due_at = f.due.value;
+          body.crm_local = true;
+        } else {
+          body.due_at = new Date(f.due.value).toISOString();
+        }
       }
       send(body);
     };
@@ -632,6 +640,12 @@ const NuraEstate = (() => {
     picker.onchange = draw;
     draw();
   }
+  function crmDate(iso) {
+    const timeZone = crmZone();
+    return new Date(iso).toLocaleString(NuraI18n.getLocale(), {
+      dateStyle: 'medium', timeStyle: 'short', timeZone,
+    }) + ' · ' + timeZone;
+  }
   async function interests(row, focusId = null) {
     const fromTasks = !!focusId;
     const path = 'units/' + row.id + '/interests';
@@ -658,7 +672,13 @@ const NuraEstate = (() => {
           field(tr('Nombre o teléfono', 'Name or phone'), 'q', '', 'maxlength="120" required') +
           '<button>' +
           tr('Buscar', 'Search') +
-          '</button></form>') +
+          '</button>' + button('new', tr('+ Nuevo interesado', '+ New buyer'), 'primary') +
+          '</form><div hidden class="re-create"><form class="re-follow">' +
+          field(tr('Nombre', 'First name'), 'first_name', '', 'required maxlength="50" autocomplete="given-name"') +
+          field(tr('Apellidos', 'Last name'), 'last_name', '', 'required maxlength="75" autocomplete="family-name"') +
+          field(tr('Teléfono', 'Phone'), 'phone_primary', '', 'required type="tel" minlength="10" maxlength="25"') +
+          '<div class="re-row"><button class="primary">' + tr('Crear y vincular', 'Create and link') +
+          '</button>' + button('cancel', tr('Cancelar', 'Cancel')) + '</div></form></div>') +
       '<div class="re-results"></div><p role="status"></p><div class="re-deals"></div>';
     root.append(dlg);
     dlg.showModal();
@@ -702,7 +722,7 @@ const NuraEstate = (() => {
           (deal.price_minor ? ' · ' + money(deal) : '') +
           '</p>' +
           deal.visits
-            .map((at) => '<p>' + tr('Visita', 'Visit') + ' · ' + esc(formatDateTimeShort(at)) + '</p>')
+            .map((at) => '<p>' + tr('Visita', 'Visit') + ' · ' + esc(crmDate(at)) + '</p>')
             .join('');
         if (!closed) {
           const form = document.createElement('form');
@@ -730,7 +750,11 @@ const NuraEstate = (() => {
           const box = form.querySelector('fieldset'),
             f = form.elements;
           f.stage.onchange = () => {
-            box.hidden = box.disabled = f.stage.value !== 'WON';
+            const won = f.stage.value === 'WON';
+            box.hidden = box.disabled = !won;
+            form.querySelector('button.primary').textContent = won
+              ? tr('Confirmar cierre y descartar otros interesados', 'Confirm sale and close other interests')
+              : tr('Guardar etapa', 'Save stage');
           };
           form.onsubmit = (e) => {
             e.preventDefault();
@@ -755,14 +779,47 @@ const NuraEstate = (() => {
                   await render();
                   return tr('Seguimiento guardado.', 'Follow-up saved.');
                 }),
-              deal.id === focusId,
+              deal.id === focusId || records.length === 1,
             ),
           );
-          article.append(form);
+          const stage = document.createElement('details');
+          const label = document.createElement('summary');
+          label.textContent = tr('Cambiar etapa', 'Change stage');
+          stage.append(label, form);
+          const visit = form.querySelector('[data-action^="visit-"]');
+          if (visit) {
+            visit.className = 'primary';
+            article.insertBefore(visit, article.querySelector('details'));
+          }
+          article.append(stage);
         }
         if (admin() && (deal.stage !== 'LOST' || deal.referral))
           article.append(referralPanel(deal, render, run));
         list.append(article);
+      });
+    };
+    const create = dlg.querySelector('.re-create form');
+    const showCreate = (open) => {
+      create.parentElement.hidden = !open;
+      results.replaceChildren();
+      note.textContent = '';
+      (open ? create.elements.first_name : search.elements.q).focus();
+    };
+    if (create) create.onsubmit = (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(create));
+      if (!/^\d{10,15}$/.test(data.phone_primary.replace(/\D/g, ''))) {
+        note.textContent = tr('El teléfono requiere de 10 a 15 dígitos.', 'Enter 10 to 15 digits.');
+        return;
+      }
+      run(async () => {
+        const saved = await api(path, { new_lead: data }, 'POST');
+        focusId = saved.id;
+        dirty = true;
+        create.reset();
+        showCreate(false);
+        await render();
+        return tr('Interesado vinculado.', 'Buyer linked.');
       });
     };
     if (search)
@@ -770,6 +827,7 @@ const NuraEstate = (() => {
         e.preventDefault();
         run(async () => {
           results.replaceChildren();
+          create.parentElement.hidden = true;
           kind = search.elements.kind.value;
           const params = new URLSearchParams({ search: search.elements.q.value.trim(), page_size: 12 });
           params.set(kind === 'lead' ? 'stage' : 'status', kind === 'lead' ? 'OPEN' : 'ACTIVE');
@@ -797,6 +855,7 @@ const NuraEstate = (() => {
       if (!action || busy) return;
       const [key, id] = action.split('-');
       if (key === 'close') dlg.close();
+      if (key === 'new' || key === 'cancel') showCreate(key === 'new');
       if (key === 'add')
         run(async () => {
           await api(path, { [kind + '_id']: Number(id) }, 'POST');
@@ -804,10 +863,13 @@ const NuraEstate = (() => {
           return render();
         });
       if (key === 'visit') {
+        const viewer = currentUser;
         const deal = records.find((r) => r.id === Number(id));
         dlg.onclose = () => dlg.remove();
         dlg.close();
-        openCalendarScheduleModal(null, 'lead', { ...deal, estate_id: deal.id, quote_number: row.folio });
+        openCalendarScheduleModal(null, 'lead', { ...deal, estate_id: deal.id, quote_number: row.folio + ' · ' + row.title }, () => {
+          if (root.classList.contains('active') && currentUser === viewer) interests(row, deal.id);
+        });
       }
     };
     dlg.onclose = () => {

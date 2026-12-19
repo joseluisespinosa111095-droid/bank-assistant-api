@@ -265,3 +265,90 @@ def test_followup_from_queue_and_owner_report():
     """)
     assert result["body"] == {"mode":"DONE","version":1,"result":"Contestó"}
     assert result["firstCard"] == "José" and result["split"] and not result["overflow"]
+
+
+def test_create_buyer_and_return_from_calendar():
+    result = _estate_eval("""
+    (async()=>{
+      currentUser={role:'SALES_AGENT',enabled_modules:['CORE','REAL_ESTATE'],crm_timezone:'America/Los_Angeles'};
+      const by=s=>document.querySelector('#tab-estate '+s);
+      const wait=async fn=>{
+        for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+        throw Error('Timeout '+fn);
+      };
+      let buyers=[],created=[],visit;
+      const row={id:1,title:'Casa',folio:'RE-1',price_minor:15000,currency:'USD',kind:'HOUSE',status:'AVAILABLE',updated_at:new Date().toISOString()};
+      window.fetch=async (url,opts={})=>{
+        if(url==='/api/leads/calendar'&&opts.method==='POST'){
+          visit=JSON.parse(opts.body);
+          buyers[0].visits=['2030-02-08T18:00:00Z'];
+          return Response.json({},{status:201});
+        }
+        if(url.includes('/interests')){
+          if(opts.method==='POST'){
+            created.push(JSON.parse(opts.body));
+            buyers.push({lead_id:8,id:15,stage:'INTEREST',contact_name:'Ana Demo',active:true,can_follow:true,visits:[]});
+            return Response.json({id:15});
+          }
+          return Response.json(buyers);
+        }
+        const items=url.includes('units')?[row]:[];
+        return Response.json({total:items.length,items});
+      };
+      document.getElementById('app-view').classList.remove('hidden');
+      applyShellMode(false,currentUser);
+      switchTab('estate');
+      await wait(()=>by('[data-action=interests-1]'));
+      by('[data-action=interests-1]').click();
+      await wait(()=>by('dialog [role=status]').textContent.match(/Sin|No /));
+      by('[data-action=new]').click();
+      const form=by('.re-create form');
+      form.elements.first_name.value='Ana';
+      form.elements.last_name.value='Demo';
+      form.elements.phone_primary.value='5588664422';
+      form.requestSubmit();
+      form.requestSubmit();
+      await wait(()=>by('[data-action=visit-15]'));
+      by('[data-action=visit-15]').click();
+      const when=document.getElementById('csf-datetime');
+      when.value='2030-02-08T10:00';
+      when.form.requestSubmit();
+      await wait(()=>by('dialog[open] article')?.textContent.includes('10:00'));
+      return {created,visit,zone:document.getElementById('csf-zone').textContent,
+              summary:by('dialog[open] article').textContent};
+    })()
+    """)
+    assert len(result["created"]) == 1
+    assert result["created"][0]["new_lead"]["first_name"] == "Ana"
+    assert result["visit"]["estate_id"] == 15
+    assert result["zone"] == "America/Los_Angeles" and result["zone"] in result["summary"]
+
+
+def test_commerce_direct_actions_and_customer_details():
+    result = _estate_eval("""
+    (async()=>{
+      currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE','LENDING']};
+      const by=s=>document.querySelector(s);
+      const q={id:12,contact_type:'customer',customer_id:4,contact_name:'Ana',quote_number:'COT-12',
+        status:'quoted',total_amount:1500,items:[]};
+      window.fetch=async()=>Response.json({items:[q]});
+      openCustomerFormModal('create');
+      const compact=getComputedStyle(by('#cf-rfc').parentElement).display==='none';
+      by('#cf-expand').click();
+      const expanded=getComputedStyle(by('#cf-rfc').parentElement).display!=='none';
+      closeCustomerFormModal();
+      await loadCommerceQuotes();
+      const sale=()=>by('#comm-quotes-tbody button[onclick*="openCommerceStatusModal"][onclick*="true"]');
+      const pdf=by('#comm-quotes-tbody a[download]').getAttribute('href');
+      sale().click();
+      const won=by('#cs-status').value;
+      closeCommerceStatusModal();
+      openCommerceStatusModal(12);
+      const reset=by('#cs-status').value;
+      currentUser.role='SALES_AGENT';
+      await loadCommerceQuotes();
+      return {compact,expanded,pdf,won,reset,restricted:!sale()};
+    })()
+    """)
+    assert result == dict(compact=True, expanded=True, pdf="/api/commerce/quotes/12/pdf",
+                          won="closed_won", reset="quoted", restricted=True)

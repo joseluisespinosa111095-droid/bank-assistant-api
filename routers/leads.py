@@ -31,6 +31,7 @@ from core.utils import (
     generate_next_customer_number,
     generate_next_lead_number,
     get_crm_timezone,
+    crm_wall_time_utc,
     get_local_day_bounds_utc,
     normalize_phone_number,
     parse_optional_datetime_utc,
@@ -695,6 +696,13 @@ def create_calendar_activity(
         raise HTTPException(status_code=422, detail="Invalid activity_type. Allowed: CALL, MEETING.")
 
     sched_utc = parse_optional_datetime_utc(payload.scheduled_at)
+    if payload.estate_id and sched_utc:
+        wall_time = datetime.fromisoformat(payload.scheduled_at.strip())
+        if wall_time.tzinfo is None:
+            try:
+                sched_utc = crm_wall_time_utc(wall_time)
+            except ValueError:
+                raise HTTPException(422, "Horario ambiguo o inexistente por cambio de hora. Elige otra hora.")
     if sched_utc is None:
         raise HTTPException(status_code=422, detail="Valid scheduled_at datetime is required.")
 

@@ -510,3 +510,11 @@
 @media (max-width: 639px) {
     #nura-toast-container { left: 4.5rem; }
 }
+
+/* Keep all fields available on edit and when expanded. */
+#customer-form.cf-basic div:has(> :is(#cf-status, #cf-verification, #cf-curp, #cf-rfc, #cf-dob, #cf-phone-secondary, #cf-address, #cf-middle-name)),
+#customer-form.cf-basic #cf-expand + div,
+#cf-expand[hidden], #cs-sale-info[hidden] { display: none !important; }
+#customer-form.cf-basic #cf-individual-name-group { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#comm-quotes-tbody td:last-child > .inline-flex { flex-wrap: wrap; max-width: 32rem; white-space: normal; }
+#comm-quotes-tbody a[download] { display:inline-flex; align-items:center; min-height:44px; }

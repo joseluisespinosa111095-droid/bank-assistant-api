@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
+from core.utils import get_crm_timezone
 from typing import Optional
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
@@ -470,6 +471,7 @@ def get_me(
         "preferred_language": current_user.preferred_language if current_user.preferred_language in VALID_LANGUAGES else "en",
         "is_active": current_user.is_active,
         "supported_products": SUPPORTED_PRODUCTS,
+        "crm_timezone": getattr(get_crm_timezone(), "key", "Etc/GMT+7"),
         "enabled_modules": enabled_modules,
     }
     if LENDING_MODULE_CODE in enabled_modules:

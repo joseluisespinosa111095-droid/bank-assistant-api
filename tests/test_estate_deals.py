@@ -90,3 +90,23 @@ def test_deal_access(d1_env):
     enable(d1_env, "c")
     assert outsider.get(path).status_code == 404
     assert outsider.post(path, json=data, headers=oh).status_code == 404
+
+
+def test_inline_buyer_atomic_and_duplicate(d1_env):
+    enable(d1_env, "c")
+    c, h = _login(owner)
+    key = c.post(units, json=unit, headers=h).json()["id"]
+    path = f"{units}/{key}/interests"
+    buyer = dict(first_name="Ana", last_name="Demo", phone_primary="5588664422")
+    body = dict(new_lead=buyer)
+    assert c.post(path, json=dict(**body, lead_id=1), headers=h).status_code == 422
+    failed = c.post(f"{units}/999999/interests", json=body, headers=h)
+    assert failed.status_code == 404
+    saved = c.post(path, json=body, headers=h)
+    assert saved.status_code == 201, saved.text
+    duplicate = c.post(path, json=body, headers=h)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"]["code"] == "DUPLICATE_PHONE"
+    records = c.get(path).json()
+    assert len(records) == 1 and records[0]["id"] == saved.json()["id"]
+    assert c.get("/api/auth/me").json()["crm_timezone"]
