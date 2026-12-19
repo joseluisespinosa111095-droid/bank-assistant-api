@@ -7,7 +7,7 @@
     'use strict';
 
     const dqState = {
-        loading: false,
+        requestId: 0,
         lastPayload: null,
         itemsByKey: new Map(),
         busyDealIds: new Set(),
@@ -392,7 +392,7 @@
     let queueSession = 0;
     window.resetDailyQueue = () => {
         queueSession++;
-        dqState.loading = false;
+        dqState.requestId++;
         dqState.lastPayload = null;
         dqState.itemsByKey.clear();
         for(const id of ['dq-due-today-list','dq-cooling-down-list','dq-collections-due-list'])
@@ -400,15 +400,14 @@
         document.getElementById('side-badge-daily-queue')?.classList.add('hidden');
     };
     async function loadDailyQueue() {
-        const session = queueSession;
-        if (dqState.loading) return;
-        dqState.loading = true;
+        // A booking or role change can require fresh data while an older read is pending.
+        const request = ++dqState.requestId;
         const errBox = document.getElementById('dq-error-box');
         if (errBox) errBox.classList.add('hidden');
 
         try {
             const res = await fetch('/api/daily-queue', { credentials: 'same-origin' });
-            if (session !== queueSession) return;
+            if (request !== dqState.requestId) return;
             if (res.status === 401) {
                 if (typeof mostrarAuthView === 'function') mostrarAuthView();
                 return;
@@ -422,16 +421,15 @@
                 throw new Error(msg);
             }
             const data = await res.json();
-            if (session !== queueSession) return;
+            if (request !== dqState.requestId) return;
             dqState.lastPayload = data;
             renderDailyQueue(data);
         } catch (err) {
+            if (request !== dqState.requestId) return;
             if (errBox) {
                 errBox.innerText = (_isEs() ? 'No se pudo cargar Tu Día en NURA: ' : 'Could not load My Day in NURA: ') + (err.message || err);
                 errBox.classList.remove('hidden');
             }
-        } finally {
-            if (session === queueSession) dqState.loading = false;
         }
     }
 

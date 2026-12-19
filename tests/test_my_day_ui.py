@@ -49,8 +49,19 @@ def test_my_day_mixed_tenant_and_appointment_links():
             by('#csf-datetime').form.requestSubmit();
             await wait(()=>posts.length===i+1 && by('#calendar-schedule-modal').classList.contains('hidden'));
         }
+        const originalFetch=window.fetch;
+        let release;
+        window.fetch=async url => {
+            if(url!=='/api/daily-queue') return originalFetch(url);
+            return new Promise(resolve=>{release=resolve});
+        };
+        const stale=loadDailyQueue();
+        window.fetch=originalFetch;
         currentUser.role='OPERATIONS_OFFICER';
         await loadDailyQueue();
+        release(Response.json({enabled_modules:currentUser.enabled_modules,due_today:[]}));
+        await stale;
+        if (!by('#dq-due-today-list article')) throw Error('Stale data replaced current tasks');
         return {labels,count,creditHidden,creditEnabled,canQuote,posts,
             restricted:!by('#dq-due-today-list .dq-book')};
     })()""")
