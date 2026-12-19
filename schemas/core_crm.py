@@ -132,6 +132,7 @@ class CalendarNewLead(BaseModel):
 
 
 class CalendarActivityCreateRequest(BaseModel):
+    from_daily_queue: bool = Field(False, strict=True)
     estate_id: Optional[int] = Field(default=None, gt=0, strict=True)
     quote_id: Optional[int] = Field(default=None, gt=0, strict=True)
     new_lead: Optional[CalendarNewLead] = None

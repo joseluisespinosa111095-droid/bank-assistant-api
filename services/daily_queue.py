@@ -217,7 +217,8 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None) -> dict:
             item_due["urgency_label"] = "Atrasado" if effective_next < today_start_utc else "Vence hoy"
             due_today_entries.append((effective_next, item_due))
 
-        if effective_last_contact is not None and effective_last_contact < cooling_cutoff_utc:
+        booked = lead_activity_type == "MEETING" and effective_next and effective_next > now_utc
+        if not booked and effective_last_contact is not None and effective_last_contact < cooling_cutoff_utc:
             item_cool = dict(base_item)
             hours_since = int((now_utc - effective_last_contact).total_seconds() // 3600)
             item_cool["urgency_label"] = f"+{hours_since}h sin contacto"
@@ -362,8 +363,22 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None) -> dict:
             now_utc=now_utc,
             latest_logs_by_deal_id=latest_deal_logs,
         )
-        due_today_entries.extend(deal_due)
-        cooling_entries.extend(deal_cooling)
+        # When a quote reminder points to its appointment, surface only the calendar task.
+        # Keep unrelated follow-ups, even on the same contact, visible.
+        if deal_due or deal_cooling:
+            appointments = {
+                (ref, _as_utc(at))
+                for ref, at in db.query(InteractionModel.calendar_ref, InteractionModel.next_follow_up_at)
+                .filter(InteractionModel.tenant_id == tenant_id,
+                        InteractionModel.calendar_ref.like("quote/%"),
+                        InteractionModel.next_follow_up_at.isnot(None)).all()
+            }
+            def independent(entry):
+                item = entry[1]
+                return (f"quote/{item['entity_id']}", _parse_iso_datetime_utc(item["next_action_at"])) not in appointments
+
+            due_today_entries.extend(filter(independent, deal_due))
+            cooling_entries.extend(filter(independent, deal_cooling))
 
     if "REAL_ESTATE" in enabled_modules and viewer and viewer.tenant_id == tenant_id and viewer.role in ("OWNER_ADMIN", "SALES_AGENT"):
         from services.estate_followups import queue

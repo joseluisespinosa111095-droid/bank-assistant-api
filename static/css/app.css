@@ -518,3 +518,22 @@
 #customer-form.cf-basic #cf-individual-name-group { grid-template-columns: repeat(2,minmax(0,1fr)); }
 #comm-quotes-tbody td:last-child > .inline-flex { flex-wrap: wrap; max-width: 32rem; white-space: normal; }
 #comm-quotes-tbody a[download] { display:inline-flex; align-items:center; min-height:44px; }
+
+/* My Day: group high-frequency actions and keep controls touch-sized. */
+.dq-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.dq-actions > button, #dq-options button, .dq-more button, .dq-more summary {
+    min-height:44px; padding:8px; border-radius:12px; font-size:13px; font-weight:600;
+}
+.dq-actions .dq-book ~ button:last-child { grid-column:1/-1; }
+.dq-more summary { cursor:pointer; color:#475569; text-align:center; }
+#dq-options[hidden] { display:none; }
+#dq-options button { flex:1; }
+#dq-result-form input, #dq-result-form select { min-width:0; max-width:100%; }
+#dq-result-form label[for$="-at"] { text-transform:none; letter-spacing:normal; }
+@media (max-width:640px) {
+    #dq-result-form { padding:16px; }
+    #dq-result-form input, #dq-result-form textarea, #dq-result-form select { font-size:16px; }
+    #dq-result-form label[for$="-at"] { font-size:13px; }
+    #dq-result-form :has(> label[for$="-at"]) { flex-wrap:wrap; gap:6px; }
+    #dq-result-form button { min-height:40px; }
+}

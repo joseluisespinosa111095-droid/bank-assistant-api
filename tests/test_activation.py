@@ -102,3 +102,35 @@ def test_lead_booking_and_follow_up(d1_env):
     data = c.get(REPORT).json()
     assert data['follow_ups'] == data['to_appointment']['count'] == 1
     assert data['sales'] == data['confirmed'] == 0
+
+
+def test_my_day_appointment_replaces_only_linked_reminder(d1_env):
+    c, h = _login('ventas@tallernorte.mx')
+    now = datetime.now(timezone.utc)
+    lead = c.post('/api/leads', headers=h, json={
+        'first_name':'Ana', 'last_name':'Demo', 'phone_primary':'5581119233',
+        'next_action_at': now.isoformat()
+    }).json()
+    def create_quote():
+        return c.post('/api/commerce/quotes', headers=h, json={
+            'lead_id':lead['id'], 'status':'quoted', 'next_action_at':now.isoformat(),
+            'notes':'Privado',
+            'items':[{'description':'Servicio', 'quantity':1, 'unit_price':120.0}]
+        }).json()['id']
+    a, b = create_quote(), create_quote()
+    def tasks():
+        return {(i['entity_type'],i['entity_id']) for i in c.get('/api/daily-queue').json()['due_today']}
+    assert {('deal', a), ('deal', b), ('lead', lead['id'])} <= tasks()
+    body = dict(from_daily_queue=True, lead_id=lead['id'], quote_id=a,
+                activity_type='MEETING', scheduled_at=(now+timedelta(days=4)).isoformat())
+    assert c.post(CAL, headers=h, json=body | {'scheduled_at':now.isoformat()}).status_code == 422
+    assert ('deal',a) in tasks()
+    booked = c.post(CAL, headers=h, json=body)
+    assert booked.is_success, booked.text
+    assert c.post(CAL, headers=h, json=body).status_code == 409
+    remaining = tasks()
+    assert ('deal',a) not in remaining and ('deal',b) in remaining
+    assert ('lead',lead['id']) not in remaining
+    quote = c.get(f'/api/commerce/quotes/{a}').json()
+    assert quote['status'] == 'quoted' and quote['notes'] == 'Privado'
+    assert datetime.fromisoformat(quote['next_action_at']) == datetime.fromisoformat(body['scheduled_at'])

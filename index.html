@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/app.css?v=ux02-1">
+    <link rel="stylesheet" href="/static/css/app.css?v=ux03-1">
     <link rel="stylesheet" href="/static/css/real-estate.css?v=re041">
 </head>
 <body class="min-h-screen overflow-x-hidden">
@@ -207,7 +207,7 @@
 
                         <button type="button" onclick="switchTab('daily-queue')" id="side-btn-daily-queue" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                            <span class="truncate">Tu Día en NURA</span>
+                            <span class="truncate">Tu Día</span>
                             <span id="side-badge-daily-queue" class="hidden ml-auto bg-brand-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
                         </button>
 
@@ -689,10 +689,9 @@
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Tu Día en NURA</h1>
-                                    <span class="bg-blue-50 text-brand-700 border border-blue-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">CORE</span>
+                                    <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Tu Día</h1>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-0.5">Seguimiento comercial y cobranza activa en 2 clics — cero prospectos huérfanos</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Revisa tus pendientes, agenda citas y registra cómo te fue.</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="loadDailyQueue()" class="nura-btn-secondary py-2 px-3.5 rounded-xl text-xs">
@@ -709,15 +708,15 @@
                         <div id="dq-summary-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div class="fintech-card p-4 bg-white flex items-center justify-between">
                                 <div>
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand-700">Vencen hoy</p>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">Acciones programadas hasta hoy</p>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-brand-700">Hoy y atrasados</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Seguimientos y citas</p>
                                 </div>
                                 <p id="dq-count-due" class="text-2xl font-extrabold text-slate-900 nura-num">0</p>
                             </div>
                             <div class="fintech-card p-4 bg-white flex items-center justify-between">
                                 <div>
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Enfriándose +72h</p>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">Prospectos sin contacto reciente</p>
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Sin contacto en 72 h</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Pendientes por retomar</p>
                                 </div>
                                 <p id="dq-count-cooling" class="text-2xl font-extrabold text-amber-700 nura-num">0</p>
                             </div>
@@ -733,7 +732,7 @@
                         <div id="dq-blocks-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between px-1">
-                                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Vencen hoy</h2>
+                                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Hoy y atrasados</h2>
                                     <span id="dq-badge-due" class="bg-blue-50 text-brand-700 border border-blue-200 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
                                 </div>
                                 <div id="dq-due-today-list" class="space-y-3">
@@ -743,7 +742,7 @@
 
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between px-1">
-                                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Enfriándose +72h</h2>
+                                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Sin contacto en 72 h</h2>
                                     <span id="dq-badge-cooling" class="bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
                                 </div>
                                 <div id="dq-cooling-down-list" class="space-y-3">
@@ -777,7 +776,7 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="switchTab('daily-queue')" class="nura-btn-secondary py-2 px-3.5 rounded-xl text-xs">
-                                    Tu Día en NURA →
+                                    Tu Día →
                                 </button>
                             </div>
                         </div>
@@ -4857,6 +4856,8 @@
                     <input type="hidden" id="dq-res-entity-id">
                     <input type="hidden" id="dq-res-current-stage">
                     <input type="hidden" id="dq-res-interaction-id">
+                    <small id="dq-zone" class="block text-slate-500"></small>
+                    <div id="dq-options" class="flex flex-wrap gap-2"></div>
                     <div id="dq-res-error" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
 
                     <div>
@@ -4871,7 +4872,7 @@
                     </div>
 
                     <div>
-                        <label for="dq-res-note" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Resultado / Comentario *</label>
+                        <label for="dq-res-note" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">¿Qué pasó? *</label>
                         <textarea id="dq-res-note" required rows="3" maxlength="2000" class="w-full fintech-input rounded-xl p-3 text-xs" placeholder="¿Qué respondió el cliente o qué acuerdo quedó?"></textarea>
                     </div>
 
@@ -4893,13 +4894,13 @@
                         </div>
 
                         <div id="dq-res-lost-reason-wrap" class="hidden">
-                            <label for="dq-res-lost-reason" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Motivo de cierre perdido</label>
-                            <input type="text" id="dq-res-lost-reason" maxlength="160" class="w-full fintech-input rounded-xl px-3 py-2.5 text-xs" placeholder="Ej. Sin interés / No calificó">
+                            <label for="dq-res-lost-reason" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Motivo (opcional)</label>
+                            <input type="text" id="dq-res-lost-reason" maxlength="160" class="w-full fintech-input rounded-xl px-3 py-2.5 text-xs" placeholder="Ej. Ya no requiere el servicio">
                         </div>
 
                         <div id="dq-res-next-action-wrap" class="space-y-2">
                             <div class="flex items-center justify-between gap-2">
-                                <label for="dq-res-next-action-at" class="block text-[11px] font-semibold text-slate-600 uppercase">Próxima acción obligatoria *</label>
+                                <label for="dq-res-next-action-at" class="block text-[11px] font-semibold text-slate-600 uppercase">¿Cuándo darle seguimiento? *</label>
                                 <div class="flex items-center gap-1">
                                     <button type="button" onclick="setDailyQueueNextActionPreset(1)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+1d</button>
                                     <button type="button" onclick="setDailyQueueNextActionPreset(3)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+3d</button>
@@ -4907,7 +4908,7 @@
                                 </div>
                             </div>
                             <input type="datetime-local" id="dq-res-next-action-at" required class="w-full fintech-input rounded-xl px-3 py-2.5 text-xs">
-                            <input type="text" id="dq-res-next-action-note" maxlength="2000" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="Recordatorio breve para la próxima acción (opcional)">
+                            <input type="text" id="dq-res-next-action-note" maxlength="2000" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="Recordatorio (opcional)">
                         </div>
                     </div>
 
@@ -4927,18 +4928,18 @@
 
                     <div id="dq-res-deal-fields" class="hidden space-y-3 pt-2 border-t border-slate-100">
                         <div>
-                            <label for="dq-res-deal-status" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Estatus de la cotización</label>
+                            <label for="dq-res-deal-status" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Respuesta del cliente</label>
                             <select id="dq-res-deal-status" onchange="syncDailyQueueResultStageUI()" class="w-full fintech-input rounded-xl px-3 py-2.5 text-xs font-medium">
-                                <option value="quoted">Cotizado</option>
+                                <option value="quoted">Aún no decide</option>
                                 <option value="follow_up">Seguimiento</option>
-                                <option value="closed_won">Ganado</option>
-                                <option value="closed_lost">Perdido</option>
+                                <option value="closed_won">Aceptó la cotización</option>
+                                <option value="closed_lost">No le interesa</option>
                             </select>
                         </div>
 
                         <div id="dq-res-deal-next-wrap" class="space-y-2">
                             <div class="flex items-center justify-between gap-2">
-                                <label for="dq-res-deal-next-at" class="block text-[11px] font-semibold text-slate-600 uppercase">Próxima acción *</label>
+                                <label for="dq-res-deal-next-at" class="block text-[11px] font-semibold text-slate-600 uppercase">¿Cuándo darle seguimiento? *</label>
                                 <div class="flex items-center gap-1">
                                     <button type="button" onclick="setDailyQueueNextActionPreset(1)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+1d</button>
                                     <button type="button" onclick="setDailyQueueNextActionPreset(3)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+3d</button>
@@ -5300,12 +5301,12 @@
     </dialog>
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
-    <script src="/static/js/02-http-i18n.js?v=20261215-mobile"></script>
+    <script src="/static/js/02-http-i18n.js?v=ux03-1"></script>
     <script src="/static/js/17-real-estate.js?v=ux02-1"></script>
     <script src="/static/js/03-core-auth.js?v=re01"></script>
     <script src="/static/js/04-platform.js?v=re041"></script>
-    <script src="/static/js/16-activation.js?v=re041"></script>
-                        <script src="/static/js/15-home.js?v=25-1"></script>
+    <script src="/static/js/16-activation.js?v=ux03-1"></script>
+                        <script src="/static/js/15-home.js?v=ux03-1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=ux02-1"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
@@ -5313,8 +5314,8 @@
     <script src="/static/js/09-extensions.js?v=20261215-print"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
-    <script src="/static/js/11-calendar.js?v=ux02-1"></script>
-    <script src="/static/js/12-daily-queue.js?v=re041"></script>
+    <script src="/static/js/11-calendar.js?v=ux03-1"></script>
+    <script src="/static/js/12-daily-queue.js?v=ux03-1"></script>
     <script src="/static/js/14-sales.js?v=ux02-1"></script>
     <script src="/static/js/13-commerce.js?v=ux02-1"></script>
 </body>

@@ -46,10 +46,10 @@ window.NuraHome = (() => {
         };
         label('#sidebar-commercial-nav > p','Operación','Operations');
         label('#side-btn-home span','Inicio','Home');
-        label('#side-btn-daily-queue span.truncate','Mis pendientes','My tasks');
+        label('#side-btn-daily-queue span.truncate','Tu Día','My Day');
         label('#side-btn-customers span','Clientes','Customers');
         label('#mob-nav-home-label','Inicio','Home');
-        label('#btn-daily-queue span','Pendientes','Tasks');
+        label('#btn-daily-queue span','Tu Día','My Day');
         label('#side-btn-leads span','Prospectos','Leads');
         label('#side-btn-sales span','Ventas','Sales');
         label('#side-btn-ia span','NURA IA','NURA AI');
@@ -106,7 +106,7 @@ window.NuraHome = (() => {
         greeting(data.local_time);
         const s = data.sales || {};
         const task = (type,key,label,n) => `<button type="button" data-home="${key}">${icon(type)}<span>${label}</span><b>${Number.isInteger(n)?n:'—'}</b>›</button>`;
-        tasks.innerHTML = `<div class="home-line"><h2>${tr('Pendientes','Tasks')}</h2><button data-home="queue">${tr('Ver pendientes','View tasks')} →</button></div>`
+        tasks.innerHTML = `<div class="home-line"><h2>${tr('Tu Día','My Day')}</h2><button data-home="queue">${tr('Ver Tu Día','View tasks')} →</button></div>`
             +task('late','late',tr('Mensualidades vencidas','Overdue installments'),s.overdue_installments)
             +task('bill','queue',tr('Cotizaciones por seguir','Quotes due for follow-up'),data.follow_ups_due)
             +task('phone','calls',tr('Llamadas de hoy','Calls today'),core.call_list_today)

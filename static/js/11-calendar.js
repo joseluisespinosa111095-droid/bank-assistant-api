@@ -611,7 +611,7 @@
         };
     }
 
-    let linkedQuote = null, linkedEstate = null, onReturn = null;
+    let linkedQuote = null, linkedEstate = null, onReturn = null, fromQueue = false;
     function openCalendarScheduleModal(prefillDateIso = null, defaultKind = 'lead', quote = null, returnToBuyer = null) {
         if (!scheduleModal || saving || !_canAccessCalendar()) return;
         scheduleOpener = document.activeElement;
@@ -619,14 +619,16 @@
         field('datetime').value = (prefillDateIso || _todayLocalIso()) + 'T10:00';
         scheduleModal.classList.remove('hidden');
         scheduleModal.firstElementChild.scrollTop = 0;
+        fromQueue = quote?.fromDailyQueue === true;
         linkedEstate = quote?.estate_id || null;
         onReturn = linkedEstate ? returnToBuyer : null;
         document.getElementById('calendar-schedule-modal-title').textContent = linkedEstate
           ? (_isEs() ? 'Agendar visita' : 'Schedule visit')
+          : fromQueue ? (_isEs() ? 'Agendar cita' : 'Schedule appointment')
           : (_isEs() ? 'Agendar llamada o cita' : 'Schedule call or appointment');
         document.getElementById('csf-zone').textContent = currentUser?.crm_timezone || '';
         linkedQuote = linkedEstate ? null : quote?.id || null;
-        const linked = !!(linkedEstate || linkedQuote);
+        const linked = !!(fromQueue || linkedEstate || linkedQuote);
         field('activity-type').disabled = linked;
         field('change').hidden = linked;
         field('kind-lead').parentElement.hidden = linked;
@@ -667,6 +669,7 @@
             notes: field('notes').value.trim() || null,
             check_conflicts: !confirmed,
         };
+        if (fromQueue) payload.from_daily_queue = true;
         if (linkedQuote) payload.quote_id = linkedQuote;
         if (linkedEstate) payload.estate_id = linkedEstate;
         if (!field('create').disabled && canCreateLead()) {
@@ -725,6 +728,7 @@
         calState.month = Number(dt.slice(5, 7));
         NuraUI.toast(payload.new_lead ? 'Prospecto creado y cita agendada' : 'Actividad agendada', { type: 'success' });
         const refresh = [loadCrmCalendar, loadDashboardTodayAppointments];
+        if (payload.from_daily_queue && linkedQuote) refresh.push(() => loadCommerceQuotes());
         if (typeof loadDailyQueue === 'function') refresh.push(() => loadDailyQueue());
         if (!payload.customer_id && typeof loadLeads === 'function') {
             refresh.push(() => loadLeads(typeof currentLeadsPage === 'number' ? currentLeadsPage : 1));

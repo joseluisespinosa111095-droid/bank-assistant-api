@@ -7,7 +7,7 @@
     'use strict';
 
     const dqState = {
-        loading: false,
+        requestId: 0,
         lastPayload: null,
         itemsByKey: new Map(),
         busyDealIds: new Set(),
@@ -37,6 +37,8 @@
 
     function _fmtDateShort(isoStr) {
         if (!isoStr) return '—';
+        if (currentUser?.crm_timezone) return new Date(isoStr).toLocaleString(NuraI18n.getLocale(),
+            {dateStyle:'medium', timeStyle:'short', timeZone:currentUser.crm_timezone});
         if (typeof formatDateTimeShort === 'function') return formatDateTimeShort(isoStr);
         return String(isoStr).slice(0, 16).replace('T', ' ');
     }
@@ -49,17 +51,110 @@
     }
 
     function _cadenceLabel(step, isEs) {
-        const s = Number(step || 0);
-        if (s === 1) return isEs ? 'Cadencia: Día 1 (1/3)' : 'Cadence: Day 1 (1/3)';
-        if (s === 2) return isEs ? 'Cadencia: Día 3 (2/3)' : 'Cadence: Day 3 (2/3)';
-        if (s >= 3) return isEs ? 'Cadencia: Día 7 (3/3)' : 'Cadence: Day 7 (3/3)';
-        return isEs ? 'Sin iniciar (0/3)' : 'Not started (0/3)';
+        const n = Math.min(Number(step), 3);
+        return isEs ? `Intento ${n} de 3` : `Attempt ${n} of 3`;
     }
 
-    function _localDateTimeValueFromOffsetDays(days) {
-        const d = new Date(Date.now() + Number(days) * 24 * 60 * 60 * 1000);
-        const pad = n => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    // The API interprets datetime-local values in the CRM zone. Add calendar days
+    // to its displayed date, retaining the displayed hour across DST changes.
+    function _localDateTimeValueFromOffsetDays(days, baseIso = null) {
+        const now = new Date();
+        const base = baseIso && Number.isFinite(Date.parse(baseIso)) ? new Date(baseIso) : now;
+        const fmt = new Intl.DateTimeFormat('en-CA', {
+            timeZone:currentUser?.crm_timezone, year:'numeric', month:'2-digit', day:'2-digit',
+            hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+        });
+        const parts = date => Object.fromEntries(fmt.formatToParts(date).map(p => [p.type,p.value]));
+        const {year,month,day} = parts(base > now ? base : now);
+        const {hour,minute} = parts(base);
+        const date = new Date(Date.UTC(+year, +month-1, +day + Number(days)));
+        return date.toISOString().slice(0,10) + 'T' + hour + ':' + minute;
+    }
+
+    function bookingButton(item) {
+        if (!['lead','deal'].includes(item.entity_type)) return '';
+        return `<button type="button" class="btn-primary dq-book" onclick="bookDailyTask('${item.entity_type}',${Number(item.entity_id)},this)">${_isEs() ? 'Agendar cita' : 'Schedule appointment'}</button>`;
+    }
+
+    async function leaveResultForm() {
+        if (document.getElementById('daily-queue-result-modal').classList.contains('hidden')) return true;
+        if (!document.getElementById('dq-res-note').value.trim()) return true;
+        return NuraUI.confirm({
+            title: _isEs() ? '¿Salir sin guardar el resultado?' : 'Leave without saving the result?',
+            message: _isEs() ? 'Se perderá el comentario que escribiste.' : 'Your comment will be discarded.',
+            confirmText: _isEs() ? 'Continuar' : 'Continue',
+        });
+    }
+
+    window.bookDailyTask = async (type, id, button) => {
+        const item = dqState.itemsByKey.get(type + ':' + id);
+        if (!item || button.disabled || !['OWNER_ADMIN','SALES_AGENT','CREDIT_ADVISOR'].includes(currentUser?.role)) return;
+        const session = queueSession;
+        button.disabled = true;
+        try {
+            if (!await leaveResultForm() || session !== queueSession) return;
+            if (type === 'deal') return await Activation.book(id, null, true);
+            if (type !== 'lead') return;
+            closeDailyQueueResultModal();
+            openCalendarScheduleModal(null, 'lead', {
+                fromDailyQueue: true, lead_id:id, contact_name:item.client_name, quote_number:item.reference_code,
+            });
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    function configureResult(item) {
+        const es = _isEs();
+        const options = document.getElementById('dq-options');
+        const lead = item?.entity_type === 'lead';
+        const deal = item?.entity_type === 'deal';
+        const stage = document.getElementById('dq-res-stage');
+        const financial = lead && (hasModule('LENDING') || hasModule('BROKER')) &&
+            ((!hasModule('COMMERCE') && !hasModule('REAL_ESTATE')) || item.amount_cents > 0 || ['QUALIFIED','APPLICATION_STARTED','UNDER_REVIEW','APPROVED'].includes(item.stage_or_status));
+        document.getElementById('dq-zone').textContent = currentUser?.crm_timezone || '';
+        const simple = (lead && !financial) || deal;
+        document.getElementById('dq-result-modal-title').textContent = simple
+            ? (es ? '¿Cómo te fue con el cliente?' : 'How did it go?')
+            : (es ? 'Registrar resultado' : 'Log result');
+        options.replaceChildren();
+        options.hidden = !lead && !deal;
+        if (options.hidden) return;
+        options.innerHTML = bookingButton(item);
+        if (lead && hasModule('COMMERCE')) {
+            const quote = document.createElement('button');
+            quote.type = 'button';
+            quote.className = 'nura-btn-secondary';
+            quote.textContent = es ? 'Crear cotización' : 'Create quote';
+            quote.onclick = async () => {
+                if (!await leaveResultForm() || !quote.isConnected) return;
+                closeDailyQueueResultModal();
+                openCommerceQuoteModal('lead', item.entity_id);
+            };
+            options.append(quote);
+        }
+        const note = document.getElementById('dq-res-note');
+        note.dataset.suggestion = '';
+        const select = lead ? stage : document.getElementById('dq-res-deal-status');
+        if (lead) {
+            const names = es
+                ? {'':'Otro resultado', CONTACT_ATTEMPTED:'No contestó', CONTACTED:'Está interesado', NURTURE:'Volver a contactar', LOST:'No le interesa'}
+                : {'':'Other outcome', CONTACT_ATTEMPTED:'No answer', CONTACTED:'Interested', NURTURE:'Follow up later', LOST:'Not interested'};
+            for (const opt of stage.options) {
+                opt.dataset.original ??= opt.textContent;
+                opt.hidden = opt.disabled = simple && !Object.hasOwn(names,opt.value);
+                opt.textContent = simple && !opt.hidden ? names[opt.value] : opt.dataset.original;
+            }
+            stage.labels[0].textContent = simple ? (es ? 'Resultado' : 'Outcome') : (es ? 'Etapa del prospecto' : 'Lead stage');
+        }
+        select.onchange = () => {
+            syncDailyQueueResultStageUI();
+            if (!simple) return;
+            if (!note.value.trim() || note.value === note.dataset.suggestion) {
+                note.value = select.value ? select.selectedOptions[0].textContent : '';
+                note.dataset.suggestion = note.value;
+            }
+        };
     }
 
     function _renderCard(item, blockType) {
@@ -71,15 +166,23 @@
             const status = item.inactive_owner ? (isEs?'Reasignar':'Reassign') :
                 item.overdue ? (isEs?'Atrasado':'Overdue') : item.next_action_at ?
                     (isEs?'Programado':'Scheduled') : (isEs?'Sin próxima acción':'No next step');
-            const when = item.next_action_at ? new Date(item.next_action_at).toLocaleString(NuraI18n.getLocale(), {dateStyle:'medium', timeStyle:'short'}) : '';
+            const when = item.next_action_at ? _fmtDateShort(item.next_action_at) : '';
             return `<article class="fintech-card p-4 space-y-2">
-                <p class="text-xs font-semibold text-slate-600">${_esc(item.reference_code)} · ${_esc(status)}</p>
+                <p class="text-xs font-semibold text-slate-600">${isEs?'Seguimiento inmobiliario':'Property follow-up'} · ${_esc(item.reference_code)} · ${_esc(status)}</p>
                 <h3 class="font-bold text-slate-900">${_esc(item.client_name)} · ${_esc(item.title)}</h3>
                 <p class="text-sm break-words">${_esc(item.last_note || (isEs?'Definir seguimiento':'Plan follow-up'))}</p>
                 <p class="text-xs text-slate-600">${_esc([item.owner_name,when].filter(Boolean).join(' · '))}</p>
                 <button type="button" class="nura-btn-secondary w-full min-h-[44px]" onclick="NuraEstate.fromQueue(${Number(item.unit_id)},${Number(item.entity_id)})">${isEs?'Abrir oportunidad':'Open opportunity'}</button>
             </article>`;
         }
+        const label = {
+            lead: isEs ? 'Prospecto' : 'Lead', deal: isEs ? 'Cotización' : 'Quote',
+            customer: isEs ? 'Cliente' : 'Client', loan: isEs ? 'Pago pendiente' : 'Payment due',
+            broker_case: isEs ? 'Expediente' : 'Case',
+        }[item.entity_type] || (isEs ? 'Seguimiento' : 'Follow-up');
+        const overdue = item.urgency_label === 'Atrasado';
+        const urgency = overdue ? (isEs ? 'Atrasado' : 'Overdue') :
+            item.urgency_label === 'Vence hoy' ? (isEs ? 'Hoy' : 'Today') : item.urgency_label;
         const modBadge = _moduleBadgeClass(item.source_module);
         const amountStr = _fmtAmount(item.amount_cents, item.currency);
         const noteText = (item.last_note && String(item.last_note).trim())
@@ -89,10 +192,10 @@
         const dateLabel = item.due_date
             ? `${isEs ? 'Vence:' : 'Due:'} ${_esc(item.due_date)}`
             : (item.next_action_at
-                ? `${isEs ? 'Acción:' : 'Action:'} ${_esc(_fmtDateShort(item.next_action_at))}`
+                ? `${isEs ? 'Seguimiento:' : 'Follow-up:'} ${_esc(_fmtDateShort(item.next_action_at))}`
                 : `${isEs ? 'Último contacto:' : 'Last contact:'} ${_esc(_fmtDateShort(item.last_contact_at))}`);
 
-        const urgencyClass = blockType === 'collections'
+        const urgencyClass = blockType === 'collections' || overdue
             ? 'bg-red-50 text-red-700 border-red-200'
             : (blockType === 'cooling'
                 ? 'bg-amber-50 text-amber-800 border-amber-200'
@@ -105,7 +208,7 @@
             (item.entity_type === 'lead' || item.entity_type === 'broker_case' || item.entity_type === 'deal')
         );
 
-        const waBtnLabel = isEs ? 'Preparar WhatsApp' : 'Prepare WhatsApp';
+        const waBtnLabel = item.phone ? 'WhatsApp' : (isEs ? 'Preparar mensaje' : 'Prepare message');
         const resBtnLabel = isEs ? 'Registrar resultado' : 'Log Result';
         const noPhoneHint = !item.phone
             ? `<span class="text-[10px] text-amber-700 font-semibold">${isEs ? 'Sin teléfono registrado' : 'No phone on file'}</span>`
@@ -113,12 +216,6 @@
         const phoneLinkHtml = item.phone
             ? `<span class="inline-flex items-center gap-1 text-slate-600 font-medium">📞 ${typeof renderPhoneLink === 'function' ? renderPhoneLink(item.phone) : _esc(item.phone)}</span>`
             : '';
-
-        const contactBadge = item.contact_type === 'customer'
-            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-violet-50 text-violet-700 border-violet-200">${isEs ? 'Cliente' : 'Client'}</span>`
-            : (item.contact_type === 'lead'
-                ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-slate-50 text-slate-600 border-slate-200">${isEs ? 'Prospecto' : 'Lead'}</span>`
-                : '');
 
         const activityBadge = item.activity_type === 'MEETING'
             ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">🤝 ${isEs ? 'Cita' : 'Meeting'}</span>`
@@ -132,11 +229,10 @@
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${modBadge}">${_esc(item.source_module)}</span>
-                                ${contactBadge}
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${modBadge}">${label}</span>
                                 ${activityBadge}
                                 ${item.reference_code ? `<span class="font-mono text-[10px] font-bold text-slate-500">${_esc(item.reference_code)}</span>` : ''}
-                                ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(item.urgency_label)}</span>` : ''}
+                                ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(urgency)}</span>` : ''}
                             </div>
                             <h4 class="text-sm font-bold text-slate-900 mt-1.5 truncate">${_esc(item.client_name)}</h4>
                             <p class="text-xs text-slate-600 truncate">${_esc(item.entity_type === 'lead' && typeof tEnum === 'function' ? tEnum(item.title) : (item.title || ''))}</p>
@@ -157,14 +253,15 @@
                     <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
                         <span>${dateLabel}</span>
                         ${phoneLinkHtml}
-                        ${item.entity_type === 'lead' ? `<span class="font-semibold text-slate-600">${_esc(_cadenceLabel(item.cadence_step, isEs))}</span>` : ''}
+                        ${item.entity_type === 'lead' && item.cadence_step > 0 ? `<span class="font-semibold text-slate-600">${_esc(_cadenceLabel(item.cadence_step, isEs))}</span>` : ''}
                         ${noPhoneHint}
                     </div>
                 </div>
 
                 ${canAct ? `
                 <div class="space-y-2 pt-2 border-t border-slate-100">
-                    <div class="flex items-center gap-2">
+                    <div class="dq-actions">
+                        ${bookingButton(item)}
                         <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-w-0 min-h-[40px] py-2 px-2.5 sm:px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
                             <span class="truncate">${waBtnLabel}</span>
                         </button>
@@ -173,6 +270,7 @@
                         </button>
                     </div>
                     ${item.entity_type === 'deal' ? `
+                    <details class="dq-more"><summary>${isEs ? 'Más opciones' : 'More actions'}</summary>
                     <div class="grid grid-cols-3 gap-1.5" data-dq-deal-quick-actions="${Number(item.entity_id)}">
                         <button type="button" onclick="quickRescheduleDealDays(${Number(item.entity_id)}, 3, this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? 'Reagendar +3d' : '+3d Follow-up'}
@@ -183,7 +281,7 @@
                         <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_lost', this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-red-50/70 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? '✕ Perdida' : '✕ Lost'}
                         </button>
-                    </div>
+                    </div></details>
                     ` : ''}
                 </div>
                 ` : ''}
@@ -206,7 +304,13 @@
             `;
             return;
         }
-        el.innerHTML = items.map(item => _renderCard(item, blockType)).join('');
+        const cards = rows => rows.map(item => _renderCard(item, blockType)).join('');
+        if (blockType !== 'due') { el.innerHTML = cards(items); return; }
+        const late = i => i.urgency_label === 'Atrasado' || i.overdue;
+        const group = (rows, title) => rows.length
+            ? `<h3 class="text-sm font-bold text-slate-700">${title} · ${rows.length}</h3>` + cards(rows) : '';
+        el.innerHTML = group(items.filter(late), _isEs() ? 'Atrasados' : 'Overdue') +
+            group(items.filter(i => !late(i)), _isEs() ? 'Para hoy' : 'For today');
     }
 
     function renderDailyQueue(data) {
@@ -215,7 +319,8 @@
         dqState.itemsByKey.clear();
 
         const dueToday = Array.isArray(data.due_today) ? data.due_today : [];
-        const coolingDown = Array.isArray(data.cooling_down) ? data.cooling_down : [];
+        const dueKeys = new Set(dueToday.map(i => i.entity_type + ':' + i.entity_id));
+        const coolingDown = (data.cooling_down || []).filter(i => !dueKeys.has(i.entity_type + ':' + i.entity_id));
         const collectionsDue = Array.isArray(data.collections_due) ? data.collections_due : [];
         const enabledModules = Array.isArray(data.enabled_modules) ? data.enabled_modules : [];
         const hasLending = enabledModules.includes('LENDING');
@@ -264,7 +369,7 @@
             'dq-due-today-list',
             dueToday,
             'due',
-            isEs ? 'Sin pendientes vencidos para hoy' : 'Nothing due today',
+            isEs ? 'Todo al día' : 'Nothing due today',
             isEs ? 'Todos tus prospectos, citas y cotizaciones están al día.' : 'All open prospects, appointments, and quotes are up to date.',
             dueEmptyAction
         );
@@ -272,8 +377,8 @@
             'dq-cooling-down-list',
             coolingDown,
             'cooling',
-            isEs ? 'Sin prospectos enfriándose (+72h)' : 'No cooling-down leads (+72h)',
-            isEs ? 'Excelente ritmo: ningún prospecto supera 72 horas sin contacto.' : 'Great cadence: no open lead exceeds 72h without contact.'
+            isEs ? 'Sin pendientes por retomar' : 'No cooling-down leads (+72h)',
+            isEs ? 'Aquí aparecerán los seguimientos sin actividad reciente.' : 'Great cadence: no open lead exceeds 72h without contact.'
         );
         _renderList(
             'dq-collections-due-list',
@@ -287,7 +392,7 @@
     let queueSession = 0;
     window.resetDailyQueue = () => {
         queueSession++;
-        dqState.loading = false;
+        dqState.requestId++;
         dqState.lastPayload = null;
         dqState.itemsByKey.clear();
         for(const id of ['dq-due-today-list','dq-cooling-down-list','dq-collections-due-list'])
@@ -295,15 +400,14 @@
         document.getElementById('side-badge-daily-queue')?.classList.add('hidden');
     };
     async function loadDailyQueue() {
-        const session = queueSession;
-        if (dqState.loading) return;
-        dqState.loading = true;
+        // A booking or role change can require fresh data while an older read is pending.
+        const request = ++dqState.requestId;
         const errBox = document.getElementById('dq-error-box');
         if (errBox) errBox.classList.add('hidden');
 
         try {
             const res = await fetch('/api/daily-queue', { credentials: 'same-origin' });
-            if (session !== queueSession) return;
+            if (request !== dqState.requestId) return;
             if (res.status === 401) {
                 if (typeof mostrarAuthView === 'function') mostrarAuthView();
                 return;
@@ -317,16 +421,15 @@
                 throw new Error(msg);
             }
             const data = await res.json();
-            if (session !== queueSession) return;
+            if (request !== dqState.requestId) return;
             dqState.lastPayload = data;
             renderDailyQueue(data);
         } catch (err) {
+            if (request !== dqState.requestId) return;
             if (errBox) {
                 errBox.innerText = (_isEs() ? 'No se pudo cargar Tu Día en NURA: ' : 'Could not load My Day in NURA: ') + (err.message || err);
                 errBox.classList.remove('hidden');
             }
-        } finally {
-            if (session === queueSession) dqState.loading = false;
         }
     }
 
@@ -393,20 +496,7 @@
     }
 
     function _buildCalendarOffsetLocalIso(baseIso, offsetDays) {
-        const now = new Date();
-        const pad = n => String(n).padStart(2, '0');
-        let target = new Date(now.getTime() + Number(offsetDays) * 24 * 60 * 60 * 1000);
-        if (baseIso) {
-            const parsed = new Date(baseIso);
-            if (!Number.isNaN(parsed.getTime())) {
-                if (parsed.getTime() > now.getTime()) {
-                    target = new Date(parsed.getTime() + Number(offsetDays) * 24 * 60 * 60 * 1000);
-                } else {
-                    target.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
-                }
-            }
-        }
-        return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+        return _localDateTimeValueFromOffsetDays(offsetDays, baseIso);
     }
 
     async function quickRescheduleDealDays(dealId, days, btnEl) {
@@ -472,6 +562,7 @@
         const isWon = targetStatus === 'closed_won';
         const item = dqState.itemsByKey.get(`deal:${numId}`) || null;
 
+        if (isWon && !await confirmOutcome(true)) return;
         if (!isWon && typeof NuraUI !== 'undefined' && NuraUI.confirm) {
             const ok = await NuraUI.confirm({
                 title: isEs ? 'Marcar cotización como Perdida' : 'Mark Quote as Lost',
@@ -542,6 +633,8 @@
                     contactName: data.contact_name,
                     quoteNumber: data.quote_number,
                 });
+            } else if (isWon && NuraSales.canCollect()) {
+                NuraSales.start(numId);
             }
         } catch (err) {
             if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
@@ -635,7 +728,7 @@
         const targetLabel = document.getElementById('dq-res-target-label');
         if (targetLabel) {
             targetLabel.innerText = item
-                ? `${item.client_name} · ${item.reference_code || item.title || ''} (${item.source_module})`
+                ? `${item.client_name} · ${item.reference_code || item.title || ''}`
                 : `${entityType} #${entityId}`;
         }
 
@@ -652,13 +745,26 @@
             }
             setDailyQueueNextActionPreset(1);
         }
+        configureResult(item);
         syncDailyQueueResultStageUI();
+        modal.firstElementChild.scrollTop = 0;
         modal.classList.remove('hidden');
-        document.getElementById('dq-res-note')?.focus();
+        modal.querySelector('#dq-options button, #dq-res-channel')?.focus({preventScroll:true});
     }
 
     function closeDailyQueueResultModal() {
         document.getElementById('daily-queue-result-modal')?.classList.add('hidden');
+    }
+
+    function confirmOutcome(won) {
+        const es = _isEs();
+        return NuraUI.confirm({
+            title: won ? (es ? '¿El cliente aceptó la cotización?' : 'Did the customer accept the quote?')
+                : (es ? '¿Cerrar este seguimiento?' : 'Close this follow-up?'),
+            message: won ? (es ? 'La cotización quedará ganada. El cobro se registra por separado.' : 'The quote will be won. Payment is recorded separately.')
+                : (es ? 'Dejará de aparecer en Tu Día.' : 'This will remove it from My Day.'),
+            variant: won ? 'primary' : 'danger',
+        });
     }
 
     async function handleDailyQueueResultSubmit(e) {
@@ -676,7 +782,9 @@
         const body = { note, channel };
         if (entityType === 'lead') {
             const stageVal = (document.getElementById('dq-res-stage')?.value || '').trim();
-            if (stageVal) body.stage = stageVal;
+            const currentStage = document.getElementById('dq-res-current-stage').value;
+            const retry = stageVal === 'CONTACT_ATTEMPTED' && !['NEW','CONTACT_ATTEMPTED'].includes(currentStage);
+            if (stageVal && !retry) body.stage = stageVal;
             if (stageVal !== 'LOST') {
                 const nextAtVal = (document.getElementById('dq-res-next-action-at')?.value || '').trim();
                 body.next_action_at = nextAtVal || null;
@@ -709,6 +817,8 @@
                 const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
                 if (csrf) headers['X-CSRF-Token'] = csrf;
 
+                if (['LOST','closed_lost','closed_won'].includes(body.stage) &&
+                    !await confirmOutcome(body.stage === 'closed_won')) return;
                 const res = await fetch(`/api/daily-queue/${encodeURIComponent(entityType)}/${entityId}/result`, {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -749,6 +859,8 @@
                         contactName: data.contact_name,
                         quoteNumber: data.quote_number,
                     });
+                } else if (entityType === 'deal' && data.stage === 'closed_won' && NuraSales.canCollect()) {
+                    NuraSales.start(entityId);
                 }
             } catch (err) {
                 if (errBox) {
