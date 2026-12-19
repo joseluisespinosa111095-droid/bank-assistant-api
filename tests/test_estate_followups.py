@@ -205,3 +205,16 @@ def test_mature_visit_cohort_and_on_time(d1_env):
     report = c.get(base + "/results").json()
     assert report["conversion"]["visits"] == report["conversion"]["offers"] == 1
     assert report["percent"] == 100
+
+
+def test_crm_clock_rejects_dst_gaps_and_folds(d1_env, monkeypatch):
+    monkeypatch.setenv("CRM_TIMEZONE", "America/Los_Angeles")
+    c, h, make = setup_deal(d1_env)
+    path, _, target = make()
+    for wall_time in ("2030-03-10T02:30", "2030-11-03T01:30"):
+        body = plan() | dict(crm_local=True, due_at=wall_time)
+        assert c.post(target, json=body, headers=h).status_code == 422
+    body = plan() | dict(crm_local=True, due_at="2030-02-08T10:00")
+    assert c.post(target, json=body, headers=h).is_success
+    due = c.get(path).json()[0]["followup"]["due_at"]
+    assert datetime.fromisoformat(due) == datetime(2030, 2, 8, 18, tzinfo=timezone.utc)

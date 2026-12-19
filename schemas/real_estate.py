@@ -1,4 +1,5 @@
 from decimal import Decimal
+from schemas.core_crm import CalendarNewLead
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -74,12 +75,13 @@ class UnitPatch(Patch, Features):
 
 
 class Interest(Input):
+    new_lead: CalendarNewLead | None = None
     lead_id: int | None = Field(None, gt=0, strict=True)
     customer_id: int | None = Field(None, gt=0, strict=True)
 
     @model_validator(mode="after")
     def one_contact(self):
-        if bool(self.lead_id) == bool(self.customer_id):
+        if sum(x is not None for x in (self.lead_id, self.customer_id, self.new_lead)) != 1:
             raise ValueError("Choose one contact")
         return self
 
@@ -115,6 +117,7 @@ class Receipt(Input):
 
 
 class Followup(Input):
+    crm_local: bool = Field(False, strict=True)
     version: int = Field(strict=True, gt=0)
     mode: Literal["PLAN", "DONE", "ASSIGN"]
     owner_user_id: int | None = Field(None, strict=True, gt=0)

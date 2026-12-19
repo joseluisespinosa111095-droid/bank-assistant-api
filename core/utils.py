@@ -34,6 +34,14 @@ def get_local_day_bounds_utc() -> tuple[datetime, datetime, datetime, date]:
     )
 
 
+def crm_wall_time_utc(value: datetime) -> datetime:
+    """Reject ambiguous or nonexistent local hours at daylight saving transitions."""
+    zone = get_crm_timezone()
+    if value.tzinfo is not None or value.replace(tzinfo=zone, fold=0).utcoffset() != value.replace(tzinfo=zone, fold=1).utcoffset():
+        raise ValueError("Invalid CRM wall time")
+    return value.replace(tzinfo=zone).astimezone(timezone.utc)
+
+
 def parse_optional_datetime_utc(raw_value: Optional[str]) -> Optional[datetime]:
     if not raw_value or not str(raw_value).strip():
         return None

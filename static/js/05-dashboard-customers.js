@@ -915,6 +915,16 @@ async function loadDashboardSummary() {
 
         function openCustomerFormModal(mode) {
             customerFormMode = mode;
+            const basic = mode !== 'edit' && (hasModule('COMMERCE') || hasModule('REAL_ESTATE'));
+            const expand = document.getElementById('cf-expand');
+            const compact = enabled => {
+                expand.hidden = !enabled;
+                document.getElementById('customer-form').classList.toggle('cf-basic', enabled);
+                document.querySelector('#customer-modal-title + p').hidden = enabled;
+            };
+            compact(basic);
+            expand.textContent = NuraI18n.currentLang === 'es' ? '+ Más datos del cliente' : '+ More customer details';
+            expand.onclick = () => compact(false);
             const errBox = document.getElementById('customer-form-error');
             errBox.classList.add('hidden');
             const form = document.getElementById('customer-form');

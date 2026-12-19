@@ -14,6 +14,9 @@ window.NuraSales = (() => {
     const canCollect = () => ['OWNER_ADMIN','CREDIT_ADVISOR','OPERATIONS_OFFICER'].includes(currentUser?.role);
     const btn = (action, label, id='', primary=false) =>
         `<button type="button" data-action="${action}" data-id="${esc(id)}" class="${primary ? 'sale-primary' : ''}">${esc(label)}</button>`;
+    const pdfActions = (kind, id) =>
+        `<a download href="/api/commerce/${kind}/${Number(id)}/pdf">Descargar PDF</a> ` +
+        btn(kind === 'payments' ? 'receipt' : 'quote','Compartir PDF',id);
     const card = value => `<div class="sale-card">${value}</div>`;
     const muted = value => `<p class="sale-muted">${esc(value)}</p>`;
     const row = (left,right) => `<div class="sale-row">${left}${right}</div>`;
@@ -231,7 +234,7 @@ window.NuraSales = (() => {
             (next && canCollect()?btn('payment','Registrar abono','',true):'')+
             '<h3>Recibos</h3>'+
             (s.payments.slice().reverse().map(p=>card(row(
-                `<strong>${money(p.amount)}</strong>`,btn('receipt','Recibo PDF',p.id))+
+                `<strong>${money(p.amount)}</strong>`,pdfActions('payments',p.id))+
                 muted([p.number,methods[p.method],when(p.at)].join(' · ')))).join('') || muted('Sin pagos registrados.'))+
             (s.schedule.length ? '<h3>Mensualidades sin intereses</h3>'+muted('Los abonos cubren primero la cuota más antigua. Agendar una cita no registra un pago.') : '')+
             s.schedule.map(r=>card(row(`<strong>#${r.number} · ${day(r.due)}</strong>`,`<strong>${money(r.amount)}</strong>`)+
@@ -281,7 +284,7 @@ window.NuraSales = (() => {
                 data.sales.map(salesCard).join('')+'<h3>Actividad · Solo para el equipo</h3>'+
                 data.events.map(e=>card(muted(when(e.at))+
                     row(`<strong>${esc(translate(e.title))}</strong>`,e.amount!=null?`<strong>${money(e.amount)}</strong>`:'')+
-                    muted(translate(e.detail))+(e.payment_id?btn('receipt','Recibo PDF',e.payment_id):e.quote_id?btn('quote','Cotización PDF',e.quote_id):''))).join(''));
+                    muted(translate(e.detail))+(e.payment_id?pdfActions('payments',e.payment_id):e.quote_id?pdfActions('quotes',e.quote_id):''))).join(''));
         });
     }
     function pdf(kind,id) {

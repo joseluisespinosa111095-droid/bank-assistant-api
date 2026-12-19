@@ -351,9 +351,12 @@
                     </td>
                     <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5 justify-end">
+                            ${isOpen && canWrite && NuraSales.canCollect() ? `
+                            <button type="button" onclick="openCommerceStatusModal(${Number(q.id)}, true)" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">Registrar venta</button>` : ''}
                             ${q.status === 'closed_won' && (q.sale_id || NuraSales.canCollect() || !q.converted_customer_id && q.lead_id && canWrite) ? `
                             <button type="button" onclick="NuraSales.start(${Number(q.id)})" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">${q.sale_id ? 'Ver venta' : q.lead_id && !q.converted_customer_id ? 'Convertir a cliente' : 'Registrar venta'}</button>` : ''}
                             ${q.status !== 'closed_lost' ? `<button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-brand-700" onclick="Activation.book(${Number(q.id)})">Agendar cita</button>` : ''}
+                            <a download href="/api/commerce/quotes/${Number(q.id)}/pdf" class="rounded-lg border border-slate-200 bg-white text-brand-600 px-3 py-2 text-xs font-semibold">Descargar PDF</a>
                             <button type="button" onclick="NuraSales.pdf('quotes',${Number(q.id)})" class="rounded-lg border border-slate-200 bg-white text-brand-600 px-3 py-2 text-xs font-semibold">Compartir PDF</button>
                             ${canWrite ? `<button type="button" onclick="openCommerceQuoteWhatsApp(${Number(q.id)})" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap transition">
                                 Preparar WhatsApp
@@ -629,6 +632,10 @@
             (wapState.mode === 'daily_queue' && wapState.entityType === 'deal' && wapState.entityId)
         );
         if (printBtn) printBtn.classList.toggle('hidden', !showPrint);
+        const download = document.getElementById('wap-download-pdf');
+        download.classList.toggle('hidden', !showPrint || !wapState.quoteId);
+        if (showPrint && wapState.quoteId) download.href = '/api/commerce/quotes/' + Number(wapState.quoteId) + '/pdf';
+        else download.removeAttribute('href');
         document.getElementById('wap-share-pdf')?.classList.toggle('hidden', !showPrint);
         const appointment = document.getElementById('wap-appointment');
         appointment.classList.toggle('hidden', !showPrint || !wapState.quoteId);
@@ -1472,7 +1479,7 @@
         }
     }
 
-    function openCommerceStatusModal(quoteId) {
+    function openCommerceStatusModal(quoteId, sale = false) {
         const quote = commState.quotesById.get(Number(quoteId));
         const modal = document.getElementById('commerce-status-modal');
         if (!quote || !modal) return;
@@ -1488,6 +1495,18 @@
             const el = document.getElementById(id);
             el.dataset.initial = el.value;
         }
+        const statusField = document.getElementById('cs-status');
+        const info = document.getElementById('cs-sale-info');
+        const convert = quote.lead_id && !quote.converted_customer_id;
+        info.hidden = !sale;
+        info.textContent = 'Al continuar, la cotización quedará ganada aunque canceles el cobro. ' +
+            (convert ? 'Primero tendrás que convertir el prospecto en cliente. ' : '') +
+            'El pago se confirma por separado.';
+        document.getElementById('commerce-status-modal-title').textContent = sale ? 'Registrar venta' : 'Estatus y notas';
+        document.getElementById('cs-submit-btn').textContent = sale ? 'Marcar ganada y continuar' : 'Guardar cambios';
+        statusField.parentElement.hidden = sale;
+        document.getElementById('cs-terms').parentElement.hidden = sale;
+        if (sale) statusField.value = 'closed_won';
         modal.firstElementChild.scrollTop = 0;
         syncCommerceStatusModalUI();
         modal.classList.remove('hidden');

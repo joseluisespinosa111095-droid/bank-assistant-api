@@ -161,7 +161,23 @@ def interests(key: int, user=reader, db=session):
 
 
 @router.post("/units/{key}/interests", status_code=201, dependencies=write)
-def create_interest(key: int, data: s.Interest, user=reader, db=session):
+def create_interest(key: int, data: s.Interest, request: Request, user=reader, db=session):
+    if data.new_lead:
+        from routers.leads import _create_lead, LEAD_CREATE_ROLES, require_core_module
+        from schemas.core_crm import LeadCreateRequest
+
+        require_core_module(request=request, user=user, db=db)
+        require_roles(*LEAD_CREATE_ROLES)(request=request, user=user, db=db)
+        # Keep the lead, its audit record and the interest in one transaction.
+        try:
+            lead = _create_lead(
+                LeadCreateRequest(**data.new_lead.model_dump()),
+                request, user, db, for_calendar=True,
+            )
+            return deals.add(db, user, key, s.Interest(lead_id=lead.id))
+        except Exception:
+            db.rollback()
+            raise
     return deals.add(db, user, key, data)
 
 
