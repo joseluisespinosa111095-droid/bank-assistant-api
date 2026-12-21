@@ -556,3 +556,134 @@ def test_07_simulator_payment_frequencies_weekly_biweekly_monthly_and_zero_rate(
         assert r_bad.status_code == 422
     finally:
         client.close()
+
+
+def _financial_snapshot(session_factory, loan_id):
+    """Read persisted balances and all schedule fields in a fresh session."""
+    from models import LoanInstallmentModel, LoanModel
+
+    with session_factory() as db:
+        loan = db.get(LoanModel, loan_id)
+        balances = {col.name: getattr(loan, col.name) for col in LoanModel.__table__.columns
+                    if col.name.endswith("_cents") or col.name == "status"}
+        rows = (db.query(LoanInstallmentModel).filter_by(loan_id=loan_id)
+                .order_by(LoanInstallmentModel.installment_number).all())
+        assert len(rows) == 16
+        return balances, [dict((col.name, getattr(row, col.name))
+                               for col in LoanInstallmentModel.__table__.columns) for row in rows]
+
+
+@pytest.mark.parametrize("partials,settlement,rebate", [
+    ((), 5_000_000, 2_000_000),
+    # One full installment and 12,501 cents toward the next installment's interest.
+    ((200_000, 250_001), 4_687_500, 1_862_499),
+])
+def test_early_payoff_reversal(stage3_env, monkeypatch, partials, settlement, rebate):
+    from models import LoanPaymentModel
+    from routers import loans
+
+    sessions = stage3_env["SessionLocal"]
+    key = f"rebate-{len(partials)}"
+    client, headers, tenant, owner = _create_user_and_login(sessions, email=f"{key}@example.org")
+
+    def post(path, payload, expected=200):
+        response = client.post("/api/loans" + path, headers=headers, json=payload)
+        assert response.status_code == expected, response.text
+        return response.json()
+
+    def payment_state():
+        with sessions() as db:
+            return db.get(LoanPaymentModel, payment_id).status
+
+    try:
+        customer = _seed_customer(sessions, tenant, owner, f"CUST-{key}", "Test", f"555111222{len(partials)}")
+        today = main.get_local_day_bounds_utc()[-1]
+        loan_id = post("", {
+            "customer_id": customer, "product_name": "Personal Loan",
+            "idempotency_key": key + "-draft", "principal_pesos": 50000,
+            "monthly_interest_rate_percent": 10, "assumed_interest_months": 4,
+            "term_installments_count": 16, "start_date": today.isoformat(),
+            "first_payment_date": (today + timedelta(days=7)).isoformat(),
+        })["loan"]["id"]
+        post(f"/{loan_id}/approve", {"approval_notes": "OK"})
+        post(f"/{loan_id}/activate", {
+            "confirm_disbursement": True, "disbursement_method": "SPEI_TRANSFER",
+            "disbursement_reference": key + "-transfer",
+        })
+        path = f"/{loan_id}/payments"
+        prior_ids = []
+        for i, amount in enumerate(partials):
+            prior_ids.append(post(path, {
+                "amount_cents": amount, "payment_method": "CASH_RECEIPT",
+                "idempotency_key": f"{key}-partial-{i}",
+            })["payment"]["id"])
+
+        before = _financial_snapshot(sessions, loan_id)
+        assert before[0]["remaining_contract_total_cents"] == settlement + rebate
+        assert before[0]["remaining_contractual_interest_cents"] == rebate
+        assert before[0]["status"] == "ACTIVE"
+        payload = {"payment_method": "CASH_RECEIPT", "apply_early_payoff_rebate": True,
+                   "idempotency_key": key + "-payoff", "amount_cents": settlement}
+        post(path, dict(payload, amount_cents=settlement - 1, idempotency_key=key + "-short"), 422)
+        assert _financial_snapshot(sessions, loan_id) == before
+        if not partials:
+            operator, op_headers, _, _ = _create_user_and_login(
+                sessions, role="OPERATIONS_OFFICER", email="rebate-ops@example.org")
+            try:
+                denied = operator.post("/api/loans" + path, json=payload, headers=op_headers)
+                assert denied.status_code == 403
+                assert _financial_snapshot(sessions, loan_id) == before
+            finally:
+                operator.close()
+        result = post(path, payload)
+        payment_id = result["payment"]["id"]
+        assert result["loan"]["contract_repayment_cents"] == 7_000_000
+        assert result["loan"]["total_repayment_cents"] == settlement + sum(partials)
+        assert result["payment"]["amount_cents"] == settlement
+        replay = post(path, payload)
+        assert replay["idempotent_replay"] and replay["payment"]["id"] == payment_id
+        paid = _financial_snapshot(sessions, loan_id)
+        assert paid[0]["status"] == "PAID_OFF"
+        assert paid[0]["total_interest_cents"] == 2_000_000
+        assert paid[0]["total_repayment_cents"] == 7_000_000
+        assert paid[0]["amount_paid_cents"] == sum(partials) + settlement
+        assert paid[0]["waived_interest_cents"] == rebate
+        assert sum(row["waived_interest_cents"] for row in paid[1]) == rebate
+        for orig, final in zip(before[1], paid[1]):
+            for field in ("scheduled_payment_cents", "interest_due_cents", "principal_due_cents"):
+                assert orig[field] == final[field]
+        assert paid[0]["remaining_contract_total_cents"] == 0
+        assert all(row["remaining_amount_cents"] == 0 for row in paid[1])
+        reason = {"reversal_reason": "Test correction"}
+        reverse = f"{path}/{payment_id}/reverse"
+        if prior_ids:
+            post(f"{path}/{prior_ids[-1]}/reverse", reason, 409)
+            assert _financial_snapshot(sessions, loan_id) == paid
+
+        # Fail after the allocation reversal to verify transaction rollback.
+        with monkeypatch.context() as patch:
+            def invalid_detail(raw):
+                raise ValueError("synthetic invalid rebate")
+            patch.setattr(loans, "parse_rebate_detail", invalid_detail)
+            assert post(reverse, reason, 500) == {"detail": "Reversal failed."}
+        assert payment_state() == "POSTED"
+        assert _financial_snapshot(sessions, loan_id) == paid
+
+        post(reverse, reason)
+        assert payment_state() == "REVERSED"
+        assert _financial_snapshot(sessions, loan_id) == before
+        post(reverse, reason, 409)
+        assert _financial_snapshot(sessions, loan_id) == before
+
+        # On the first due date the accrued installment interest remains payable.
+        if not partials:
+            bounds = main.get_local_day_bounds_utc()
+            monkeypatch.setattr(loans, "get_local_day_bounds_utc",
+                                lambda: (*bounds[:-1], today + timedelta(days=7)))
+            due = post(path, dict(payload, amount_cents=5_125_000, idempotency_key=key + "-due"))
+            assert due["loan"]["waived_interest_cents"] == 1_875_000
+            assert due["payment"]["interest_applied_cents"] == 125_000
+            post(f"{path}/{due['payment']['id']}/reverse", reason)
+            assert _financial_snapshot(sessions, loan_id) == before
+    finally:
+        client.close()
