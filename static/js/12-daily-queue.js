@@ -145,7 +145,7 @@
                 opt.hidden = opt.disabled = simple && !Object.hasOwn(names,opt.value);
                 opt.textContent = simple && !opt.hidden ? names[opt.value] : opt.dataset.original;
             }
-            stage.labels[0].textContent = simple ? (es ? 'Resultado' : 'Outcome') : (es ? 'Etapa del prospecto' : 'Lead stage');
+            stage.labels[0].textContent = simple ? (es ? 'Resultado' : 'Outcome') : (es ? 'Etapa de la oportunidad' : 'Opportunity stage');
         }
         select.onchange = () => {
             syncDailyQueueResultStageUI();
@@ -176,7 +176,7 @@
             </article>`;
         }
         const label = {
-            lead: isEs ? 'Prospecto' : 'Lead', deal: isEs ? 'Cotización' : 'Quote',
+            lead: isEs ? 'Seguimiento' : 'Follow-up', deal: isEs ? 'Cotización' : 'Quote',
             customer: isEs ? 'Cliente' : 'Client', loan: isEs ? 'Pago pendiente' : 'Payment due',
             broker_case: isEs ? 'Expediente' : 'Case',
         }[item.entity_type] || (isEs ? 'Seguimiento' : 'Follow-up');
@@ -234,7 +234,9 @@
                                 ${item.reference_code ? `<span class="font-mono text-[10px] font-bold text-slate-500">${_esc(item.reference_code)}</span>` : ''}
                                 ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(urgency)}</span>` : ''}
                             </div>
-                            <h4 class="text-sm font-bold text-slate-900 mt-1.5 truncate">${_esc(item.client_name)}</h4>
+                            <h4 class="text-sm font-bold text-slate-900 mt-1.5 truncate">${['customer','lead'].includes(item.entity_type)
+                                ? `<button type="button" class="text-brand-700 underline" onclick="Directory.open('${item.entity_type}',${Number(item.entity_id)})">${_esc(item.client_name)}</button>`
+                                : _esc(item.client_name)}</h4>
                             <p class="text-xs text-slate-600 truncate">${_esc(item.entity_type === 'lead' && typeof tEnum === 'function' ? tEnum(item.title) : (item.title || ''))}</p>
                         </div>
                         ${amountStr ? `<div class="text-right shrink-0"><p class="text-xs font-extrabold font-mono text-slate-900">${_esc(amountStr)}</p></div>` : ''}
@@ -370,7 +372,7 @@
             dueToday,
             'due',
             isEs ? 'Todo al día' : 'Nothing due today',
-            isEs ? 'Todos tus prospectos, citas y cotizaciones están al día.' : 'All open prospects, appointments, and quotes are up to date.',
+            isEs ? 'Todos tus seguimientos, citas y cotizaciones están al día.' : 'All follow-ups, appointments, and quotes are up to date.',
             dueEmptyAction
         );
         _renderList(
@@ -378,7 +380,7 @@
             coolingDown,
             'cooling',
             isEs ? 'Sin pendientes por retomar' : 'No cooling-down leads (+72h)',
-            isEs ? 'Aquí aparecerán los seguimientos sin actividad reciente.' : 'Great cadence: no open lead exceeds 72h without contact.'
+            isEs ? 'Aquí aparecerán los seguimientos sin actividad reciente.' : 'Great cadence: no opportunity exceeds 72h without contact.'
         );
         _renderList(
             'dq-collections-due-list',

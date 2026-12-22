@@ -146,3 +146,37 @@ def test_calendar_mixed_results_preserve_identity_and_appointment():
     assert result[0]["customer_id"] == 9 and "lead_id" not in result[0]
     assert result[1]["lead_id"] == 9 and "customer_id" not in result[1]
     assert all(row["notes"] == "Prueba" for row in result)
+
+
+def test_directory_integrated_record_and_late_response():
+    result = _run_cdp_eval("""
+    (async () => {
+        currentUser = {role:'OWNER_ADMIN',preferred_language:'es',enabled_modules:['CORE']};
+        NuraI18n.currentLang = 'es';
+        let release, started;
+        const waiting = new Promise(resolve => started=resolve);
+        const get = s => document.querySelector(s);
+        window.fetch = async url => {
+            if(url.startsWith('/api/directory/customer/')) return Response.json({
+                kind:'customer',id:Number(url.split('/').pop()),name:'Ana',code:'C-1',state:'ACTIVE',activity:[]});
+            if(url==='/api/customers/2') {
+                started();
+                await new Promise(resolve => release=resolve);
+            }
+            return Response.json({id:url==='/api/customers/2'?2:1,customer_number:'C-1',
+                full_legal_name:'Ana',entity_type:'INDIVIDUAL',status:'ACTIVE',
+                verification_status:'VERIFIED',phone_primary:'5511001100'});
+        };
+        applyShellMode(false,currentUser);
+        await Directory.open('customer',1,'personal');
+        const mounted = !!get('#directory-tools:not([hidden]) #ctab-panel-personal:not(.hidden)');
+        const restricted = !/Broker|Financiamiento|Financing/.test(get('#directory-content').textContent);
+        const late = Directory.open('customer',2,'personal');
+        await waiting;
+        await Directory.open('customer',1);
+        release();
+        await late;
+        return {mounted,restricted,clean:!get('#directory-tools #customer-detail-view') && !currentSelectedCustomer};
+    })()
+    """)
+    assert result == {"mounted": True, "restricted": True, "clean": True}

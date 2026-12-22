@@ -50,7 +50,7 @@ window.NuraHome = (() => {
         label('#side-btn-customers span','Clientes','Customers');
         label('#mob-nav-home-label','Inicio','Home');
         label('#btn-daily-queue span','Tu Día','My Day');
-        label('#side-btn-leads span','Prospectos','Leads');
+        label('#side-btn-leads span','Oportunidades','Opportunities');
         label('#side-btn-sales span','Ventas','Sales');
         label('#side-btn-ia span','NURA IA','NURA AI');
         label('#side-btn-perfil span','Configuración','Settings');
@@ -58,16 +58,14 @@ window.NuraHome = (() => {
         label('#sidebar-commercial-nav > div:has(#side-btn-commerce) > p','Comercial','Commerce');
         label('#top-btn-new-commerce-quote span','+ Nueva cotización','+ New quote');
         label('#top-btn-new-customer span','+ Nuevo cliente','+ New customer');
-        label('#top-btn-new-lead span','+ Nuevo prospecto','+ New lead');
         if (!commerce) return;
         label('#side-lending-section-label','Finanzas','Finance');
         label('#side-btn-loans-label','Cobranza','Collections');
         label('#side-btn-simulator-label','Simulador','Simulator');
         label('#home-book','+ Agendar cita','+ Schedule');
         label('#home-client','+ Nuevo cliente','+ New customer');
-        label('#home-lead','+ Nuevo prospecto','+ New lead');
         const writable = ['OWNER_ADMIN','CREDIT_ADVISOR','SALES_AGENT'].includes(user.role);
-        for (const id of ['home-client','home-lead','top-btn-new-commerce-quote']) {
+        for (const id of ['home-client','top-btn-new-commerce-quote']) {
             el(id).classList.toggle('module-hidden',!writable);
         }
         el('home-broker').classList.toggle('module-hidden',!writable || !hasModule('BROKER',user));
@@ -131,8 +129,8 @@ window.NuraHome = (() => {
             period = selector.value;
             const suffix = period === 'month' ? tr(' del mes',' this month') : tr(' de hoy',' today');
             panel.querySelector('.home-stats').innerHTML =
-                stat('customers',tr('Clientes activos','Active customers'),core.active_customers)+
-                stat('leads',tr('Prospectos abiertos','Open leads'),core.open_leads)+
+                stat('customers',tr('Expedientes activos','Active records'),core.active_customers)+
+                stat('leads',tr('Oportunidades abiertas','Open opportunities'),core.open_leads)+
                 stat('commerce',tr('Cotizaciones activas','Open quotes'),data.open_quotes_count)+
                 stat('sales',tr('Ventas','Sales')+suffix,amount(s['sold_'+period]))+
                 stat('sales',tr('Cobros','Receipts')+suffix,amount(s['received_'+period]));

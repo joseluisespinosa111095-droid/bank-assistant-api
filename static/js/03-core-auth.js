@@ -450,6 +450,8 @@
             const targetTab = document.getElementById('tab-' + tabId);
             if (!targetTab) return;
 
+            if (tabId === 'leads') switchLeadsSubView('pipeline');
+            if (tabId === 'customers') loadCustomers(currentCustomersPage);
             const returningHome = tabId === 'home' && !targetTab.classList.contains('active');
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -463,7 +465,7 @@
                 document.getElementById('btn-platform-account')?.classList.add('active');
                 document.getElementById('side-btn-platform-account')?.classList.add('active');
             } else {
-                const mobBtn = document.getElementById('btn-' + (tabId === 'directory' ? 'customers' : tabId));
+                const mobBtn = document.getElementById('btn-' + (['directory','customers'].includes(tabId) ? 'customers' : tabId));
                 const mobBtnVisible = Boolean(
                     mobBtn &&
                     !mobBtn.classList.contains('hidden') &&
@@ -471,10 +473,10 @@
                 );
                 if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
-                document.getElementById('side-btn-' + (tabId === 'directory' ? 'customers' : tabId))?.classList.add('active');
+                document.getElementById('side-btn-' + (['directory','customers'].includes(tabId) ? 'customers' : tabId))?.classList.add('active');
             }
 
             const titleEl = document.getElementById('topbar-section-title');

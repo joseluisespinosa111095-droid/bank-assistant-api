@@ -28,7 +28,7 @@ def test_home_keeps_appointments_first_and_scopes_sales_by_module_and_role():
         await loadDashboardTodayAppointments();
         const retry = byId('dash-today-appts-list').textContent;
         applyShellMode(false,{...user,role:'OPERATIONS_OFFICER',enabled_modules:['CORE','COMMERCE']});
-        const restricted = ['home-client','home-lead','dash-new-quote','home-broker'].every(id=>byId(id).classList.contains('module-hidden'));
+        const restricted = ['home-client','dash-new-quote','home-broker'].every(id=>byId(id).classList.contains('module-hidden'));
         applyShellMode(false,{...user,enabled_modules:['CORE']});
         return {first,heading,before,after,unique,retry,restricted,clear:!tasks.childElementCount && !panel.childElementCount};
     })()

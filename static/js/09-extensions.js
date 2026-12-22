@@ -122,7 +122,7 @@ if (document.readyState === 'loading') {
     initDocumentDropzone();
 }
 
-async function loadCustomerDocuments(customerId) {
+async function loadCustomerDocuments(customerId, valid = () => true) {
     const tbody = document.getElementById('cust-docs-tbody');
     if (!tbody) return;
     tbody.innerHTML = NuraUI.tableSkeleton(5, 3);
@@ -130,6 +130,7 @@ async function loadCustomerDocuments(customerId) {
         const res = await fetch(`/api/customers/${customerId}/documents`);
         if (!res.ok) throw new Error('Failed to load customer documents');
         const docs = await res.json();
+        if (!valid() || currentSelectedCustomer?.id !== customerId) return;
         tbody.innerHTML = '';
         if (!Array.isArray(docs) || docs.length === 0) {
             tbody.innerHTML = NuraUI.tableEmptyState(5, 'No KYC or contractual documents uploaded yet.', { icon: 'document' });
@@ -166,6 +167,7 @@ async function loadCustomerDocuments(customerId) {
             tbody.appendChild(tr);
         });
     } catch (err) {
+        if (!valid() || currentSelectedCustomer?.id !== customerId) return;
         tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-red-600">${escapeHtml(err.message)}</td></tr>`;
     }
 }
@@ -173,6 +175,7 @@ async function loadCustomerDocuments(customerId) {
 async function handleDocumentUpload(e) {
     e.preventDefault();
     if (!currentSelectedCustomer) return;
+    const owner = currentSelectedCustomer;
     const btn = document.getElementById('doc-upload-btn');
     const errBox = document.getElementById('cust-doc-error');
     const fileInput = document.getElementById('doc-upload-file');
@@ -199,12 +202,14 @@ async function handleDocumentUpload(e) {
             body: formData
         });
         const data = await res.json();
+        if (currentSelectedCustomer !== owner) return;
         if (!res.ok) throw new Error(data.detail || "Upload failed");
         document.getElementById('document-upload-form').reset();
         clearSelectedDocumentPreview();
         NuraUI.toast('Document uploaded successfully.', { type: 'success' });
         await loadCustomerDocuments(currentSelectedCustomer.id);
     } catch (err) {
+        if (currentSelectedCustomer !== owner) return;
         errBox.innerText = err.message;
         errBox.classList.remove('hidden');
     } finally {
@@ -226,7 +231,7 @@ async function deleteDocument(customerId, docId) {
         });
         if (!res.ok) throw new Error('Delete failed');
         NuraUI.toast('Document deleted.', { type: 'success' });
-        await loadCustomerDocuments(customerId);
+        if (currentSelectedCustomer?.id === customerId) await loadCustomerDocuments(customerId);
     } catch (err) {
         NuraUI.toast(err.message, { type: 'error' });
     }
@@ -234,9 +239,10 @@ async function deleteDocument(customerId, docId) {
 
 if (typeof window.openCustomerDetail === 'function') {
     const originalOpenCust = window.openCustomerDetail;
-    window.openCustomerDetail = async function(id) {
-        await originalOpenCust(id);
-        await loadCustomerDocuments(id);
+    window.openCustomerDetail = async function(id, valid = () => true, key = null) {
+        if (!await originalOpenCust(id,valid,key) || !valid()) return false;
+        if (!key || key==='documents') await loadCustomerDocuments(id,valid);
+        return valid();
     };
 }
 

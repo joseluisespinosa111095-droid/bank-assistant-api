@@ -63,7 +63,7 @@
                 if (!data.items || data.items.length === 0) {
                     tbody.innerHTML = NuraUI.tableEmptyState(
                         leadColSpan,
-                        isEsLeadList ? 'Sin prospectos registrados' : 'No leads found',
+                        isEsLeadList ? 'Sin oportunidades' : 'No opportunities found',
                         {
                             subtitle: isEsLeadList
                                 ? 'Usa "+ Nuevo cliente" para registrar uno.'
@@ -75,7 +75,7 @@
                     data.items.forEach(l => {
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/90 transition cursor-pointer';
-                        tr.onclick = () => openLeadDetail(l.id);
+                        tr.onclick = () => Directory.open('lead',l.id,'opportunity');
 
                         const badgeClass = getStageBadgeStyle(l.stage);
                         const isEsLead = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
@@ -113,8 +113,8 @@
                 const startIdx = currentLeadsTotal === 0 ? 0 : (page - 1) * data.page_size + 1;
                 const endIdx = Math.min(page * data.page_size, currentLeadsTotal);
                 document.getElementById('leads-pagination-info').innerText = isEsLeadList
-                    ? `Mostrando ${startIdx}–${endIdx} de ${currentLeadsTotal} prospectos`
-                    : `Showing ${startIdx}–${endIdx} of ${currentLeadsTotal} leads`;
+                    ? `Mostrando ${startIdx}–${endIdx} de ${currentLeadsTotal} oportunidades`
+                    : `Showing ${startIdx}–${endIdx} of ${currentLeadsTotal} opportunities`;
                 document.getElementById('lead-prev-btn').disabled = page <= 1;
                 document.getElementById('lead-next-btn').disabled = endIdx >= currentLeadsTotal;
             } catch (err) {
@@ -131,7 +131,7 @@
             activeCallListBucket = bucket;
             const labels = {
                 OVERDUE: 'Queue: Overdue Calls (Requires Immediate Follow-up)',
-                TODAY: "Queue: Today's Scheduled Calls & Uncontacted New Leads",
+                TODAY: "Today's follow-ups",
                 UPCOMING: 'Queue: Upcoming Scheduled Calls'
             };
             document.getElementById('calllist-active-label').innerText = labels[bucket] || 'Call Queue';
@@ -156,7 +156,7 @@
                 if (!data.items || data.items.length === 0) {
                     container.innerHTML = `
                         <div class="col-span-2 fintech-card p-8 bg-white text-center space-y-1.5">
-                            <p class="text-sm font-bold text-slate-900">No leads in this call queue</p>
+                            <p class="text-sm font-bold text-slate-900">No calls pending</p>
                             <p class="text-xs text-slate-500">All scheduled calls for this bucket are clear.</p>
                         </div>
                     `;
@@ -173,7 +173,7 @@
                         ? renderPhoneLink(l.phone_primary, 'Sin teléfono')
                         : escapeHtml((typeof formatPhoneDisplay === 'function') ? (formatPhoneDisplay(l.phone_primary) || l.phone_primary || 'Sin teléfono') : (l.phone_primary || 'Sin teléfono'));
                     const telHrefClean = (typeof sanitizeTelHref === 'function') ? sanitizeTelHref(l.phone_primary) : String(l.phone_primary || '').replace(/[^\d+]/g, '');
-                    const followStr = l.next_follow_up_at ? formatDateTimeShort(l.next_follow_up_at) : 'Prospecto Nuevo (1er Contacto Pendiente)';
+                    const followStr = l.next_follow_up_at ? formatDateTimeShort(l.next_follow_up_at) : 'Primer contacto pendiente';
                     card.innerHTML = `
                         <div class="flex items-start justify-between gap-2">
                             <div>
@@ -195,11 +195,10 @@
                             <button type="button" class="btn-open-lead py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Detalles →</button>
                         </div>
                     `;
-                    card.querySelector('.btn-quick-log').onclick = async () => {
-                        await openLeadDetail(l.id);
-                        openLeadInteractionModal();
-                    };
-                    card.querySelector('.btn-open-lead').onclick = () => openLeadDetail(l.id);
+                    const quick = card.querySelector('.btn-quick-log');
+                    quick.hidden = !['OWNER_ADMIN','SALES_AGENT','CREDIT_ADVISOR'].includes(currentUser?.role);
+                    quick.onclick = () => Directory.open('lead',l.id,'opportunity',true);
+                    card.querySelector('.btn-open-lead').onclick = () => Directory.open('lead',l.id,'opportunity');
                     container.appendChild(card);
                 });
             } catch (err) {
@@ -207,11 +206,12 @@
             }
         }
 
-        async function openLeadDetail(leadId) {
+        async function openLeadDetail(leadId, valid = () => true) {
             try {
                 const res = await fetch(`/api/leads/${leadId}`);
                 if (!res.ok) throw new Error("Could not load lead detail");
                 const l = await res.json();
+                if (!valid() || Number(l.id)!==Number(leadId) || l.converted_customer_id) return false;
                 currentSelectedLead = l;
 
                 const fmtPhone = (typeof formatPhoneDisplay === 'function') ? formatPhoneDisplay(l.phone_primary) : l.phone_primary;
@@ -272,8 +272,7 @@
 
                 if (isConverted) {
                     document.getElementById('btn-view-converted-customer').onclick = () => {
-                        switchTab('customers');
-                        openCustomerDetail(l.converted_customer_id);
+                        Directory.open('customer',l.converted_customer_id);
                     };
                 }
 
@@ -297,7 +296,7 @@
                 const intEl = document.getElementById('ldet-interactions-list');
                 intEl.innerHTML = '';
                 if (!l.interactions || l.interactions.length === 0) {
-                    intEl.innerHTML = '<p class="text-slate-400 py-6 text-center">Aún no hay llamadas ni notas registradas. Haz clic en "+ Agregar Registro" para capturar tu primera interacción.</p>';
+                    intEl.innerHTML = '<p class="text-slate-400 py-6 text-center">Aún no hay llamadas ni notas registradas.</p>';
                 } else {
                     l.interactions.forEach(i => {
                         const item = document.createElement('div');
@@ -317,8 +316,9 @@
                     });
                 }
 
-                document.getElementById('leads-master-view').classList.add('hidden');
+                document.getElementById('btn-lead-convert').classList.toggle('hidden', isConverted || isLost || !canWrite);
                 document.getElementById('lead-detail-view').classList.remove('hidden');
+                return true;
             } catch (err) {
                 NuraUI.toast(err.message, { type: 'error' });
             }
@@ -367,7 +367,7 @@
             const msgEl = document.getElementById('lead-dup-phone-msg');
             const quoteBtn = document.getElementById('lead-dup-phone-quote-btn');
             if (!box || !existingContact) return;
-            const kindLbl = existingContact.contact_type === 'customer' ? 'Cliente' : 'Prospecto';
+            const kindLbl = 'Cliente';
             const fmtDupPhone = (typeof formatPhoneDisplay === 'function')
                 ? (formatPhoneDisplay(existingContact.phone) || existingContact.phone)
                 : existingContact.phone;
@@ -427,7 +427,7 @@
 
             if (mode === 'edit' && editingLead) {
                 const l = editingLead;
-                document.getElementById('lead-modal-title').innerText = `Editar Prospecto ${l.lead_number}`;
+                document.getElementById('lead-modal-title').innerText = `Editar cliente ${l.lead_number}`;
                 document.getElementById('lf-entity-type').value = l.entity_type || 'INDIVIDUAL';
                 document.getElementById('lf-source').value = l.source || 'DIRECT_OUTREACH';
                 document.getElementById('lf-priority').value = l.priority || 'MEDIUM';
@@ -463,7 +463,7 @@
                 if (finWrap) finWrap.classList.toggle('hidden', !creditFields);
                 if (saveQuoteBtn) saveQuoteBtn.classList.add('hidden');
             } else {
-                document.getElementById('lead-modal-title').innerText = 'Registrar Nuevo Prospecto';
+                document.getElementById('lead-modal-title').innerText = 'Nuevo cliente';
                 document.getElementById('lf-amount-pesos').value = '';
                 document.getElementById('lf-product').value = (hasCommerce || !creditFields) ? 'General' : 'Personal Loan';
                 if (document.getElementById('lf-followup-type')) {
@@ -602,15 +602,14 @@
                         if (typeof loadDailyQueue === 'function') loadDailyQueue();
 
                         if (!isEdit && submitAction === 'save_and_quote' && typeof openCommerceQuoteModal === 'function') {
-                            NuraUI.toast(isEs ? 'Prospecto guardado. Prepara su cotización.' : 'Lead saved. Ready to quote.', { type: 'success' });
+                            NuraUI.toast(isEs ? 'Cliente guardado. Prepara su cotización.' : 'Customer saved. Ready to quote.', { type: 'success' });
                             openCommerceQuoteModal('lead', Number(data.id));
                             return;
                         }
 
-                        switchTab('leads');
-                        await openLeadDetail(data.id);
+                        await Directory.open('lead',data.id);
                         if (isEdit) {
-                            NuraUI.toast(isEs ? 'Prospecto actualizado' : 'Lead updated', { type: 'success' });
+                            NuraUI.toast(isEs ? 'Cliente actualizado' : 'Customer updated', { type: 'success' });
                         }
                     } catch (err) {
                         errBox.innerText = err.message;
@@ -670,7 +669,7 @@
                     if (!res.ok) throw new Error(data.detail || "Failed to update stage");
                     closeLeadStageModal();
                     await loadLeads(currentLeadsPage);
-                    await openLeadDetail(currentSelectedLead.id);
+                    await Directory.open('lead',currentSelectedLead.id,'opportunity');
                     NuraUI.toast(isEs ? 'Etapa actualizada' : 'Lead stage updated', { type: 'success' });
                 } catch (err) {
                     errBox.innerText = err.message;
@@ -723,7 +722,7 @@
                     if (!res.ok) throw new Error(data.detail || "Could not log interaction");
                     closeLeadInteractionModal();
                     await loadLeads(currentLeadsPage);
-                    await openLeadDetail(currentSelectedLead.id);
+                    await Directory.open('lead',currentSelectedLead.id,'opportunity');
                     NuraUI.toast(isEs ? 'Interacción registrada' : 'Interaction logged', { type: 'success' });
                 } catch (err) {
                     errBox.innerText = err.message;
@@ -772,7 +771,7 @@
                 notes: document.getElementById('lc-notes').value.trim() || null
             };
 
-            await NuraUI.withButtonLoading(btn, isEs ? 'Convirtiendo...' : 'Converting...', async () => {
+            await NuraUI.withButtonLoading(btn, isEs ? 'Guardando...' : 'Saving...', async () => {
                 try {
                     const res = await fetch(`/api/leads/${currentSelectedLead.id}/convert`, {
                         method: 'POST',
@@ -783,8 +782,7 @@
                     if (!res.ok) throw new Error(data.detail || "Conversion failed");
                     closeLeadConvertModal();
                     await Promise.all([loadLeads(currentLeadsPage), loadCustomers(1)]);
-                    switchTab('customers');
-                    await openCustomerDetail(data.customer.id);
+                    await Directory.open('customer',data.customer.id,'personal');
                 } catch (err) {
                     errBox.innerText = err.message;
                     errBox.classList.remove('hidden');

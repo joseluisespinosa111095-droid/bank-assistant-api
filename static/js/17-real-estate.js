@@ -657,7 +657,6 @@ const NuraEstate = (() => {
       LOST: tr('Descartada', 'Lost'),
       WON: tr('Venta cerrada', 'Won'),
     };
-    const contactTypes = { lead: tr('Prospecto', 'Lead'), customer: tr('Cliente', 'Customer') };
     dlg.setAttribute('aria-label', tr('Interesados', 'Buyers'));
     dlg.innerHTML =
       '<header><h3>' +
@@ -668,7 +667,6 @@ const NuraEstate = (() => {
       (row.status === 'SOLD'
         ? ''
         : '<form class="re-row">' +
-          select(tr('Contacto', 'Contact'), 'kind', contactTypes) +
           field(tr('Nombre o teléfono', 'Name or phone'), 'q', '', 'maxlength="120" required') +
           '<button>' +
           tr('Buscar', 'Search') +
@@ -688,7 +686,7 @@ const NuraEstate = (() => {
       search = dlg.querySelector('form');
     let records = [],
       choices = [],
-      kind,
+      page = 0,
       dirty = false,
       busy = false;
     const run = async (work) => {
@@ -822,43 +820,38 @@ const NuraEstate = (() => {
         return tr('Interesado vinculado.', 'Buyer linked.');
       });
     };
-    if (search)
+    const findBuyers = async (query, nextPage) => {
+      const data = await Directory.activeContacts(query, nextPage, 12);
+      if (!dlg.open || search.elements.q.value.trim() !== query) return;
+      page = nextPage;
+      choices = page === 1 ? data.items : choices.concat(data.items);
+      results.innerHTML = choices.map((item, i) =>
+        button('add-' + i, '+ ' + esc(item.name))).join('') +
+        (data.more ? button('more', tr('Ver más','Show more')) : '');
+      if (!choices.length) return tr('Sin coincidencias.', 'No matches.');
+    };
+    if (search) {
+      search.elements.q.oninput = () => results.replaceChildren();
       search.onsubmit = (e) => {
         e.preventDefault();
-        run(async () => {
-          results.replaceChildren();
-          create.parentElement.hidden = true;
-          kind = search.elements.kind.value;
-          const params = new URLSearchParams({ search: search.elements.q.value.trim(), page_size: 12 });
-          params.set(kind === 'lead' ? 'stage' : 'status', kind === 'lead' ? 'OPEN' : 'ACTIVE');
-          const res = await fetch('/api/' + kind + 's?' + params);
-          if (!res.ok) throw Error(tr('Error de búsqueda', 'Search failed'));
-          choices = (await res.json()).items;
-          results.innerHTML = choices
-            .map((x) =>
-              button(
-                'add-' + x.id,
-                '+ ' +
-                  esc(
-                    [x.full_name || x.full_legal_name, x.lead_number || x.customer_number, x.phone_primary]
-                      .filter(Boolean)
-                      .join(' · '),
-                  ),
-              ),
-            )
-            .join('');
-          if (!choices.length) return tr('Sin coincidencias.', 'No matches.');
-        });
+        if (busy) return;
+        results.replaceChildren();
+        create.parentElement.hidden = true;
+        run(() => findBuyers(search.elements.q.value.trim(), 1));
       };
+    }
     dlg.onclick = (e) => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (!action || busy) return;
       const [key, id] = action.split('-');
       if (key === 'close') dlg.close();
       if (key === 'new' || key === 'cancel') showCreate(key === 'new');
+      if (key === 'more') run(() => findBuyers(search.elements.q.value.trim(), page + 1));
       if (key === 'add')
         run(async () => {
-          await api(path, { [kind + '_id']: Number(id) }, 'POST');
+          const contact = choices[Number(id)];
+          await api(path, { [contact.contact_type + '_id']: contact.id }, 'POST');
+          dirty = true;
           results.replaceChildren();
           return render();
         });

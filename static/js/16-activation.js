@@ -42,7 +42,7 @@ window.Activation = (() => {
         business:[tr('Configura tu negocio','Set up your business'),
             tr('Guarda el teléfono comercial en Configuración. El logo y la dirección son opcionales.','Save your business phone in Settings. Logo and address are optional.')],
         estate_unit:[tr('Agrega un inmueble','Add a property'),tr('Guarda una propiedad y su precio.','Save a property and its price.')],
-        estate_buyer:[tr('Vincula un interesado','Link a buyer'),tr('En Inmuebles, abre Interesados y busca un prospecto o cliente.','Open Buyers on a property and search for a lead or customer.')],
+        estate_buyer:[tr('Vincula un interesado','Link a buyer'),tr('En Inmuebles, abre Interesados y busca un cliente.','Open Buyers on a property and search for a customer.')],
         estate_visit:[tr('Agenda una visita','Book a property visit'),tr('En Interesados, elige Agendar visita.','Choose Schedule visit under Buyers.')],
         estate_plan:[tr('Programa un seguimiento','Plan a follow-up'),tr('En Interesados, guarda la próxima acción y su fecha.','In Buyers, save a next action and due date.')],
         catalog:[tr('Agrega un producto o servicio','Add a product or service'),
@@ -93,7 +93,7 @@ window.Activation = (() => {
         switchTab('daily-queue');
         queue.hidden = false;
         queue.innerHTML = `<div class="fintech-card"><h2>${tr('Organiza tu día','Plan your day')}</h2>
-            <p>${tr('Empieza por lo vencido y lo de hoy. Abre un pendiente, contacta al cliente y usa Registrar resultado para guardar lo ocurrido y fijar la próxima acción. Si la lista está vacía, programa un seguimiento desde un prospecto.','Start with overdue items and tasks due today. Contact the customer, record the outcome and set the next action. If the list is empty, schedule a lead follow-up.')}</p>
+            <p>${tr('Empieza por lo vencido y lo de hoy. Abre un pendiente, contacta al cliente y usa Registrar resultado para guardar lo ocurrido y fijar la próxima acción. Si la lista está vacía, programa un seguimiento desde Clientes.','Start with overdue items and tasks due today. Contact the customer, record the outcome and set the next action. If the list is empty, schedule a customer follow-up.')}</p>
             <button type="button" class="btn-primary">${tr('Entendido, volver al inicio','Got it, back to Home')}</button></div>`;
         const done=queue.querySelector('button');
         done.onclick=async()=>{

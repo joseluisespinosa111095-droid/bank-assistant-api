@@ -147,7 +147,7 @@ def test_estate_visit_opens_linked_calendar():
             payload=JSON.parse(opts.body);
             return Response.json({},{status:201});
         }
-        if(url.startsWith('/api/leads?'))return Response.json({items:[{id:8,full_name:'Ana'}]});
+        if(url.startsWith('/api/directory?'))return Response.json({total:2,items:[{id:8,kind:'customer',name:'Ana',code:'C8'},{id:8,kind:'lead',name:'Ana',code:'L8'}]});
         if(url.includes('/interests')){
           if(opts.method==='POST')buyers.push({...JSON.parse(opts.body),id:15,stage:'INTEREST',contact_name:'Ana',active:true,visits:[]});
           return Response.json(buyers);
@@ -164,8 +164,8 @@ def test_estate_visit_opens_linked_calendar():
       const form=by('dialog form');
       form.elements.q.value='Ana';
       form.requestSubmit();
-      await wait(()=>by('[data-action=add-8]'));
-      by('[data-action=add-8]').click();
+      await wait(()=>by('[data-action=add-1]'));
+      by('[data-action=add-1]').click();
       await wait(()=>by('[data-action=visit-15]'));
       by('[data-action=visit-15]').click();
       const when=document.getElementById('csf-datetime');
