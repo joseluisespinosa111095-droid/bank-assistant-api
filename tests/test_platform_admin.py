@@ -378,6 +378,9 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("PATCH", f"/api/admin/users/{ids['sales_a_id']}", {"json": {"is_active": False}}),
             ("GET", "/api/admin/audit-logs", {}),
             # Customers, interactions & documents (10)
+            ("GET", "/api/directory", {}),
+            ("GET", f"/api/directory/customer/{cust_id}", {}),
+            ("GET", "/api/directory/lead/1", {}),
             ("GET", "/api/customers", {}),
             ("POST", "/api/customers", {"json": {"entity_type": "INDIVIDUAL", "first_name": "Bad", "last_name": "Actor", "phone_primary": "5588889999"}}),
             ("GET", f"/api/customers/{cust_id}", {}),
@@ -447,7 +450,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("DELETE", f"/api/conversations/{conv_id}", {}),
             ("POST", "/chat-ejecutivo", {"json": {"mensaje": "Hola"}}),
         ]
-        assert len(commercial_calls) == 68
+        assert len(commercial_calls) == 71
 
         for method, path, kwargs in commercial_calls:
             req_kwargs = dict(kwargs)
@@ -609,6 +612,8 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("PATCH", "/api/admin/users/{target_user_id}"),
         ("POST", "/api/admin/users/{target_user_id}/reset-password"),
         ("GET", "/api/admin/audit-logs"),
+        ("GET", "/api/directory"),
+        ("GET", "/api/directory/{kind}/{record_id}"),
         ("GET", "/api/customers"),
         ("POST", "/api/customers"),
         ("GET", "/api/customers/{customer_id}"),
