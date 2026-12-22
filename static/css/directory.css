@@ -105,3 +105,27 @@
   .d360 .d-tabs {justify-content:flex-start;column-gap:14px}
 }
 #directory-tools [id^=ctab-panel-].hidden, #directory-tools #lead-detail-actions .hidden {display:none!important}
+
+/* Actions on the current record */
+.d360 .d-switch {display:none}
+.d360 .d-quote summary {cursor:pointer;list-style:none;padding-bottom:12px}
+.d360 .d-quote summary::-webkit-details-marker {display:none}
+.d360 .d-quote summary span {display:inline-block;font-size:14px;color:var(--blue);font-weight:600}
+.d360 .d-quote summary span::after {content:"  ▾"}
+.d360 .d-quote[open] summary span::after {content:"  ▴"}
+.d360 .d-quote .d-actions {margin-top:10px}
+#directory-modal .d-check {display:flex;align-items:center;gap:10px;min-height:44px}
+#directory-modal .d-check input {width:20px;height:20px;flex:none;padding:0}
+@media(max-width:700px){
+    .d360 .d-tabs {display:none}
+    .d360 .d-switch {display:flex;gap:12px;align-items:center;background:white;border:1px solid var(--border);border-radius:14px;padding:6px 12px;margin-top:12px;color:var(--muted);font-size:14px}
+    .d360 .d-switch select {min-width:0;flex:1;color:var(--blue);font-weight:650;font-size:16px;background:white;height:44px}
+    .d360 .d-line {flex-wrap:wrap;gap:6px 12px}
+    .d360 .d-line b {max-width:100%}
+    .d360 .d-profile .d-head {align-items:flex-start;flex-wrap:wrap;gap:6px}
+    .d360 .d-profile .d-head .d-status {margin-left:0}
+    .d360 .d-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .d360 .d-actions > :last-child:nth-child(odd) {grid-column:1/-1}
+    #cdm-next-action-at,#cdm-note,#csf-datetime,#sale-form :is(input,select) {font-size:16px;min-width:0;max-width:100%;box-sizing:border-box}
+    #directory-tools input:not([type=checkbox]),#directory-tools textarea,#directory-tools select {font-size:16px;min-width:0;max-width:100%}
+}

@@ -156,6 +156,7 @@ def list_customers(
 def create_customer(
     payload: CustomerCreateRequest,
     request: Request,
+    check_directory: bool = False,
     current_user: UserModel = Depends(
         require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR")
     ),
@@ -199,6 +200,12 @@ def create_customer(
             curp_clean = normalize_and_validate_curp(payload.curp, required=False)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
+
+    if check_directory:
+        from routers.leads import _find_duplicate_phone_contact
+        match = _find_duplicate_phone_contact(db, tenant_id=current_user.tenant_id, phone_norm=phone_norm)
+        if match:
+            raise HTTPException(status_code=409, detail=match)
 
     dup_phone = (
         db.query(CustomerModel)

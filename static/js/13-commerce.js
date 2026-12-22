@@ -858,9 +858,11 @@
     // =========================================================================
     // 1C. VOLUNTARY LEAD -> CUSTOMER CONVERSION PROMPT ON CLOSED_WON (3A)
     // =========================================================================
-    function promptVoluntaryLeadConversion({ leadId, contactName, quoteNumber } = {}) {
+    function promptVoluntaryLeadConversion({ leadId, contactName, quoteNumber, resumeQuoteId = null } = {}) {
         const modal = document.getElementById('commerce-won-convert-modal');
         if (!modal || !leadId) return;
+        if (wonConvertState.busy) return;
+        wonConvertState.resumeQuoteId = resumeQuoteId;
         wonConvertState.leadId = Number(leadId);
         wonConvertState.contactName = contactName || `Cliente #${leadId}`;
         wonConvertState.quoteNumber = quoteNumber || '';
@@ -878,12 +880,13 @@
         const btn = document.getElementById('cwc-confirm-btn');
         if (btn) {
             btn.disabled = false;
-            btn.innerText = 'Completar expediente';
+            btn.innerText = resumeQuoteId ? 'Completar y continuar al cobro' : 'Completar expediente';
         }
         modal.classList.remove('hidden');
     }
 
     function closeCommerceWonConvertModal() {
+        wonConvertState.resumeQuoteId = null;
         document.getElementById('commerce-won-convert-modal')?.classList.add('hidden');
     }
 
@@ -907,7 +910,10 @@
                     if (!res.ok) {
                         throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
                     }
+                    const resume = wonConvertState.resumeQuoteId;
                     closeCommerceWonConvertModal();
+                    Directory.refreshProfile();
+                    if (resume && NuraSales.canCollect()) NuraSales.start(resume);
                     const custCode = data?.customer?.customer_number || '';
                     if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
                         NuraUI.toast(
@@ -1488,6 +1494,7 @@
     function openCommerceStatusModal(quoteId, sale = false) {
         const quote = commState.quotesById.get(Number(quoteId));
         const modal = document.getElementById('commerce-status-modal');
+        if (modal) modal.dataset.sale = sale ? '1' : '0';
         if (!quote || !modal) return;
 
         document.getElementById('cs-error')?.classList.add('hidden');
@@ -1529,6 +1536,7 @@
         errBox?.classList.add('hidden');
 
         const quoteId = Number(document.getElementById('cs-quote-id')?.value);
+        const resumeSale = document.getElementById('commerce-status-modal').dataset.sale === '1';
         const status = document.getElementById('cs-status')?.value || 'quoted';
         const nextAt = (document.getElementById('cs-next-action-at')?.value || '').trim();
         const notes = (document.getElementById('cs-notes')?.value || '').trim();
@@ -1570,6 +1578,7 @@
                     throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
                 }
                 commState.quotesById.set(quoteId, data);
+                Directory.refreshProfile();
                 closeCommerceStatusModal();
                 await loadCommerceQuotes();
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
@@ -1582,11 +1591,12 @@
                     data.lead_stage !== 'CONVERTED'
                 ) {
                     promptVoluntaryLeadConversion({
+                        resumeQuoteId: resumeSale && NuraSales.canCollect() ? quoteId : null,
                         leadId: data.lead_id,
                         contactName: data.contact_name,
                         quoteNumber: data.quote_number,
                     });
-                } else if (payload.status === 'closed_won' && NuraSales.canCollect()) {
+                } else if (resumeSale && payload.status === 'closed_won' && NuraSales.canCollect()) {
                     NuraSales.start(quoteId);
                 }
             } catch (err) {
@@ -1840,6 +1850,12 @@
     window.closeCommerceQuoteModal = closeCommerceQuoteModal;
     window.handleCommerceQuoteSubmit = handleCommerceQuoteSubmit;
     window.syncCommerceStatusModalUI = syncCommerceStatusModalUI;
+    window.profileQuoteAction = (quote, action) => {
+        if (!_canWriteCommerce() || !hasModule('COMMERCE')) return;
+        commState.quotesById.set(quote.id,quote);
+        if (action === 'send') openCommerceQuoteWhatsApp(quote.id);
+        if (action === 'sale' && NuraSales.canCollect()) openCommerceStatusModal(quote.id,true);
+    };
     window.openCommerceStatusModal = openCommerceStatusModal;
     window.closeCommerceStatusModal = closeCommerceStatusModal;
     window.handleCommerceStatusSubmit = handleCommerceStatusSubmit;
