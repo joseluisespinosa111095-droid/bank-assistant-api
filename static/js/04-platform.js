@@ -126,6 +126,7 @@
         }
 
         function applyShellMode(platformMode, user) {
+            Directory.configure(platformMode ? null : user);
             NuraEstate.configure(platformMode ? null : user);
             if (platformMode) NuraHome.configure(null);
             hidePlatformNotice();
@@ -292,8 +293,7 @@
                     }
                 }
 
-                // B2: Mobile bottom nav adapted for COMMERCE daily flow (Panel, Tu Día, Cotizaciones, Prospectos, Menú)
-                // while keeping LENDING-only / CORE-only / BROKER bottom nav 100% intact.
+                // Customers is the shared directory entry in every commercial workspace.
                 const mobBtnHomeLabel = document.getElementById('mob-nav-home-label');
                 const mobBtnDaily = document.getElementById('btn-daily-queue');
                 const mobBtnComm = document.getElementById('btn-commerce');
@@ -308,8 +308,8 @@
                     mobBtnComm.classList.toggle('module-hidden', !hasCommerce);
                 }
                 if (mobBtnCust) {
-                    mobBtnCust.classList.toggle('hidden', hasCommerce);
-                    mobBtnCust.classList.toggle('module-hidden', hasCommerce);
+                    mobBtnCust.classList.remove('hidden');
+                    mobBtnCust.classList.remove('module-hidden');
                 }
                 if (mobBtnIa) {
                     mobBtnIa.classList.toggle('hidden', hasCommerce);
