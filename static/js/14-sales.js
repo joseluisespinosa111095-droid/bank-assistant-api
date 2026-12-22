@@ -125,7 +125,7 @@ window.NuraSales = (() => {
                 const customer = q.customer_id || q.converted_customer_id;
                 if (!customer) {
                     close();
-                    return promptVoluntaryLeadConversion({leadId:q.lead_id,contactName:q.contact_name,quoteNumber:q.quote_number});
+                    return promptVoluntaryLeadConversion({resumeQuoteId:canCollect()?id:null,leadId:q.lead_id,contactName:q.contact_name,quoteNumber:q.quote_number});
                 }
                 checkout(q,customer);
             };
@@ -210,6 +210,7 @@ window.NuraSales = (() => {
             if (token !== revision) return;
             detail(sale, path.endsWith('appointment') ? 'Cita agendada. El saldo sigue igual.' :
                 path.endsWith('payments') ? 'Abono registrado.' : 'Venta registrada.');
+            Directory.refreshProfile();
             if (path.endsWith('/sale')) loadCommerceQuotes();
             if (path.endsWith('appointment')) {
                 loadDashboardSummary();

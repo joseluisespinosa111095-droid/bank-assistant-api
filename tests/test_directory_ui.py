@@ -18,7 +18,7 @@ def test_directory_navigation_and_duplicate_recovery():
         window.fetch = async (url,opts={}) => {
             if (url.startsWith('/api/directory?')) return Response.json({total:1,items:[person]});
             if (url === '/api/directory/customer/1') return Response.json(person);
-            if (url === '/api/leads' && opts.method==='POST')
+            if (url === '/api/customers?check_directory=true' && opts.method==='POST')
                 return Response.json({detail:{existing_contact:{...person,contact_type:'customer'}}},{status:409});
             return Response.json({});
         };
@@ -180,3 +180,58 @@ def test_directory_integrated_record_and_late_response():
     })()
     """)
     assert result == {"mounted": True, "restricted": True, "clean": True}
+
+
+def test_record_actions_and_conversion_resume_without_payment():
+    result = _run_cdp_eval("""
+    (async () => {
+        const get = s => document.querySelector(s);
+        const wait = async s => {
+            for(let n=0;n<100;n++){
+                if(get(s)) return get(s);
+                await new Promise(r=>setTimeout(r,25));
+            }
+            throw Error('Missing '+s);
+        };
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE'],
+            preferred_language:'es',crm_timezone:'America/Tijuana'};
+        NuraI18n.currentLang='es';
+        const q={id:17,lead_id:5,quote_number:'COT-17',status:'closed_won',
+            contact_name:'Ana',total_amount_decimal:'1500.00',
+            items:[{description:'Servicio',quantity:1,subtotal:1500}]};
+        const person={kind:'lead',id:5,name:'Ana',code:'L-5',state:'NEW',
+            quotes:[{id:17,code:q.quote_number,cents:150000,status:q.status}],
+            activity:[{follow:'2031-05-07T18:30:00Z',follow_type:'MEETING',text:'Visita',
+                interaction_id:65,lead_id:5}]};
+        let posts=[];
+        window.fetch=async(url,opts={})=>{
+            if(opts.method==='POST') posts.push(url);
+            if(url==='/api/directory/lead/5') return Response.json(person);
+            if(url==='/api/commerce/quotes/17') return Response.json(q);
+            if(url==='/api/leads/5/convert'){
+                q.converted_customer_id=9;
+                return Response.json({customer:{id:9}});
+            }
+            return Response.json({items:[],total:0,events:[]});
+        };
+        applyShellMode(false,currentUser);
+        await Directory.open('lead',5);
+        const picker=get('.d-switch select');
+        picker.value='2';
+        picker.dispatchEvent(new Event('change'));
+        get('[data-do=move0]').click();
+        const move=get('#cdm-opt-rescheduled').getAttribute('aria-checked');
+        closeCalendarDispositionModal();
+        get('[data-do=cancel0]').click();
+        const cancel=get('#cdm-opt-cancelled').getAttribute('aria-checked');
+        closeCalendarDispositionModal();
+        get('[data-do=tab3]').click();
+        get('.d-quote summary').click();
+        (await wait('.d-quote [data-do=checkout]')).click();
+        await wait('#commerce-won-convert-modal:not(.hidden)');
+        await confirmVoluntaryLeadConversionFromQuote();
+        await wait('#sale-form');
+        return {move,cancel,posts,correct:get('#sales-body').textContent.includes('COT-17')};
+    })()
+    """)
+    assert result == {"move": "true", "cancel": "true", "posts": ["/api/leads/5/convert"], "correct": True}

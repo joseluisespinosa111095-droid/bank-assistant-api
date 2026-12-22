@@ -804,7 +804,8 @@
         const target = calState.dispositionTarget;
         closeCalendarDispositionModal();
         if (!target || typeof openCommerceQuoteModal !== 'function') return;
-        openCommerceQuoteModal(target.contact_type, target.contact_id);
+        if (target.quoteCustomerId) openCommerceQuoteModal('customer',target.quoteCustomerId);
+        else openCommerceQuoteModal(target.contact_type, target.contact_id);
     }
 
     async function handleCalendarDispositionSubmit(e) {
@@ -853,6 +854,9 @@
                     throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo registrar el resultado.');
                 }
 
+                target.quoteCustomerId = data.quote_customer_id;
+                if (target !== calState.dispositionTarget) return;
+                Directory.refreshProfile();
                 // Refresh Today's Appointments, Agenda, Dashboard Recent Activity, and Daily Queue live
                 await Promise.all([
                     loadDashboardTodayAppointments(),
@@ -860,6 +864,7 @@
                     typeof loadDashboardSummary === 'function' ? loadDashboardSummary() : Promise.resolve(),
                     typeof loadDailyQueue === 'function' ? loadDailyQueue() : Promise.resolve(),
                 ]);
+                if (target !== calState.dispositionTarget) return;
                 if (target.contact_type === 'lead' && typeof loadLeads === 'function') {
                     loadLeads(typeof currentLeadsPage !== 'undefined' ? (currentLeadsPage || 1) : 1);
                 }
@@ -964,6 +969,12 @@
     window.openCalendarScheduleModal = openCalendarScheduleModal;
     window.closeCalendarScheduleModal = closeCalendarScheduleModal;
     window.handleCalendarScheduleSubmit = handleCalendarScheduleSubmit;
+    window.manageProfileAppointment = (event, outcome) => {
+        const key = _registerCalEvent(event);
+        openCalendarDispositionModal(key);
+        calState.eventsByKey.delete(key);
+        selectCalendarDispositionOutcome(outcome);
+    };
     window.openCalendarDispositionModal = openCalendarDispositionModal;
     window.closeCalendarDispositionModal = closeCalendarDispositionModal;
     window.selectCalendarDispositionOutcome = selectCalendarDispositionOutcome;

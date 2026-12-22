@@ -1234,6 +1234,8 @@ def record_calendar_activity_disposition(
             "status": "ok",
             "contact_type": contact_type,
             "contact_id": payload.contact_id,
+            # The appointment retains its original owner even after conversion.
+            "quote_customer_id": lead.converted_customer_id if lead else customer.id,
             "contact_name": contact_name,
             "record_number": record_number,
             "phone_primary": phone_primary,

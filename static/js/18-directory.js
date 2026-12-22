@@ -30,6 +30,10 @@ const Directory = (() => {
     const busy = () => '<p role="status">'+tr('Cargando…','Loading…')+'</p>';
     const error = () => tr('No se pudo cargar. Vuelve a intentarlo.', 'Could not load. Please try again.');
     let opening = false;
+    let refreshCurrent;
+    function refreshProfile() {
+        if (section.classList.contains('active')) return refreshCurrent?.();
+    }
     let viewer, term = '', page = 1, version = 0, session = 0;
     const button = (action, label, cls='') =>
         '<button type="button" class="'+cls+'" data-do="'+action+'">'+label+'</button>';
@@ -163,7 +167,8 @@ const Directory = (() => {
             field(tr('Apellidos','Last name'),'last_name','text',75)+
             field(tr('Teléfono','Phone'),'phone_primary','tel',25)+
             field(tr('Correo (opcional)','Email (optional)'),'email','email',255,false)+
-            '<p>'+tr('Se agregará a seguimiento.','This contact will be added to follow-ups.')+'</p>'+
+            '<label class="d-check"><input type="checkbox" name="follow">'+
+            tr('Agregar a seguimiento comercial','Add to sales follow-up')+'</label>'+
             '<div role="alert"></div><button class="d-primary" type="submit">'+tr('Guardar','Save')+'</button></form>');
         const form = modal.querySelector('form');
         const phone = form.elements.phone_primary;
@@ -179,8 +184,9 @@ const Directory = (() => {
             save.disabled = true;
             notice.replaceChildren();
             try {
-                // Existing lead intake preserves the follow-up and tenant-wide phone check.
-                const res = await fetch('/api/leads',{method:'POST',body:JSON.stringify(body),
+                const follow = form.elements.follow.checked;
+                delete body.follow;
+                const res = await fetch(follow ? '/api/leads' : '/api/customers?check_directory=true',{method:'POST',body:JSON.stringify(body),
                     headers:{'Content-Type':'application/json','X-CSRF-Token':getCookie('csrf_token')}});
                 const data = await res.json();
                 if (token !== session || !form.isConnected || !modal.open) return;
@@ -202,7 +208,7 @@ const Directory = (() => {
                 if (!res.ok || !data.id) throw Error();
                 modal.close();
                 term = ''; page = 1;
-                open('lead',data.id);
+                open(follow?'lead':'customer',data.id);
             } catch {
                 notice.textContent = tr('No se guardó. Revisa nombre, teléfono y correo.',
                     'Not saved. Check name, phone and email.');
@@ -239,7 +245,7 @@ const Directory = (() => {
             '<select name="channel">'+[['NOTE',tr('Nota interna','Internal note')],['CALL',tr('Llamada','Call')],
                 ['WHATSAPP','WhatsApp'],['EMAIL',tr('Correo','Email')],['MEETING',tr('Reunión','Meeting')]]
                 .map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')+'</select></label>'+
-            '<label>'+tr('Comentario interno','Internal comment')+
+            '<label>'+tr('Nota interna','Internal note')+
             '<textarea name="comment" required minlength="2" maxlength="2500" rows="4"></textarea></label>'+
             '<div role="alert"></div><button class="d-primary" type="submit">'+tr('Guardar','Save')+'</button></form>');
         const form = modal.querySelector('form');
@@ -260,7 +266,7 @@ const Directory = (() => {
             comment.parentElement.after(options);
             form.elements.visibility.onchange = () => {
                 comment.parentElement.firstChild.textContent = form.elements.visibility.value === 'INTERNAL'
-                    ? tr('Comentario interno','Internal comment') : tr('Comentario visible para el cliente','Customer-facing comment');
+                    ? tr('Nota interna','Internal note') : tr('Comentario visible para el cliente','Customer-facing comment');
             };
         }
         const save = form.querySelector('button');
@@ -332,15 +338,22 @@ const Directory = (() => {
             [tr('Perfil','Profile'),'<div class="d-grid">'+box(tr('Datos de contacto','Contact details'),contact)+
                 box(tr('Resumen','Summary'),summary)+'</div>'+box(recent,activity.slice(0,3).join('')||empty)],
             [tr('Actividad','Activity'),box(tr('Interacciones del equipo','Team interactions'),activity.join('')||empty)],
-            [tr('Citas','Appointments'),box(tr('Citas registradas','Recorded appointments'),appointments.map(a=>
-                line(date(a.follow),a.text||'',Date.parse(a.follow)>=Date.now()?tr('Próxima','Upcoming'):'')).join('')||empty)]
+            [tr('Citas','Appointments'),box(tr('Citas programadas','Scheduled appointments'),appointments.map((a,i)=>
+                line(date(a.follow),a.text||'')+
+                (a.interaction_id ? '<div class="d-actions">'+
+                    button('result'+i,tr('Registrar resultado','Record outcome'))+
+                    button('move'+i,tr('Reprogramar','Reschedule'))+
+                    button('cancel'+i,tr('Cancelar cita','Cancel appointment'))+'</div>'
+                    : button('agenda',tr('Abrir agenda','Open calendar')))).join('')||empty)]
         ];
         const labels = {quoted:tr('Abierta','Open'),follow_up:tr('En seguimiento','Follow-up'),
             closed_won:tr('Aceptada','Accepted'),closed_lost:tr('Rechazada','Declined')};
-        if (p.quotes) tabs.push([tr('Cotizaciones','Quotes'),box(tr('Cotizaciones','Quotes'),quotes.map(q=>
-            line(q.code,date(q.at,false)+' · '+(labels[q.status]||q.status),money(q.cents))).join('')||empty)]);
+        if (p.quotes) tabs.push([tr('Cotizaciones','Quotes'),box(tr('Cotizaciones','Quotes'),quotes.map((q,i)=>
+            '<details class="d-quote"><summary>'+line(q.code,date(q.at,false)+' · '+
+            (labels[q.status]||q.status),money(q.cents))+
+            '<span>'+tr('Ver cotización','View quote')+'</span></summary><div></div></details>').join('')||empty)]);
         if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Ventas y abonos','Sales and payments'),
-            (p.sales.map(s=>line(s.number+' · '+s.quote,date(s.at,false),money(s.total))).join('')||empty)+
+            (p.sales.map((s,i)=>line(s.number+' · '+s.quote,date(s.at,false),money(s.total))+button('sale'+i,tr('Ver venta y recibos','View sale and receipts'))).join('')||empty)+
             button('history',tr('Ver historial y recibos','View history and receipts'),'d-back'))]);
         if (lead) {
             tabs.push([tr('Oportunidad','Opportunity'),null,'opportunity']);
@@ -357,6 +370,7 @@ const Directory = (() => {
         const refresh = () => {
             if (version === ticket) return open(p.kind,p.id,activeTab);
         };
+        refreshCurrent = refresh;
         const phone = sanitizeTelHref(p.phone);
         const digits = phone.replace(/[^0-9]/g,'');
         const wa = digits.length===10 && !phone.startsWith('+') ? '52'+digits : digits;
@@ -376,14 +390,19 @@ const Directory = (() => {
             '<div class="d-profile"><div class="d-head"><div class="d-name">'+identity(p)+'</div>'+badge(p)+'</div>'+
             '<div class="d-actions">'+actions.join('')+'</div>'+
             '<div class="d-tabs">'+tabs.map(([label],i)=>button('tab'+i,label)).join('')+'</div></div>'+
+            '<label class="d-switch">'+tr('Sección','Section')+
+            '<select>'+tabs.map(([label],i)=>'<option value="'+i+'">'+label+'</option>').join('')+'</select></label>'+
             '<div id="dir-panel"></div>';
         const controls = root.querySelectorAll('.d-tabs button');
+        const picker = root.querySelector('.d-switch select');
+        picker.onchange = () => select(Number(picker.value));
         let selection = 0;
         async function select(i) {
             const request = ++selection;
             const valid = () => ticket === version && request === selection;
             releaseTools();
             activeTab = i;
+            picker.value = String(i);
             controls.forEach((node,j)=>node.setAttribute('aria-pressed',String(i===j)));
             const panel = byId('dir-panel');
             const key = tabs[i][2];
@@ -409,6 +428,63 @@ const Directory = (() => {
                 return;
             }
             panel.innerHTML = tabs[i][1];
+            panel.querySelectorAll('.d-quote').forEach((item,j)=>{
+                item.ontoggle = async () => {
+                    if (!item.open || !valid()) return;
+                    const body = item.lastElementChild;
+                    const q = quotes[j];
+                    const seq = item.seq = (item.seq || 0)+1;
+                    body.innerHTML = busy();
+                    try {
+                        const res = await fetch('/api/commerce/quotes/'+Number(q.id));
+                        if (!res.ok) throw Error();
+                        const data = await res.json();
+                        if (!valid() || seq!==item.seq) return;
+                        if (data.id!==q.id || data.quote_number!==q.code) throw Error();
+                        const sale = data.sale_id || (NuraSales.canCollect() &&
+                            (data.status==='closed_won' && (writable() || data.customer_id || data.converted_customer_id)
+                            || writable() && ['quoted','follow_up'].includes(data.status)));
+                        body.innerHTML = data.items.map(x=>line(x.description,'× '+x.quantity,money(Math.round(x.subtotal*100)))).join('')+
+                            '<div class="d-actions"><a download href="/api/commerce/quotes/'+Number(q.id)+'/pdf">'+
+                            tr('Descargar PDF','Download PDF')+'</a>'+button('pdf',tr('Compartir PDF','Share PDF'))+
+                            (writable()?button('send','WhatsApp'):'')+
+                            (sale?button('checkout',data.sale_id?tr('Ver venta','View sale'):tr('Registrar venta','Record sale'),'d-primary'):'')+'</div>';
+                        body.onclick = e => {
+                            if (!valid()) return;
+                            const action = e.target.dataset.do;
+                            if (action==='pdf') NuraSales.pdf('quotes',q.id);
+                            if (action==='send') profileQuoteAction(data,'send');
+                            if (action==='checkout') {
+                                if (data.sale_id || data.status==='closed_won') NuraSales.start(q.id);
+                                else profileQuoteAction(data,'sale');
+                            }
+                        };
+                    } catch {
+                        if (valid() && seq===item.seq) body.innerHTML='<p role="alert">'+error()+'</p>';
+                    }
+                };
+            });
+            appointments.forEach((a,j)=>{
+                for (const [name,outcome] of [['move','rescheduled'],['cancel','cancelled'],['result','attended']]) {
+                    const btn = panel.querySelector('[data-do='+name+j+']');
+                    if (!btn) continue;
+                    btn.onclick = () => {
+                        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
+                            year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',
+                            timeZone:viewer.crm_timezone || undefined
+                        }).formatToParts(new Date(a.follow)).map(x=>[x.type,x.value]));
+                        manageProfileAppointment({...a, id:'profile-'+a.interaction_id,
+                            contact_type:a.lead_id?'lead':'customer',activity_type:'MEETING',
+                            person_name:p.name,phone_primary:p.phone,
+                            date:[parts.year,parts.month,parts.day].join('-'),time:parts.hour+':'+parts.minute},outcome);
+                    };
+                }
+            });
+            panel.querySelectorAll('[data-do=agenda]').forEach(b=>b.onclick=()=>switchTab('calendar'));
+            (p.sales || []).forEach((s,j)=>{
+                const btn = panel.querySelector('[data-do=sale'+j+']');
+                if (btn) btn.onclick=()=>NuraSales.list(s.id);
+            });
             const history = root.querySelector('[data-do=history]');
             if (history) history.onclick = () => window.NuraSales.history(p.id);
         }
@@ -469,5 +545,5 @@ const Directory = (() => {
             }))
         };
     }
-    return {configure,navigate,search,create,open,activeContacts};
+    return {configure,navigate,search,create,open,activeContacts,refreshProfile};
 })();

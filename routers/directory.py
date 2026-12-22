@@ -114,7 +114,8 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
         phone=person.phone_primary, secondary=person.phone_secondary if cid else None,
         email=person.email, address=person.address_full if cid else None,
         company=person.trade_name, next_action=None if cid else person.next_action_at,
-        activity=[dict(at=item.created_at, author=author, text=item.content, type=item.interaction_type,
+        activity=[dict(interaction_id=item.id, lead_id=item.lead_id, customer_id=item.customer_id,
+                       at=item.created_at, author=author, text=item.content, type=item.interaction_type,
                        follow=item.next_follow_up_at, follow_type=item.next_follow_up_type)
                   for item, author in activities],
     )
@@ -123,10 +124,10 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
     if "COMMERCE" in modules:
         q = CommerceQuoteModel
         quotes = db.query(q).filter(q.tenant_id == tenant, related(q)).order_by(q.created_at.desc())
-        data["quotes"] = [dict(code=x.quote_number, status=x.status, at=x.created_at,
+        data["quotes"] = [dict(id=x.id, code=x.quote_number, status=x.status, at=x.created_at,
                                cents=int(x.total_amount * 100)) for x in quotes]
         if cid:
             sales = list_sales(db, tenant, customer_id=cid)
-            data["sales"] = [{k: sale[k] for k in ("number", "at", "total", "balance", "quote")}
+            data["sales"] = [{k: sale[k] for k in ("id", "number", "at", "total", "balance", "quote")}
                              for sale in sales]
     return data

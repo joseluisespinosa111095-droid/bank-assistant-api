@@ -80,3 +80,34 @@ def test_active_directory_filters_before_paging_and_respects_tenant(d1_env):
     conflict = c.post("/api/leads", headers=h, json=dict(first_name="Ana", last_name="Luna",
                                                          phone_primary="5544332211"))
     assert conflict.status_code == 409 and conflict.json()["detail"]["inactive"]
+
+
+def test_profile_intake_and_appointment_after_conversion(d1_env):
+    client, headers = _login("ventas@tallernorte.mx")
+    person = dict(first_name="Ada", last_name="Test", phone_primary="5590001144")
+    intake = "/api/customers?check_directory=true"
+    saved = client.post(intake, headers=headers, json=person)
+    assert saved.status_code == 200, saved.text
+    assert client.get("/api/leads?search=5590001144").json()["total"] == 0
+    for kind, phone in [("customer", "5590001144"), ("lead", "5590001145")]:
+        person["phone_primary"] = phone
+        if kind == "lead":
+            lead = client.post("/api/leads", headers=headers, json=person).json()["id"]
+        duplicate = client.post(intake, headers=headers, json=person)
+        assert duplicate.status_code == 409
+        assert duplicate.json()["detail"]["existing_contact"]["contact_type"] == kind
+    slot = dict(lead_id=lead, activity_type="MEETING", scheduled_at="2031-05-07T11:30", notes="Test")
+    created = client.post("/api/leads/calendar", headers=headers, json=slot)
+    assert created.status_code == 201
+    converted = client.post(f"/api/leads/{lead}/convert", headers=headers, json={})
+    assert converted.status_code == 200
+    profile = client.get(f"{BASE}/lead/{lead}").json()
+    assert profile["kind"] == "customer"
+    event = next(x for x in profile["activity"] if x["follow_type"] == "MEETING")
+    assert event["lead_id"] == lead and event["interaction_id"] == created.json()["interaction_id"]
+    outcome = client.post("/api/leads/calendar/disposition", headers=headers, json={
+        "contact_type": "lead", "contact_id": lead, "interaction_id": event["interaction_id"],
+        "outcome": "attended"})
+    assert outcome.status_code == 200
+    assert outcome.json()["quote_customer_id"] == profile["id"]
+    assert not any(x["follow"] for x in client.get(f"{BASE}/lead/{lead}").json()["activity"])
