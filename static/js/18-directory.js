@@ -373,5 +373,19 @@ const Directory = (() => {
     root.addEventListener('click',handle);
     modal.addEventListener('click',handle);
     modal.addEventListener('close',()=>{if (!modal.open) modal.replaceChildren();});
-    return {configure,navigate,search,create};
+    async function activeContacts(search, page, size) {
+        const params = new URLSearchParams({page, page_size:size, search:search.trim(), active_only:true});
+        const res = await fetch('/api/directory?' + params);
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        return {
+            total:data.total,
+            more:page * size < data.total,
+            items:data.items.map(item => ({
+                id:item.id, contact_type:item.kind,
+                name:[item.name,item.phone,item.code].filter(Boolean).join(' · ')
+            }))
+        };
+    }
+    return {configure,navigate,search,create,open,activeContacts};
 })();

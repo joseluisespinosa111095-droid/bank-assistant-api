@@ -66,8 +66,8 @@
                         isEsLeadList ? 'Sin prospectos registrados' : 'No leads found',
                         {
                             subtitle: isEsLeadList
-                                ? 'Haz clic en "+ Nuevo Prospecto" para registrar uno.'
-                                : 'Click "+ New Lead" to register a prospect.',
+                                ? 'Usa "+ Nuevo cliente" para registrar uno.'
+                                : 'Select "+ New customer" to add a customer.',
                             icon: 'users'
                         }
                     );

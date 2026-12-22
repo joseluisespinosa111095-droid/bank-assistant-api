@@ -120,13 +120,16 @@ def _find_duplicate_phone_contact(
         .first()
     )
     if dup_customer is not None:
-        return _build_duplicate_phone_detail(
+        detail = _build_duplicate_phone_detail(
             contact_type="customer",
             contact_id=dup_customer.id,
             code=dup_customer.customer_number,
             name=dup_customer.full_legal_name,
             phone=dup_customer.phone_primary,
         )
+        if dup_customer.status != "ACTIVE":
+            detail["inactive"] = True
+        return detail
     return None
 
 

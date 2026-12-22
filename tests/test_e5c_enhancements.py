@@ -1148,7 +1148,8 @@ def test_calendar_contact_search_quick_create_and_permissions():
         await openCalendarScheduleModal('2027-05-07');
         el('csf-notes').value = 'Primera visita';
         el('csf-search').value = '6641234500';
-        await setCalendarScheduleContactKind('lead');
+        el('csf-search').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+        if(el('csf-kind-lead') || el('csf-kind-customer')) throw Error('Unexpected type picker');
         const search = calls.at(-1)[0];
         el('csf-new').click();
         el('csf-first').value = 'Ana';
@@ -1167,7 +1168,7 @@ def test_calendar_contact_search_quick_create_and_permissions():
         return {search, request, selection, note, hidden, restricted:el('csf-new').hidden};
     })()
     """)
-    assert "search=6641234500" in result["search"] and "stage=OPEN" in result["search"]
+    assert "search=6641234500" in result["search"] and "active_only=true" in result["search"]
     assert result["request"]["new_lead"]["phone_primary"] == "6641234500"
     assert result["request"]["scheduled_at"] == "2027-05-07T10:00"
     assert result["selection"] == "Ana Luna" and result["note"] == "Primera visita"

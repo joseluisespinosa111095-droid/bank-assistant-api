@@ -93,7 +93,7 @@ def test_profile_actions_keep_contact_and_obey_permissions():
             if(get('[data-do=detail]') || !get('[data-do=quote]') || !get('[data-do=edit]') ||
                 get('#dir-panel').textContent.includes('Próximo seguimiento')) return {fail:'actions'};
             get('[data-do=schedule]').click();
-            if(get('#csf-name').textContent!=='Ana Sol'||!get('#csf-kind-lead').parentElement.hidden)
+            if(get('#csf-name').textContent!=='Ana Sol'||get('#csf-kind-lead') || !get('#csf-picker').hidden)
                 return {fail:'contact'};
             get('#csf-datetime').value='2099-01-01T12:00';
             await handleCalendarScheduleSubmit(null);
@@ -115,3 +115,34 @@ def test_profile_actions_keep_contact_and_obey_permissions():
     })()
     """)
     assert result == {"restricted": True}
+
+
+def test_calendar_mixed_results_preserve_identity_and_appointment():
+    result = _run_cdp_eval("""
+    (async () => {
+        currentUser = {role:'OWNER_ADMIN', enabled_modules:['CORE']};
+        const el = id => document.getElementById('csf-'+id);
+        const saved = [];
+        window.fetch = async (url, opts={}) => {
+            if(url.startsWith('/api/directory?')) return Response.json({total:2,items:[
+                {kind:'customer',id:9,name:'Ana',code:'C-9',phone:'5551234567'},
+                {kind:'lead',id:9,name:'Ana',code:'L-9',phone:'5551234567'}
+            ]});
+            if(url==='/api/leads/calendar' && opts.method==='POST') saved.push(JSON.parse(opts.body));
+            return Response.json({});
+        };
+        for(const i of [0,1]){
+            await openCalendarScheduleModal('2099-01-01');
+            el('notes').value='Prueba';
+            const choices=el('results').querySelectorAll('button');
+            if(choices.length!==2 || choices[0].textContent===choices[1].textContent) throw Error('Ambiguous');
+            choices[i].click();
+            await handleCalendarScheduleSubmit();
+        }
+        return saved;
+    })()
+    """)
+    assert len(result) == 2
+    assert result[0]["customer_id"] == 9 and "lead_id" not in result[0]
+    assert result[1]["lead_id"] == 9 and "customer_id" not in result[1]
+    assert all(row["notes"] == "Prueba" for row in result)

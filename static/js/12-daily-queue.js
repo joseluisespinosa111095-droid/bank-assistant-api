@@ -333,7 +333,7 @@
         const dueEmptyAction = canWrite
             ? (hasCommerce && typeof openCommerceQuoteModal === 'function'
                 ? `<button type="button" onclick="openCommerceQuoteModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nueva Cotización</button>`
-                : `<button type="button" onclick="openLeadFormModal('create')" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nuevo Prospecto</button>`)
+                : `<button type="button" onclick="Directory.create()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nuevo cliente</button>`)
             : '';
 
         const setCount = (id, val) => {
