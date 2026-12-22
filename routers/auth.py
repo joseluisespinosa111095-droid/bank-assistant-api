@@ -448,7 +448,7 @@ def get_me(
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    tenant = db.query(TenantModel).filter(TenantModel.id == current_user.tenant_id).first()
+    tenant = current_user.tenant
     tenant_slug = tenant.slug if tenant else None
     enabled_modules = get_enabled_module_codes(
         db,
