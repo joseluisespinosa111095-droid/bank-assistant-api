@@ -33,7 +33,7 @@ def serialize_loan_summary(l: LoanModel, today_local: date) -> dict:
                     due_today_amt += inst.remaining_amount_cents
 
             if inst.due_date <= today_local:
-                accrued_int += max(0, inst.interest_due_cents - inst.interest_paid_cents)
+                accrued_int += max(0, inst.interest_due_cents - inst.interest_paid_cents - inst.waived_interest_cents)
 
     days_past_due = (today_local - oldest_overdue_date).days if oldest_overdue_date else 0
     cust = l.customer
@@ -110,7 +110,7 @@ def compute_early_payoff_breakdown(
 
     for inst in installments:
         rem_p = max(0, int(inst.principal_due_cents or 0) - int(inst.principal_paid_cents or 0))
-        rem_i = max(0, int(inst.interest_due_cents or 0) - int(inst.interest_paid_cents or 0))
+        rem_i = max(0, int(inst.interest_due_cents or 0) - int(inst.interest_paid_cents or 0) - inst.waived_interest_cents)
         unpaid_principal += rem_p
         if inst.due_date and inst.due_date <= today_local:
             unpaid_accrued_interest += rem_i
@@ -172,8 +172,11 @@ def serialize_loan_detail(l: LoanModel, today_local: date, db: Optional[Session]
         "rounding_policy": l.rounding_policy,
         "contract_rules": json.loads(l.contract_rules_json) if l.contract_rules_json else None,
         "monthly_interest_amount_cents": l.monthly_interest_amount_cents,
-        "total_interest_cents": l.total_interest_cents,
-        "total_repayment_cents": l.total_repayment_cents,
+        "contract_interest_cents": l.total_interest_cents,
+        "contract_repayment_cents": l.total_repayment_cents,
+        "waived_interest_cents": l.waived_interest_cents,
+        "total_interest_cents": l.total_interest_cents - l.waived_interest_cents,
+        "total_repayment_cents": l.total_repayment_cents - l.waived_interest_cents,
         "regular_installment_cents": l.regular_installment_cents,
         "final_installment_cents": l.final_installment_cents,
         "amount_paid_cents": l.amount_paid_cents,
@@ -216,8 +219,9 @@ def serialize_loan_detail(l: LoanModel, today_local: date, db: Optional[Session]
             "due_date": inst.due_date.isoformat(),
             "beginning_principal_cents": inst.beginning_principal_cents,
             "principal_due_cents": inst.principal_due_cents,
-            "interest_due_cents": inst.interest_due_cents,
-            "scheduled_payment_cents": inst.scheduled_payment_cents,
+            "waived_interest_cents": inst.waived_interest_cents,
+            "interest_due_cents": inst.interest_due_cents - inst.waived_interest_cents,
+            "scheduled_payment_cents": inst.scheduled_payment_cents - inst.waived_interest_cents,
             "ending_principal_cents": inst.ending_principal_cents,
             "principal_paid_cents": inst.principal_paid_cents,
             "interest_paid_cents": inst.interest_paid_cents,

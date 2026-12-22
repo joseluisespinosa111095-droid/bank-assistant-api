@@ -26,8 +26,8 @@ def health_check(db: Session = Depends(get_db)):
             "version": "7.4.0",
             "git_commit": get_build_git_commit(),
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Database unhealthy: {type(e).__name__}")
+    except Exception:
+        raise HTTPException(status_code=500, detail="Database unhealthy.")
 
 
 @router.get("/api/admin/schema-status")

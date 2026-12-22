@@ -460,6 +460,7 @@ class LoanModel(Base):
     unpaid_principal_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
     remaining_contractual_interest_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
     remaining_contract_total_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
+    waived_interest_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False, default=0, server_default="0")
     amount_paid_cents = Column(BigInteger().with_variant(Integer, "sqlite"), default=0, nullable=False)
     owner_user_id = Column(Integer, index=True, nullable=False)
     created_by_user_id = Column(Integer, nullable=False)
@@ -552,6 +553,7 @@ class LoanInstallmentModel(Base):
     ending_principal_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False)
     principal_paid_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False, default=0)
     interest_paid_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False, default=0)
+    waived_interest_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False, default=0, server_default="0")
     amount_paid_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False, default=0)
     remaining_amount_cents = Column(BigInteger().with_variant(Integer, "sqlite"), nullable=False)
     paid_at = Column(DateTime(timezone=True), nullable=True)
@@ -562,7 +564,7 @@ class LoanInstallmentModel(Base):
         CheckConstraint("principal_due_cents + interest_due_cents = scheduled_payment_cents", name="ck_inst_components_sum"),
         CheckConstraint("beginning_principal_cents - principal_due_cents = ending_principal_cents", name="ck_inst_principal_roll"),
         CheckConstraint("principal_paid_cents + interest_paid_cents = amount_paid_cents", name="ck_inst_paid_components_sum"),
-        CheckConstraint("amount_paid_cents + remaining_amount_cents = scheduled_payment_cents", name="ck_inst_remaining_balance"),
+        CheckConstraint("amount_paid_cents + waived_interest_cents + remaining_amount_cents = scheduled_payment_cents", name="ck_inst_remaining_balance"),
         CheckConstraint(
             "beginning_principal_cents >= 0 AND principal_due_cents >= 0 "
             "AND interest_due_cents >= 0 AND scheduled_payment_cents >= 0 "

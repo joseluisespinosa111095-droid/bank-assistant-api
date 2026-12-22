@@ -425,10 +425,10 @@ def create_loan(
             raise HTTPException(status_code=409, detail="Idempotency key conflict under concurrency.")
         logger.exception("Integrity error creating loan draft")
         raise HTTPException(status_code=500, detail="Could not create loan draft.")
-    except Exception as e:
+    except Exception:
         db.rollback()
         logger.exception("Failed to create loan draft")
-        raise HTTPException(status_code=500, detail=f"Could not create loan draft: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not create loan draft.")
 
 
 @router.get("/api/loans/dashboard-summary", dependencies=[Depends(require_lending_module)])
@@ -686,10 +686,10 @@ def approve_loan(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
         logger.exception("Failed to approve loan")
-        raise HTTPException(status_code=500, detail=f"Could not approve loan: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not approve loan.")
 
 
 @router.post("/api/loans/{loan_id}/activate", dependencies=[Depends(verify_csrf), Depends(require_lending_module)])
@@ -828,10 +828,10 @@ def cancel_loan(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
         logger.exception("Failed to cancel loan")
-        raise HTTPException(status_code=500, detail=f"Could not cancel loan: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not cancel loan.")
 
 
 @router.post("/api/loans/{loan_id}/default", dependencies=[Depends(verify_csrf), Depends(require_lending_module)])
@@ -916,10 +916,10 @@ def mark_loan_defaulted(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
         logger.exception("Failed to mark loan as defaulted")
-        raise HTTPException(status_code=500, detail=f"Could not mark loan as defaulted: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not mark loan as defaulted.")
 
 
 @router.post("/api/loans/{loan_id}/collections-log", dependencies=[Depends(verify_csrf), Depends(require_lending_module)])
@@ -991,10 +991,10 @@ def create_loan_collection_log(
         db.commit()
         db.refresh(interaction)
         return serialize_interaction(interaction, {current_user.id: current_user})
-    except Exception as e:
+    except Exception:
         db.rollback()
         logger.exception("Failed to record collection log")
-        raise HTTPException(status_code=500, detail=f"Could not save collection log: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not save collection log.")
 
 
 @router.get("/api/collections/queue", dependencies=[Depends(require_lending_module)])
@@ -1292,17 +1292,6 @@ def create_loan_payment(
                     if rem_i > 0:
                         rebated_installments_map[str(inst.id)] = rem_i
                         total_rebated_interest_cents += rem_i
-                        inst.interest_due_cents = int(inst.interest_paid_cents or 0)
-                        inst.scheduled_payment_cents = int(inst.principal_due_cents or 0) + inst.interest_due_cents
-                        if hasattr(inst, "remaining_interest_cents"):
-                            inst.remaining_interest_cents = 0
-                        inst.remaining_amount_cents = max(0, inst.scheduled_payment_cents - int(inst.amount_paid_cents or 0))
-
-            loan.total_interest_cents = max(0, int(loan.total_interest_cents or 0) - total_rebated_interest_cents)
-            loan.total_repayment_cents = int(loan.principal_cents or 0) + loan.total_interest_cents
-            loan.remaining_contractual_interest_cents = max(0, int(loan.remaining_contractual_interest_cents or 0) - total_rebated_interest_cents)
-            loan.remaining_contract_total_cents = int(loan.unpaid_principal_cents or 0) + loan.remaining_contractual_interest_cents
-
             rebate_tag = f"[Early Payoff Rebate: -${total_rebated_interest_cents / 100:,.2f} MXN future interest forgiven]"
             effective_notes = f"{effective_notes} {rebate_tag}".strip() if effective_notes else rebate_tag
 
@@ -1393,49 +1382,12 @@ def reverse_loan_payment(
         if not latest_payment or latest_payment[0] != payment_id:
             raise HTTPException(status_code=409, detail="Only the most recent POSTED payment can be reversed to preserve ledger integrity.")
 
-        LoanPaymentEngine.execute_reversal_restoration(db, loan, target_payment, payload.reversal_reason.strip(), current_user.id)
+        restored_waivers = LoanPaymentEngine.execute_reversal_restoration(db, loan, target_payment, payload.reversal_reason.strip(), current_user.id)
 
-        # Restore rebated future interest if this payment was an early payoff settlement.
-        # Fuente de verdad: loan_payments.rebate_detail_json. Cualquier error aqui aborta TODA la
-        # reversa (rollback): nunca se debe dejar el prestamo a medio restaurar.
-        rebated_map = parse_rebate_detail(target_payment.rebate_detail_json)
-        if rebated_map:
-            rebated_insts = (
-                db.query(LoanInstallmentModel)
-                .filter(
-                    LoanInstallmentModel.tenant_id == current_user.tenant_id,
-                    LoanInstallmentModel.loan_id == loan.id,
-                    LoanInstallmentModel.id.in_(list(rebated_map.keys()))
-                )
-                .with_for_update()
-                .all()
-            )
-            inst_by_id = {int(i.id): i for i in rebated_insts}
-            missing_ids = set(rebated_map.keys()) - set(inst_by_id.keys())
-            if missing_ids:
-                raise ValueError(f"Data corruption: rebated installments not found: {sorted(missing_ids)}")
-
-            restored_total_cents = 0
-            for inst_id, add_cents in rebated_map.items():
-                inst_obj = inst_by_id[inst_id]
-                inst_obj.interest_due_cents = int(inst_obj.interest_due_cents or 0) + add_cents
-                inst_obj.scheduled_payment_cents = int(inst_obj.principal_due_cents or 0) + inst_obj.interest_due_cents
-                inst_obj.remaining_amount_cents = max(
-                    0, inst_obj.scheduled_payment_cents - int(inst_obj.amount_paid_cents or 0)
-                )
-                restored_total_cents += add_cents
-
-            # execute_reversal_restoration dejo los saldos del prestamo en sus valores "prev_*"
-            # (ya con el rebate aplicado); sumar de vuelta lo perdonado reconstruye el estado original.
-            loan.total_interest_cents = int(loan.total_interest_cents or 0) + restored_total_cents
-            loan.total_repayment_cents = int(loan.principal_cents or 0) + loan.total_interest_cents
-            loan.remaining_contractual_interest_cents = (
-                int(loan.remaining_contractual_interest_cents or 0) + restored_total_cents
-            )
-            loan.remaining_contract_total_cents = (
-                int(loan.remaining_contract_total_cents or 0) + restored_total_cents
-            )
-            db.flush()
+        # The engine restores the full pre-payment snapshot. A mismatch
+        # between the immutable payment detail and schedule aborts the transaction.
+        if parse_rebate_detail(target_payment.rebate_detail_json) != restored_waivers:
+            raise ValueError("Rebate detail does not match the reversed schedule.")
 
         record_audit_event(
             db, "LOAN_PAYMENT_REVERSED", "loan", "SUCCESS", actor=current_user,
@@ -1453,7 +1405,7 @@ def reverse_loan_payment(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
         logger.exception("Failed to reverse payment")
-        raise HTTPException(status_code=500, detail=f"Reversal failed: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Reversal failed.")

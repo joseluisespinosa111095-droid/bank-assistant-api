@@ -209,13 +209,20 @@ def require_superadmin(
 
 
 def request_module_codes(
+    request: Request,
     user: UserModel = Depends(require_commercial_tenant),
     db: Session = Depends(get_db),
 ) -> list[str]:
-    """FastAPI shares this result only within the current HTTP request."""
-    return get_enabled_module_codes(
-        db, user.tenant_id, tenant_slug=user.tenant.slug, is_superadmin=user.is_superadmin
-    )
+    """Share checks across injected and manually invoked guards on this request only."""
+    key = (user.tenant_id, user.id, user.is_superadmin)
+    cached = getattr(request.state, "nura_module_codes", None)
+    if cached is None or cached[0] != key:
+        codes = get_enabled_module_codes(
+            db, user.tenant_id, tenant_slug=user.tenant.slug, is_superadmin=user.is_superadmin
+        )
+        cached = (key, tuple(codes))
+        request.state.nura_module_codes = cached
+    return list(cached[1])
 
 
 def require_module(module_code: str):
@@ -225,8 +232,8 @@ def require_module(module_code: str):
         request: Request,
         user: UserModel = Depends(require_commercial_tenant),
         db: Session = Depends(get_db),
-        enabled: list[str] = Depends(request_module_codes),
     ) -> UserModel:
+        enabled = request_module_codes(request, user, db)
         if normalized_code not in enabled:
             record_audit_event(
                 db,

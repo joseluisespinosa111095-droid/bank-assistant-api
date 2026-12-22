@@ -6,7 +6,7 @@ from typing import List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from core.utils import generate_next_payment_number
+from core.utils import generate_next_payment_number, parse_rebate_detail
 from models import (
     LoanInstallmentModel,
     LoanModel,
@@ -217,7 +217,13 @@ class LoanFinancialEngine:
 
 class LoanPaymentEngine:
     @staticmethod
-    def _verify_ledger_integrity_python(loan: LoanModel, installments: List[LoanInstallmentModel], db: Session):
+    def _verify_ledger_integrity_python(loan: LoanModel, db: Session):
+        # Allocation only loads open rows. Reconcile against the entire schedule.
+        installments = db.query(LoanInstallmentModel).filter(
+            LoanInstallmentModel.tenant_id == loan.tenant_id,
+            LoanInstallmentModel.loan_id == loan.id
+        ).all()
+
         posted_payments = db.query(LoanPaymentModel).filter(
             LoanPaymentModel.tenant_id == loan.tenant_id,
             LoanPaymentModel.loan_id == loan.id,
@@ -231,7 +237,7 @@ class LoanPaymentEngine:
 
         posted_int = sum(p.interest_applied_cents for p in posted_payments)
         inst_int = sum(i.interest_paid_cents for i in installments)
-        if (loan.total_interest_cents - loan.remaining_contractual_interest_cents) != posted_int or posted_int != inst_int:
+        if (loan.total_interest_cents - loan.waived_interest_cents - loan.remaining_contractual_interest_cents) != posted_int or posted_int != inst_int:
             raise RuntimeError("Python Ledger Violation: interest_paid mismatch.")
 
         posted_prin = sum(p.principal_applied_cents for p in posted_payments)
@@ -239,6 +245,8 @@ class LoanPaymentEngine:
         if (loan.principal_cents - loan.unpaid_principal_cents) != posted_prin or posted_prin != inst_prin:
             raise RuntimeError("Python Ledger Violation: principal_paid mismatch.")
 
+        if loan.waived_interest_cents != sum(i.waived_interest_cents for i in installments):
+            raise RuntimeError("Waived interest mismatch.")
         rem_total = sum(i.remaining_amount_cents for i in installments)
         if loan.remaining_contract_total_cents != rem_total:
             raise RuntimeError("Python Ledger Violation: remaining_contract_total_cents mismatch.")
@@ -261,6 +269,10 @@ class LoanPaymentEngine:
         prev_remaining_total = int(loan.remaining_contract_total_cents)
         prev_amount_paid = int(loan.amount_paid_cents)
 
+        waivers = parse_rebate_detail(rebate_detail_json)
+        waived_total = sum(waivers.values())
+        if waivers and amount_cents + waived_total != prev_remaining_total:
+            raise ValueError("A rebate requires full settlement.")
         remaining_to_allocate = int(amount_cents)
         interest_applied = 0
         principal_applied = 0
@@ -278,7 +290,10 @@ class LoanPaymentEngine:
             prev_rem_amt = int(inst.remaining_amount_cents)
             prev_paid_at = inst.paid_at
 
-            int_pending = max(0, int(inst.interest_due_cents) - prev_int_paid)
+            waived = waivers.get(inst.id, 0)
+            int_pending = int(inst.interest_due_cents) - prev_int_paid - waived
+            if int_pending < 0:
+                raise ValueError("Rebate exceeds outstanding interest.")
             int_alloc = min(remaining_to_allocate, int_pending)
             if int_alloc > 0:
                 inst.interest_paid_cents = prev_int_paid + int_alloc
@@ -295,7 +310,8 @@ class LoanPaymentEngine:
             total_alloc = int_alloc + prin_alloc
             if total_alloc > 0:
                 inst.amount_paid_cents = prev_amt_paid + total_alloc
-                inst.remaining_amount_cents = int(inst.scheduled_payment_cents) - int(inst.amount_paid_cents)
+                inst.waived_interest_cents = waived
+                inst.remaining_amount_cents = int(inst.scheduled_payment_cents) - inst.amount_paid_cents - waived
                 if inst.remaining_amount_cents == 0:
                     inst.paid_at = paid_at_dt
 
@@ -352,8 +368,9 @@ class LoanPaymentEngine:
             ))
 
         loan.unpaid_principal_cents = prev_unpaid_principal - principal_applied
-        loan.remaining_contractual_interest_cents = prev_remaining_interest - interest_applied
-        loan.remaining_contract_total_cents = prev_remaining_total - int(amount_cents)
+        loan.waived_interest_cents = waived_total
+        loan.remaining_contractual_interest_cents = prev_remaining_interest - interest_applied - waived_total
+        loan.remaining_contract_total_cents = prev_remaining_total - int(amount_cents) - waived_total
         loan.amount_paid_cents = prev_amount_paid + int(amount_cents)
 
         if loan.remaining_contract_total_cents == 0:
@@ -362,7 +379,7 @@ class LoanPaymentEngine:
 
         db.flush()
         if db.bind and db.bind.dialect.name == "sqlite":
-            LoanPaymentEngine._verify_ledger_integrity_python(loan, installments, db)
+            LoanPaymentEngine._verify_ledger_integrity_python(loan, db)
 
         return {"payment": payment, "allocations_count": len(pending_allocations)}
 
@@ -370,20 +387,28 @@ class LoanPaymentEngine:
     def execute_reversal_restoration(db: Session, loan: LoanModel, payment: LoanPaymentModel, reason: str, user_id: int):
         now_utc = datetime.now(timezone.utc)
 
+        restored_waivers = {}
         for alloc in payment.allocations:
             inst = db.query(LoanInstallmentModel).filter(
                 LoanInstallmentModel.tenant_id == loan.tenant_id,
+                LoanInstallmentModel.loan_id == loan.id,
                 LoanInstallmentModel.id == alloc.installment_id
             ).with_for_update().first()
             if not inst:
                 raise ValueError(f"Data corruption: Installment {alloc.installment_id} not found.")
 
+            if inst.waived_interest_cents:
+                restored_waivers[inst.id] = inst.waived_interest_cents
+                inst.waived_interest_cents = 0
             inst.principal_paid_cents = alloc.prev_principal_paid_cents
             inst.interest_paid_cents = alloc.prev_interest_paid_cents
             inst.amount_paid_cents = alloc.prev_amount_paid_cents
             inst.remaining_amount_cents = alloc.prev_remaining_amount_cents
             inst.paid_at = alloc.prev_paid_at
 
+        if sum(restored_waivers.values()) != loan.waived_interest_cents:
+            raise ValueError("Incomplete rebate restoration.")
+        loan.waived_interest_cents = 0
         payment.status = "REVERSED"
         payment.reversed_by_user_id = user_id
         payment.reversed_at = now_utc
@@ -397,9 +422,7 @@ class LoanPaymentEngine:
 
         db.flush()
 
-        installments = db.query(LoanInstallmentModel).filter(
-            LoanInstallmentModel.tenant_id == loan.tenant_id,
-            LoanInstallmentModel.loan_id == loan.id
-        ).all()
         if db.bind and db.bind.dialect.name == "sqlite":
-            LoanPaymentEngine._verify_ledger_integrity_python(loan, installments, db)
+            LoanPaymentEngine._verify_ledger_integrity_python(loan, db)
+
+        return restored_waivers
