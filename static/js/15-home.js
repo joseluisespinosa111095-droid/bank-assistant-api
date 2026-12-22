@@ -93,7 +93,7 @@ window.NuraHome = (() => {
         commerce: () => switchTab('commerce'),
         queue: () => switchTab('daily-queue'),
         leads: () => switchTab('leads'),
-        customers: () => switchTab('customers')
+        customers: () => switchTab('directory')
     };
     for (const root of [tasks,panel]) root.addEventListener('click', event => {
         const key = event.target.closest('[data-home]')?.dataset.home;

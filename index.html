@@ -25,6 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/directory.css?v=360-1">
     <link rel="stylesheet" href="/static/css/app.css?v=ux03-1">
     <link rel="stylesheet" href="/static/css/real-estate.css?v=re041">
 </head>
@@ -221,7 +222,7 @@
                             <span>Leads & Pipeline</span>
                         </button>
 
-                        <button type="button" onclick="switchTab('customers')" id="side-btn-customers" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
+                        <button type="button" onclick="switchTab('directory')" id="side-btn-customers" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                             <span>Customers</span>
                         </button>
@@ -358,11 +359,15 @@
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" id="directory-search" hidden onclick="Directory.search()">
+                                <svg width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                                <span></span>
+                            </button>
                             <div id="topbar-commercial-actions" class="flex items-center gap-2">
                                 <button type="button" id="top-btn-new-lead" data-responsive-display="true" onclick="openLeadFormModal('create')" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition shadow-sm">
                                     <span>+ New Lead</span>
                                 </button>
-                                <button type="button" id="top-btn-new-customer" data-responsive-display="true" onclick="openCustomerFormModal('create')" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
+                                <button type="button" id="top-btn-new-customer" data-responsive-display="true" onclick="Directory.create()" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
                                     <span>+ New Customer</span>
                                 </button>
                                 <button type="button" id="top-btn-new-broker-case" data-responsive-display="true" onclick="openBrokerCaseModal()" class="broker-only-ui hidden md:flex items-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition">
@@ -415,7 +420,7 @@
                                     <span id="privacy-label" class="sr-only">Hide Figures</span>
                                 </button>
                                 <button type="button" class="home-shortcut" id="home-book" onclick="openCalendarScheduleModal()">+ Agendar cita</button>
-                                <button type="button" class="home-shortcut" id="home-client" onclick="openCustomerFormModal('create')">+ Nuevo cliente</button>
+                                <button type="button" class="home-shortcut" id="home-client" onclick="Directory.create()">+ Nuevo cliente</button>
                                 <button type="button" class="home-shortcut" id="home-lead" onclick="openLeadFormModal('create')">+ Nuevo prospecto</button>
                                 <button type="button" class="home-shortcut" id="home-broker" onclick="openBrokerCaseModal()">+ Expediente</button>
                                 <button type="button" id="dash-new-quote" onclick="openCommerceQuoteModal()" class="commerce-only-ui btn-primary flex-1 sm:flex-none min-h-[44px] py-2 px-4 rounded-xl text-sm shadow-sm">+ Nueva cotización</button>
@@ -591,7 +596,7 @@
                                 </div>
 
                                 <div class="grid grid-cols-3 gap-2.5">
-                                    <button type="button" onclick="switchTab('customers')" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-left hover:bg-emerald-50 transition">
+                                    <button type="button" onclick="switchTab('directory')" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-left hover:bg-emerald-50 transition">
                                         <p class="text-[10px] font-bold text-emerald-800 uppercase">Customers</p>
                                         <p id="dash-customers-count" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0</p>
                                         <span class="text-[10px] font-semibold text-emerald-700">Directory →</span>
@@ -784,6 +789,7 @@
                     </section>
 
                     <!-- ========================================================= -->
+                    <section id="tab-directory" class="tab-content d360"></section>
                     <!-- MODULE 2: LEADS & PIPELINE (#tab-leads) -->
                     <!-- ========================================================= -->
                     <section id="tab-leads" class="tab-content space-y-5">
@@ -5259,7 +5265,7 @@
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                 <span class="text-[10px] font-medium truncate">Leads</span>
             </button>
-            <button type="button" onclick="switchTab('customers')" id="btn-customers" class="nav-item flex flex-col items-center gap-1 py-1">
+            <button type="button" onclick="switchTab('directory')" id="btn-customers" class="nav-item flex flex-col items-center gap-1 py-1">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span class="text-[10px] font-medium truncate">Customers</span>
             </button>
@@ -5294,6 +5300,7 @@
     <div id="nura-toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[130] flex flex-col items-stretch sm:items-end gap-2.5 w-auto sm:w-full sm:max-w-sm pointer-events-none no-print"></div>
     <div id="nura-dialog-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[140] hidden flex items-center justify-center p-4 no-print"></div>
 
+    <dialog id="directory-modal" class="d360 no-print" aria-labelledby="dir-heading"></dialog>
     <dialog id="sales-dialog" aria-labelledby="sales-heading" class="no-print">
         <div class="sale-top"><h2 id="sales-heading"></h2><button type="button" aria-label="Cerrar" onclick="NuraSales.close()">✕</button></div>
         <div id="sales-body"></div>
@@ -5303,10 +5310,11 @@
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=ux03-1"></script>
     <script src="/static/js/17-real-estate.js?v=ux02-1"></script>
-    <script src="/static/js/03-core-auth.js?v=re01"></script>
-    <script src="/static/js/04-platform.js?v=re041"></script>
+    <script src="/static/js/18-directory.js?v=360-1"></script>
+    <script src="/static/js/03-core-auth.js?v=360-1"></script>
+    <script src="/static/js/04-platform.js?v=360-1"></script>
     <script src="/static/js/16-activation.js?v=ux03-1"></script>
-                        <script src="/static/js/15-home.js?v=ux03-1"></script>
+                        <script src="/static/js/15-home.js?v=360-1"></script>
     <script src="/static/js/05-dashboard-customers.js?v=ux02-1"></script>
     <script src="/static/js/06-leads.js?v=20261214-ux1"></script>
     <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>

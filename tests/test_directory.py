@@ -1,0 +1,55 @@
+from tests.test_commerce_delivery1 import d1_env, d1_template_db, _login
+from tests.test_commerce_sales import accepted
+from models import LeadModel
+
+BASE = "/api/directory"
+
+
+def test_search_and_conversion(d1_env):
+    c, h = _login("ventas@tallernorte.mx")
+    other, _ = _login("ventas@clinicasur.mx")
+    cid = d1_env["cust_a_id"]
+    def search(q):
+        return c.get(BASE, params={"search": q}).json()["items"]
+    assert search("+52 (55) 4433-2211")[0]["id"] == cid
+    assert search("%") == []
+    assert other.get(BASE).json()["total"] == 0
+    assert other.get(f"{BASE}/customer/{cid}").status_code == 404
+    payload = dict(first_name="Diego", last_name="Morales", phone_primary="5590001122",
+                   email="diego@example.com")
+    r = c.post("/api/leads", headers=h, json=payload)
+    assert r.status_code == 200, r.text
+    lead = r.json()
+    assert c.post("/api/leads", headers=h, json=payload).status_code == 409
+    assert search("DIEGO@")[0]["kind"] == "lead"
+    assert other.get(f"{BASE}/lead/{lead['id']}").status_code == 404
+    assert c.get(BASE+"?page_size=1&page=2").json()["items"][0]["kind"] == "customer"
+    with d1_env["SessionLocal"]() as db:
+        row = db.get(LeadModel, lead["id"])
+        row.phone_primary_normalized = "5544332211"
+        row.phone_primary = "5544332211"
+        db.commit()
+    assert len(search("5544332211")) == 2
+    assert search("Diego")[0]["shared_phone"]
+    with d1_env["SessionLocal"]() as db:
+        row = db.get(LeadModel, lead["id"])
+        row.converted_customer_id = cid
+        row.stage = "CONVERTED"
+        db.commit()
+    assert len(search("")) == 1 and not search("")[0]["shared_phone"]
+    assert search(lead["lead_number"])[0]["id"] == cid
+    assert c.get(f"{BASE}/lead/{lead['id']}").json()["kind"] == "customer"
+
+
+def test_core_and_commerce(d1_env):
+    c, h = _login("owner@despachocore.mx")
+    r = c.post("/api/leads", headers=h, json=dict(first_name="Sofia", last_name="Tapia",
+                                                   phone_primary="5588991100"))
+    data = c.get(f"{BASE}/lead/{r.json()['id']}").json()
+    assert data["name"] == "Sofia Tapia" and "quotes" not in data and "sales" not in data
+    c,h,q,p = accepted(d1_env)
+    assert c.post(q+"/sale", json=p, headers=h).status_code == 200
+    data = c.get(f"{BASE}/customer/{d1_env['cust_a_id']}").json()
+    assert data["quotes"][0]["cents"] == data["sales"][0]["total"] == 150001
+    assert data["sales"][0]["balance"] == 0
+    assert "PRIVADO" not in str(data["quotes"])

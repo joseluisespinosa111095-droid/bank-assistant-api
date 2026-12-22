@@ -24,7 +24,7 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
         const COMMERCE_TABS = new Set(['commerce','results']);
@@ -317,6 +317,7 @@
         }
 
         function mostrarAuthView() {
+            Directory.configure(null);
             Activation.reset();
             NuraHome.configure(null);
             window.NuraSales?.reset();
@@ -455,13 +456,14 @@
             document.querySelectorAll('.side-nav-item').forEach(el => el.classList.remove('active'));
 
             targetTab.classList.add('active');
+            Directory.navigate(tabId);
             Activation.navigate(tabId);
             if (returningHome && !platformMode && hasModule('COMMERCE')) loadDashboardSummary();
             if (platformMode && tabId === 'perfil') {
                 document.getElementById('btn-platform-account')?.classList.add('active');
                 document.getElementById('side-btn-platform-account')?.classList.add('active');
             } else {
-                const mobBtn = document.getElementById('btn-' + tabId);
+                const mobBtn = document.getElementById('btn-' + (tabId === 'directory' ? 'customers' : tabId));
                 const mobBtnVisible = Boolean(
                     mobBtn &&
                     !mobBtn.classList.contains('hidden') &&
@@ -472,7 +474,7 @@
                 } else if (!platformMode && ['daily-queue', 'calendar', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
-                document.getElementById('side-btn-' + tabId)?.classList.add('active');
+                document.getElementById('side-btn-' + (tabId === 'directory' ? 'customers' : tabId))?.classList.add('active');
             }
 
             const titleEl = document.getElementById('topbar-section-title');
