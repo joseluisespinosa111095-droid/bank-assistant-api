@@ -913,7 +913,11 @@ async function loadDashboardSummary() {
             document.getElementById('cf-full-name').required = isBiz;
         }
 
-        function openCustomerFormModal(mode) {
+        let editingCustomer = null;
+        let afterCustomerEdit = null;
+        function openCustomerFormModal(mode, onSaved = null, record = currentSelectedCustomer) {
+            editingCustomer = mode === 'edit' ? record : null;
+            afterCustomerEdit = onSaved;
             customerFormMode = mode;
             const basic = mode !== 'edit' && (hasModule('COMMERCE') || hasModule('REAL_ESTATE'));
             const expand = document.getElementById('cf-expand');
@@ -931,8 +935,8 @@ async function loadDashboardSummary() {
             form.reset();
             document.getElementById('cf-legacy-name-hint').classList.add('hidden');
 
-            if (mode === 'edit' && currentSelectedCustomer) {
-                const c = currentSelectedCustomer;
+            if (mode === 'edit' && editingCustomer) {
+                const c = editingCustomer;
                 document.getElementById('customer-modal-title').innerText = `Editar Cliente ${c.customer_number}`;
                 document.getElementById('cf-entity-type').value = c.entity_type || 'INDIVIDUAL';
                 document.getElementById('cf-status').value = c.status || 'ACTIVE';
@@ -978,10 +982,13 @@ async function loadDashboardSummary() {
         }
 
         function closeCustomerFormModal() {
+            editingCustomer = null;
+            afterCustomerEdit = null;
             document.getElementById('customer-form-modal').classList.add('hidden');
         }
 
         async function handleCustomerFormSubmit(e) {
+            const returnToProfile = afterCustomerEdit;
             e.preventDefault();
             const errBox = document.getElementById('customer-form-error');
             const submitBtn = document.getElementById('cf-submit-btn');
@@ -1001,10 +1008,10 @@ async function loadDashboardSummary() {
                 }
             }
 
-            const isEdit = (customerFormMode === 'edit' && currentSelectedCustomer);
+            const isEdit = (customerFormMode === 'edit' && editingCustomer);
             const curpPayload = isBizEntity
                 ? null
-                : (curpVal || (isEdit && currentSelectedCustomer?.curp ? '' : null));
+                : (curpVal || (isEdit && editingCustomer?.curp ? '' : null));
 
             const payload = {
                 entity_type: document.getElementById('cf-entity-type').value,
@@ -1029,7 +1036,7 @@ async function loadDashboardSummary() {
                 employment_address: document.getElementById('cf-emp-address').value.trim() || null
             };
 
-            const url = isEdit ? `/api/customers/${currentSelectedCustomer.id}` : '/api/customers';
+            const url = isEdit ? `/api/customers/${editingCustomer.id}` : '/api/customers';
             const method = isEdit ? 'PATCH' : 'POST';
 
             await NuraUI.withButtonLoading(submitBtn, isEs ? 'Guardando...' : 'Saving...', async () => {
@@ -1045,6 +1052,10 @@ async function loadDashboardSummary() {
                         throw new Error(msg || 'Failed to save customer');
                     }
                     closeCustomerFormModal();
+                    if (isEdit && returnToProfile) {
+                        returnToProfile();
+                        return;
+                    }
                     await loadCustomers(currentCustomersPage);
                     switchTab('customers');
                     await openCustomerDetail(data.id);

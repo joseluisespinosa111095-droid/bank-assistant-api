@@ -188,7 +188,7 @@ const Directory = (() => {
         };
     }
 
-    async function open(kind, id) {
+    async function open(kind, id, tab = 0) {
         if (!viewer) return;
         if (!root.classList.contains('active')) {
             opening = true;
@@ -203,13 +203,55 @@ const Directory = (() => {
             if (!res.ok) throw Error();
             const p = await res.json();
             if (version !== ticket) return;
-            profile(p);
+            profile(p, tab);
         } catch {
             if (version === ticket) root.lastElementChild.textContent = error();
         }
     }
 
-    function profile(p) {
+    function interaction(p, refresh) {
+        dialog(tr('Registrar interacción','Log interaction'),
+            '<form><strong>'+esc(p.name)+'</strong><label>'+tr('Tipo','Type')+
+            '<select name="channel">'+[['NOTE',tr('Nota interna','Internal note')],['CALL',tr('Llamada','Call')],
+                ['WHATSAPP','WhatsApp'],['EMAIL',tr('Correo','Email')],['MEETING',tr('Reunión','Meeting')]]
+                .map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')+'</select></label>'+
+            '<label>'+tr('Comentario interno','Internal comment')+
+            '<textarea name="comment" required minlength="2" maxlength="2500" rows="4"></textarea></label>'+
+            '<div role="alert"></div><button class="d-primary" type="submit">'+tr('Guardar','Save')+'</button></form>');
+        const form = modal.querySelector('form');
+        const {channel,comment} = form.elements;
+        const save = form.querySelector('button');
+        const feedback = form.querySelector('[role=alert]');
+        const token = session;
+        form.onsubmit = async e => {
+            e.preventDefault();
+            if (save.disabled || token !== session) return;
+            const content = comment.value.trim();
+            if (content.length < 2) {
+                feedback.textContent = tr('Escribe al menos dos caracteres.','Enter at least two characters.');
+                return;
+            }
+            save.disabled = true;
+            try {
+                const res = await fetch('/api/'+(p.kind==='lead'?'leads':'customers')+'/'+p.id+'/interactions',{
+                    method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':getCookie('csrf_token')},
+                    body:JSON.stringify({content,interaction_type:channel.value,visibility:'INTERNAL',
+                        direction:channel.value==='NOTE'?'INTERNAL':'OUTBOUND'})
+                });
+                if (!res.ok) throw Error();
+                if (token !== session) return;
+                if (modal.contains(form)) modal.close();
+                NuraUI.toast(tr('Interacción guardada','Interaction saved'),{type:'success'});
+                refresh();
+            } catch {
+                feedback.textContent = tr('No se confirmó el guardado. Revisa la actividad antes de reintentar.',
+                    'Save not confirmed. Check activity before retrying.');
+                save.disabled = false;
+            }
+        };
+    }
+
+    function profile(p, tab) {
         const lead = p.kind === 'lead';
         const lang = tr('es-MX','en-US');
         const date = (iso,time=true) => iso ? new Date(iso).toLocaleString(lang,{
@@ -235,7 +277,8 @@ const Directory = (() => {
         const quotes = p.quotes || [];
         const pending = quotes.filter(q=>['quoted','follow_up'].includes(q.status));
         const summary = detail(tr('Próxima cita','Next appointment'),next ? date(next.follow) : tr('Sin programar','Not scheduled'))+
-            detail(tr('Próximo seguimiento','Next follow-up'),p.next_action && date(p.next_action))+
+            detail(tr('Próximo seguimiento','Next follow-up'),p.next_action &&
+                !(next && Date.parse(p.next_action)===Date.parse(p.meeting) && Date.parse(next.follow)===Date.parse(p.meeting)) && date(p.next_action))+
             (p.quotes ? detail(tr('Cotizaciones abiertas','Open quotes'),String(pending.length)) : '')+
             (p.sales ? detail(tr('Total en ventas','Total sales'),money(p.sales.reduce((sum,s)=>sum+s.total,0)))+
                 detail(tr('Saldo de ventas','Sales balance'),money(p.sales.reduce((sum,s)=>sum+s.balance,0))) : '');
@@ -255,24 +298,67 @@ const Directory = (() => {
         if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Ventas y abonos','Sales and payments'),
             (p.sales.map(s=>line(s.number+' · '+s.quote,date(s.at,false),money(s.total))).join('')||empty)+
             button('history',tr('Ver historial y recibos','View history and receipts'),'d-back'))]);
+        const ticket = version;
+        let activeTab = tab;
+        const refresh = () => {
+            if (version === ticket) return open(p.kind,p.id,activeTab);
+        };
+        const phone = sanitizeTelHref(p.phone);
+        const digits = phone.replace(/[^0-9]/g,'');
+        const wa = digits.length===10 && !phone.startsWith('+') ? '52'+digits : digits;
+        const available = lead ? !['LOST','CONVERTED'].includes(p.state) : p.state==='ACTIVE';
+        const actions = [];
+        if (available && (writable() || viewer.role==='OPERATIONS_OFFICER'))
+            actions.push(button('schedule',tr('Agendar cita','Schedule appointment'),'d-primary'));
+        if (available && writable() && p.quotes && hasModule('COMMERCE',viewer))
+            actions.push(button('quote',tr('Cotizar','New quote')));
+        if (writable() || (!lead && viewer.role==='OPERATIONS_OFFICER'))
+            actions.push(button('log',tr('Registrar interacción','Log interaction')));
+        if (writable()) actions.push(button('edit',tr('Editar','Edit')));
+        if (phone) actions.push('<a href="tel:'+phone+'">'+tr('Llamar','Call')+'</a>');
+        if (wa.length>=10 && wa.length<=15)
+            actions.push('<a href="https://wa.me/'+wa+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>');
         root.innerHTML = button('list','‹ '+customers(),'d-back')+
             '<div class="d-profile"><div class="d-head"><div class="d-name">'+identity(p)+'</div>'+badge(p)+'</div>'+
+            '<div class="d-actions">'+actions.join('')+'</div>'+
             '<div class="d-tabs">'+tabs.map(([label],i)=>button('tab'+i,label)).join('')+'</div></div>'+
-            '<div id="dir-panel"></div><div class="d-footer">'+button('detail',tr('Abrir ficha completa','Open full record'))+'</div>';
+            '<div id="dir-panel"></div>';
         const controls = root.querySelectorAll('.d-tabs button');
         function select(i) {
+            activeTab = i;
             controls.forEach((node,j)=>node.setAttribute('aria-pressed',String(i===j)));
             byId('dir-panel').innerHTML = tabs[i][1];
             const history = root.querySelector('[data-do=history]');
             if (history) history.onclick = () => window.NuraSales.history(p.id);
         }
         controls.forEach((node,i)=>node.onclick=()=>select(i));
-        root.querySelector('[data-do=detail]').onclick=()=>{
-            switchTab(lead?'leads':'customers');
-            if (lead) openLeadDetail(p.id);
-            else openCustomerDetail(p.id);
+        const bind = (name,fn) => {
+            const control = root.querySelector('[data-do='+name+']');
+            if (control) control.onclick = fn;
         };
-        select(0);
+        bind('schedule',()=>openCalendarScheduleModal(null,p.kind,{directoryContact:p},refresh));
+        bind('quote',()=>openCommerceQuoteModal(p.kind,p.id,{onSaved:refresh}));
+        bind('log',()=>interaction(p,refresh));
+        bind('edit',async e=>{
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/'+(lead?'leads':'customers')+'/'+p.id);
+                if (!res.ok) throw Error();
+                const record = await res.json();
+                if (version!==ticket) return;
+                if (record.id!==p.id || record.converted_customer_id) return refresh();
+                if (lead) {
+                    openLeadFormModal('edit',refresh,record);
+                    byId('lead-modal-title').textContent = tr('Editar cliente','Edit customer');
+                } else {
+                    openCustomerFormModal('edit',refresh,record);
+                }
+            } catch {
+                if (version===ticket) NuraUI.toast(error(),{type:'error'});
+            } finally { btn.disabled = false; }
+        });
+        select(tabs[tab] ? tab : 0);
     }
 
     function handle(e) {

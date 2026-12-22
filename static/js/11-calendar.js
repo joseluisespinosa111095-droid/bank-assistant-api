@@ -621,22 +621,23 @@
         scheduleModal.firstElementChild.scrollTop = 0;
         fromQueue = quote?.fromDailyQueue === true;
         linkedEstate = quote?.estate_id || null;
-        onReturn = linkedEstate ? returnToBuyer : null;
+        const person = quote?.directoryContact;
+        onReturn = linkedEstate || person ? returnToBuyer : null;
         document.getElementById('calendar-schedule-modal-title').textContent = linkedEstate
           ? (_isEs() ? 'Agendar visita' : 'Schedule visit')
-          : fromQueue ? (_isEs() ? 'Agendar cita' : 'Schedule appointment')
+          : fromQueue || person ? (_isEs() ? 'Agendar cita' : 'Schedule appointment')
           : (_isEs() ? 'Agendar llamada o cita' : 'Schedule call or appointment');
         document.getElementById('csf-zone').textContent = currentUser?.crm_timezone || '';
         linkedQuote = linkedEstate ? null : quote?.id || null;
-        const linked = !!(fromQueue || linkedEstate || linkedQuote);
+        const linked = !!(person || fromQueue || linkedEstate || linkedQuote);
         field('activity-type').disabled = linked;
         field('change').hidden = linked;
         field('kind-lead').parentElement.hidden = linked;
         if (!linked) return setCalendarScheduleContactKind(defaultKind);
-        const customer = quote.customer_id || quote.converted_customer_id;
+        const customer = person ? (person.kind==='customer' && person.id) : quote.customer_id || quote.converted_customer_id;
         calState.scheduleContactKind = customer ? 'customer' : 'lead';
-        scheduleMode('selected', {id:customer || quote.lead_id, contact_type:calState.scheduleContactKind,
-            name:quote.contact_name+' · '+quote.quote_number});
+        scheduleMode('selected', {id:customer || person?.id || quote.lead_id, contact_type:calState.scheduleContactKind,
+            name:person ? person.name : quote.contact_name+' · '+quote.quote_number});
         field('activity-type').value = 'MEETING';
         field('datetime').value = '';
         field('datetime').focus();

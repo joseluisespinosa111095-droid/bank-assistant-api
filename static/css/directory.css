@@ -76,3 +76,13 @@
     .d360 .d-tabs button {font-size:13px}
 }
 .d360 .d-warning {color:#92500d;font-size:12px}
+.d360 .d-actions {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.d360 .d-actions :is(a,button) {display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:11px;font-size:14px;font-weight:600}
+.d360 .d-actions a {color:var(--blue)}
+.d360 .d-actions a[target] {color:#047857}
+#directory-modal :is(select,textarea) {display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;font-weight:400}
+@media(max-width:600px) {
+    .d360 .d-actions {display:grid;grid-template-columns:1fr 1fr}
+    .d360 .d-actions :is(a,button) {padding:6px 3px;font-size:13px}
+    .d360 .d-line {padding:9px 0}
+}
