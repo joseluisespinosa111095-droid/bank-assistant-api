@@ -31,9 +31,9 @@ bash scripts/restore_drill.sh
 
 ## Network and regional placement
 
-NuraCRM runs in Ohio. Nuradb runs in Oregon. The external database allowlist permitted all IPv4 sources at review time. Six observed database sessions used TLS. This snapshot does not establish TLS enforcement or credential policy.
+As of 2026-12-21 Pacific time, production is https://nura-crm-oregon.onrender.com on Render (nura-crm-oregon, Oregon). Nuradb remains in Oregon with external access disabled. Runtime and Alembic use the internal PostgreSQL URL. Startup runs `alembic upgrade head`, then `python -m scripts.check_private_db`, then Uvicorn. Keep NURA_EXPECTED_INTERNAL_HOST aligned with the internal hostname and ALLOWED_ORIGINS aligned with the HTTPS site.
 
-Keep current connectivity until the replacement path is verified. Inventory the app, migration jobs, exports and developer access. Prefer testing an Oregon web service against isolated synthetic PostgreSQL there before relocating live resources. Compare authenticated request medians, p95, error rate and costs under matched load. A second service may incur charges. Disable automatic migrations on the evaluation service and prevent any outbound customer notifications. Verify domain routing, cookies, CSRF, session continuity and rollback before a cutover.
+The previous Ohio service NuraCRM is suspended. Its hostname does not redirect to the replacement. Users must sign in on the Oregon host. Prefer rolling back the application in Oregon. Resuming Ohio alone cannot restore access to the database. If regional failback is required, review the current egress ranges and permit only the required sources before testing connectivity. Remove temporary rules after recovery.
 
 For same-region production, verify both runtime and migration connections over Render's internal network. Restrict external database access to required fixed egress ranges or disable it once no external clients remain. Verify health, the next deploy and backup access after each change. Keep the previous connection configuration in a secret store for rollback. See [Render connectivity](https://render.com/docs/postgresql-creating-connecting).
 
@@ -45,7 +45,7 @@ A local PostgreSQL 18.7 benchmark used 3,000 synthetic NEW leads, a name search 
 
 The health workflow runs at minute 17 every six hours UTC or by manual dispatch. It checks the public HTTP response and database indicator, retries twice at ten-second intervals and fails the job after three failures. Check GitHub Actions notification preferences and the first scheduled run. The job uses Actions minutes, sends no custom messages and cannot detect every short outage. Render separately probes /api/health. On failure inspect service events, build and application logs, database status, disk and connection usage before taking action. Avoid publishing log payloads.
 
-## Ohio to Oregon cutover checklist
+## Regional cutover checklist (Ohio to Oregon reference)
 
 1. Record the live commit, start command, public hostname, trusted origins, secret references and existing external access rules in the private change record. Check recovery coverage and restore a backup in isolation. Confirm whether any other service, migration job or scheduled backup uses the external URL. Budget for overlapping services.
 2. Test an Oregon web service in the same workspace against an isolated Oregon database with synthetic data. Pin the same revision as the comparison service. Start only Uvicorn, without automatic schema upgrades. Disable outbound integrations and preview deployments. Keep the Ohio service running. Check readiness, login, CSRF and cross-tenant denials.

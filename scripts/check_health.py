@@ -4,7 +4,7 @@ import sys
 import time
 import urllib.request
 
-URL = "https://bank-assistant-api.onrender.com/api/health"
+URL = "https://nura-crm-oregon.onrender.com/api/health"
 
 
 def probe():
