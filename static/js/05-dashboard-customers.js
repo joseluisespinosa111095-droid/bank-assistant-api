@@ -796,7 +796,7 @@ async function loadDashboardSummary() {
                 }
 
                 // Populate Broker Tab ONLY when BROKER module is enabled (zero /api/broker calls without BROKER)
-                if (hasBroker && (!key || key==='broker') && typeof loadCustomerBrokerSummary === 'function') {
+                if (hasBroker && typeof loadCustomerBrokerSummary === 'function' && (!key || key==='broker')) {
                     const result = await loadCustomerBrokerSummary(customerId,valid);
                     if (!valid() || result===false) return false;
                 }

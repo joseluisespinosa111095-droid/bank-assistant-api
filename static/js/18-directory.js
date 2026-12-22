@@ -15,7 +15,8 @@ const Directory = (() => {
     function resetRecordForms() {
         releaseTools();
         byId('document-upload-form').reset();
-        clearSelectedDocumentPreview();
+        // Shell setup may run before the document preview helper loads.
+        if (typeof clearSelectedDocumentPreview === 'function') clearSelectedDocumentPreview();
         byId('cust-doc-error').classList.add('hidden');
         byId('customer-interaction-form').reset();
         byId('cust-interaction-error').classList.add('hidden');

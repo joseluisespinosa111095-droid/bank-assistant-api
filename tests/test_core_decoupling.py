@@ -637,7 +637,7 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
         _cdp("Runtime.enable")
         _cdp("Page.navigate", {"url": f"http://127.0.0.1:{http_port}/index.html"})
         for _ in range(40):
-            ready = _cdp("Runtime.evaluate", {"expression": "typeof applyShellMode === 'function'", "returnByValue": True})
+            ready = _cdp("Runtime.evaluate", {"expression": "typeof applyShellMode === 'function' && typeof clearSelectedDocumentPreview === 'function'", "returnByValue": True})
             if ready.get("result", {}).get("value") is True:
                 break
             time.sleep(0.15)
@@ -695,7 +695,9 @@ def test_04_frontend_responsive_lending_visibility_for_core_only_and_lending():
             return { coreOnly, coreAndLending };
         })()
         """
-        out = _cdp("Runtime.evaluate", {"expression": eval_expr, "returnByValue": True})["result"]["value"]
+        evaluated = _cdp("Runtime.evaluate", {"expression": eval_expr, "returnByValue": True})
+        assert "exceptionDetails" not in evaluated, evaluated.get("exceptionDetails")
+        out = evaluated["result"]["value"]
         ws_sock.close()
 
         for elem_id, state in out["coreOnly"].items():
