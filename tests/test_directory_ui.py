@@ -52,3 +52,66 @@ def test_directory_navigation_and_duplicate_recovery():
     """)
     assert all(result[key] for key in ("safe", "core", "linked", "restricted", "cleared"))
 
+
+def test_profile_actions_keep_contact_and_obey_permissions():
+    result = _run_cdp_eval("""
+    (async () => {
+        const get = s => document.querySelector(s);
+        const wait = async s => {
+            for(let n=0;n<100;n++){
+                if(get(s)) return get(s);
+                await new Promise(r=>setTimeout(r,25));
+            }
+            throw Error(s);
+        };
+        const user={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE'],preferred_language:'es'};
+        let person, saved, scheduled;
+        window.fetch=async(url,opts={})=>{
+            if(url.startsWith('/api/directory?')) return Response.json({items:[person],total:1});
+            if(url.startsWith('/api/directory/')) return Response.json(person);
+            if(url.endsWith('/interactions') && opts.method==='POST'){
+                saved=[url,JSON.parse(opts.body)];
+                person.activity=[{text:saved[1].content,at:'2026-01-01'}];
+            }
+            if(url.includes('calendar') && opts.method==='POST') scheduled=JSON.parse(opts.body);
+            return Response.json({});
+        };
+        get('#auth-view').classList.add('hidden');
+        get('#app-view').classList.remove('hidden');
+        NuraI18n.currentLang='es';
+        const show=async(kind,role)=>{
+            person={kind,id:5,name:'Ana Sol',phone:'+525512341234',code:'ABC',activity:[],quotes:[],
+                state:kind==='lead'?'NEW':'ACTIVE',meeting:'2099-01-01',next_action:'2099-01-01'};
+            currentUser={...user,role};
+            applyShellMode(false,currentUser);
+            get('#side-btn-customers').click();
+            (await wait('.d-person')).click();
+            await wait('#dir-panel');
+        };
+        for(const kind of ['lead','customer']){
+            await show(kind,user.role);
+            if(get('[data-do=detail]') || !get('[data-do=quote]') || !get('[data-do=edit]') ||
+                get('#dir-panel').textContent.includes('Próximo seguimiento')) return {fail:'actions'};
+            get('[data-do=schedule]').click();
+            if(get('#csf-name').textContent!=='Ana Sol'||!get('#csf-kind-lead').parentElement.hidden)
+                return {fail:'contact'};
+            get('#csf-datetime').value='2099-01-01T12:00';
+            await handleCalendarScheduleSubmit(null);
+            if(!scheduled || scheduled[kind+'_id']!==5 || scheduled.quote_id || scheduled.from_daily_queue)
+                return {fail:'schedule',scheduled};
+            await wait('#dir-panel');
+            get('[data-do=tab1]').click();
+            get('[data-do=log]').click();
+            const form=get('#directory-modal form');
+            form.elements.comment.value='Test note';
+            await form.onsubmit({preventDefault(){}});
+            await wait('#dir-panel');
+            if(saved[0]!=='/api/'+kind+'s/5/interactions'||saved[1].visibility!=='INTERNAL'||
+                !get('#dir-panel').textContent.includes('Test note')||
+                get('[data-do=tab1]').getAttribute('aria-pressed')!=='true') return {fail:'note'};
+        }
+        await show('lead','OPERATIONS_OFFICER');
+        return {restricted:!get('[data-do=edit], [data-do=log], [data-do=quote]')};
+    })()
+    """)
+    assert result == {"restricted": True}

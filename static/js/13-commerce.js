@@ -974,7 +974,7 @@
         const customer = kind === 'customer';
         const code = customer ? record.customer_number : record.lead_number;
         const name = customer ? record.full_legal_name : record.full_name;
-        return new Option([customer ? 'Cliente' : 'Prospecto', name, code].filter(Boolean).join(' · '),
+        return new Option([name, code].filter(Boolean).join(' · '),
             kind + ':' + record.id);
     }
 
@@ -1246,9 +1246,11 @@
         if (input) input.value = _localDateTimeFromOffsetDays(days, 10);
     }
 
+    let afterQuoteSave = null;
     async function openCommerceQuoteModal(defaultKind = 'lead', preselectContactId = null, options = {}) {
         const modal = document.getElementById('commerce-quote-modal');
         if (!modal || !_canWriteCommerce()) return;
+        afterQuoteSave = options?.onSaved;
         const dupQuote = (options && options.duplicateFrom && typeof options.duplicateFrom === 'object')
             ? options.duplicateFrom
             : null;
@@ -1350,6 +1352,7 @@
     }
 
     function closeCommerceQuoteModal() {
+        afterQuoteSave = null;
         clearTimeout(contactTimer);
         ++quoteSession;
         ++commState.contactLoadSeq;
@@ -1363,6 +1366,7 @@
         errBox?.classList.add('hidden');
 
         if (cq('lookup').disabled) return;
+        const refreshProfile = afterQuoteSave;
         const [contactKind, rawId] = cq('contact-select').value.split(':');
         const contactId = Number(rawId);
         const nextActionAt = (document.getElementById('cq-next-action-at')?.value || '').trim();
@@ -1376,7 +1380,7 @@
         };
 
         if (!Number.isSafeInteger(contactId) || contactId <= 0) {
-            showErr('Selecciona un cliente o prospecto activo.');
+            showErr('Selecciona un cliente activo.');
             return;
         }
         if (commState.draftLines.length === 0) {
@@ -1443,6 +1447,7 @@
                     commState.quotesById.set(Number(data.id), data);
                 }
                 closeCommerceQuoteModal();
+                refreshProfile?.();
                 Activation.refresh();
                 loadCommerceQuotes();
                 if (typeof loadDashboardSummary === 'function') loadDashboardSummary();

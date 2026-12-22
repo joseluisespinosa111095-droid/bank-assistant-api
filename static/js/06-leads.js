@@ -407,7 +407,11 @@
             openCommerceQuoteModal('lead', Number(currentSelectedLead.id));
         }
 
-        function openLeadFormModal(mode) {
+        let editingLead = null;
+        let afterLeadEdit = null;
+        function openLeadFormModal(mode, onSaved = null, record = currentSelectedLead) {
+            editingLead = mode === 'edit' ? record : null;
+            afterLeadEdit = onSaved;
             leadFormMode = mode;
             leadFormSubmitAction = 'save';
             document.getElementById('lead-form-error').classList.add('hidden');
@@ -421,8 +425,8 @@
             const finWrap = document.getElementById('lf-financial-fields-wrap');
             const saveQuoteBtn = document.getElementById('lf-submit-quote-btn');
 
-            if (mode === 'edit' && currentSelectedLead) {
-                const l = currentSelectedLead;
+            if (mode === 'edit' && editingLead) {
+                const l = editingLead;
                 document.getElementById('lead-modal-title').innerText = `Editar Prospecto ${l.lead_number}`;
                 document.getElementById('lf-entity-type').value = l.entity_type || 'INDIVIDUAL';
                 document.getElementById('lf-source').value = l.source || 'DIRECT_OUTREACH';
@@ -482,12 +486,15 @@
         }
 
         function closeLeadFormModal() {
+            editingLead = null;
+            afterLeadEdit = null;
             leadFormSubmitAction = 'save';
             clearLeadDuplicatePhoneAlert();
             document.getElementById('lead-form-modal').classList.add('hidden');
         }
 
         async function handleLeadFormSubmit(e) {
+            const returnToProfile = afterLeadEdit;
             e.preventDefault();
             const errBox = document.getElementById('lead-form-error');
             const submitAction = leadFormSubmitAction;
@@ -514,11 +521,11 @@
                 }
             }
 
-            const isEdit = (leadFormMode === 'edit' && currentSelectedLead);
+            const isEdit = (leadFormMode === 'edit' && editingLead);
             const hasCommerce = (typeof hasModule === 'function') && hasModule('COMMERCE');
             const curpPayload = isBiz
                 ? null
-                : (curpVal || (isEdit && currentSelectedLead?.curp ? '' : null));
+                : (curpVal || (isEdit && editingLead?.curp ? '' : null));
 
             const followUpDt = document.getElementById('lf-followup').value || null;
             const followUpType = followUpDt
@@ -555,7 +562,7 @@
                 delete payload.product_interest;
                 delete payload.requested_amount_pesos;
             }
-            const url = isEdit ? `/api/leads/${currentSelectedLead.id}` : '/api/leads';
+            const url = isEdit ? `/api/leads/${editingLead.id}` : '/api/leads';
             const method = isEdit ? 'PATCH' : 'POST';
 
             const submitBtnEl = document.getElementById('lf-submit-btn');
@@ -586,6 +593,10 @@
                             throw new Error(msg);
                         }
                         closeLeadFormModal();
+                        if (isEdit && returnToProfile) {
+                            returnToProfile();
+                            return;
+                        }
                         await loadLeads(currentLeadsPage);
                         if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                         if (typeof loadDailyQueue === 'function') loadDailyQueue();
