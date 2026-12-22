@@ -144,8 +144,9 @@ def _fetch_latest_logs_map(db: Session, tenant_id: int) -> dict[tuple[str, int],
     return latest
 
 
-def get_daily_queue(db: Session, *, tenant_id: int, viewer=None) -> dict:
-    enabled_modules = get_enabled_module_codes(db, tenant_id, is_superadmin=False)
+def get_daily_queue(db: Session, *, tenant_id: int, viewer=None, enabled_modules=None) -> dict:
+    if enabled_modules is None or viewer is None or viewer.tenant_id != tenant_id:
+        enabled_modules = get_enabled_module_codes(db, tenant_id, is_superadmin=False)
     has_lending = LENDING_MODULE_CODE in enabled_modules
     has_broker = BROKER_MODULE_CODE in enabled_modules
     has_commerce = COMMERCE_MODULE_CODE in enabled_modules

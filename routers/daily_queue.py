@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from core.config import logger
 from core.security import get_client_ip
-from dependencies.auth import require_commercial_tenant, require_module, require_roles, verify_csrf
+from dependencies.auth import request_module_codes, require_commercial_tenant, require_module, require_roles, verify_csrf
 from dependencies.db import get_db
 from models import UserModel
 from schemas.daily_queue import DailyQueueResultRequest, DailyQueueWhatsAppEventRequest
@@ -55,8 +55,10 @@ def _raise_queue_http_error(
 def fetch_daily_queue(
     current_user: UserModel = Depends(require_commercial_tenant),
     db: Session = Depends(get_db),
+    enabled: list[str] = Depends(request_module_codes),
 ):
-    return get_daily_queue(db, tenant_id=current_user.tenant_id, viewer=current_user)
+    return get_daily_queue(db, tenant_id=current_user.tenant_id, viewer=current_user,
+                           enabled_modules=enabled)
 
 
 @router.post(

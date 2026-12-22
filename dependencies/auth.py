@@ -5,14 +5,14 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from fastapi import Cookie, Depends, HTTPException, Request, Response
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from core.config import PLATFORM_TENANT_SLUG
 from core.security import get_client_ip, hash_token
 from dependencies.db import get_db
-from models import SessionModel, TenantModel, UserModel
+from models import SessionModel, UserModel
 from services.audit import record_audit_event
-from services.modules import is_module_enabled, normalize_module_code
+from services.modules import get_enabled_module_codes, normalize_module_code
 
 
 # --- CSRF PROTECTION WITH AUDIT ---
@@ -93,7 +93,14 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     token_hash = hash_token(session_token)
-    db_session = db.query(SessionModel).filter(SessionModel.token == token_hash).first()
+    # Load the two scalar relationships in the same request-scoped query.
+    # Outer joins preserve the existing missing-user and suspended-tenant checks.
+    db_session = (
+        db.query(SessionModel)
+        .options(joinedload(SessionModel.user).joinedload(UserModel.tenant))
+        .filter(SessionModel.token == token_hash)
+        .first()
+    )
 
     if not db_session or db_session.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
         if db_session:
@@ -103,7 +110,7 @@ def get_current_user(
         response.delete_cookie(key="csrf_token", path="/")
         raise HTTPException(status_code=401, detail="Session expired or invalid")
 
-    user = db.query(UserModel).filter(UserModel.id == db_session.user_id).first()
+    user = db_session.user
     if not user:
         response.delete_cookie(key="session_token", path="/")
         response.delete_cookie(key="csrf_token", path="/")
@@ -120,7 +127,7 @@ def get_current_user(
         )
         raise HTTPException(status_code=403, detail="Account has been deactivated.")
 
-    tenant = db.query(TenantModel).filter(TenantModel.id == user.tenant_id).first()
+    tenant = user.tenant
     if not tenant or not tenant.is_active:
         db.query(SessionModel).filter(SessionModel.user_id == user.id).delete()
         db.commit()
@@ -140,7 +147,7 @@ def require_commercial_tenant(
     user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> UserModel:
-    tenant = db.query(TenantModel).filter(TenantModel.id == user.tenant_id).first()
+    tenant = user.tenant
     if user.is_superadmin or not tenant or tenant.slug == PLATFORM_TENANT_SLUG:
         record_audit_event(
             db,
@@ -187,7 +194,7 @@ def require_superadmin(
     user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> UserModel:
-    tenant = db.query(TenantModel).filter(TenantModel.id == user.tenant_id).first()
+    tenant = user.tenant
     if not user.is_superadmin or not tenant or tenant.slug != PLATFORM_TENANT_SLUG:
         record_audit_event(
             db, "PLATFORM_ACCESS_DENIED", "platform", "DENIED",
@@ -201,6 +208,23 @@ def require_superadmin(
     return user
 
 
+def request_module_codes(
+    request: Request,
+    user: UserModel = Depends(require_commercial_tenant),
+    db: Session = Depends(get_db),
+) -> list[str]:
+    """Share checks across injected and manually invoked guards on this request only."""
+    key = (user.tenant_id, user.id, user.is_superadmin)
+    cached = getattr(request.state, "nura_module_codes", None)
+    if cached is None or cached[0] != key:
+        codes = get_enabled_module_codes(
+            db, user.tenant_id, tenant_slug=user.tenant.slug, is_superadmin=user.is_superadmin
+        )
+        cached = (key, tuple(codes))
+        request.state.nura_module_codes = cached
+    return list(cached[1])
+
+
 def require_module(module_code: str):
     normalized_code = normalize_module_code(module_code)
 
@@ -209,7 +233,8 @@ def require_module(module_code: str):
         user: UserModel = Depends(require_commercial_tenant),
         db: Session = Depends(get_db),
     ) -> UserModel:
-        if not is_module_enabled(db, user.tenant_id, normalized_code):
+        enabled = request_module_codes(request, user, db)
+        if normalized_code not in enabled:
             record_audit_event(
                 db,
                 "MODULE_ACCESS_DENIED",

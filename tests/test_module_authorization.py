@@ -684,3 +684,40 @@ def test_05_auth_contracts_enabled_modules_and_lending_entity_name(mod_env):
         assert "lending_entity_name" not in me_super
     finally:
         c_super.close()
+
+
+def test_request_scoped_authorization_queries_and_revocation(mod_env):
+    sessions = mod_env["SessionLocal"]
+    ids = _seed_actors(sessions)
+    client, _, _ = _login_client("owner@default.nura.io", ids["password"])
+    statements = []
+
+    def track(conn, cursor, statement, parameters, context, executemany):
+        statements.append(" ".join(statement.lower().split()))
+
+    event.listen(mod_env["engine"], "before_cursor_execute", track)
+    try:
+        for path in ("/api/auth/me", "/api/dashboard/summary", "/api/daily-queue",
+                     "/api/loans", "/api/customers"):
+            statements.clear()
+            result = client.get(path)
+            assert result.status_code == 200, result.text
+            assert sum(" from sessions " in q for q in statements) == 1
+            assert not any(" from tenants " in q or " from users " in q for q in statements)
+            if path == "/api/daily-queue":
+                assert sum(" from tenant_modules " in q for q in statements) == 1
+                assert "LENDING" in result.json()["enabled_modules"]
+
+        # An existing session must lose access on the very next request.
+        with sessions() as db:
+            module = db.query(TenantModuleModel).filter_by(
+                tenant_id=ids["default_tenant_id"], module_code="LENDING"
+            ).one()
+            module.is_enabled = False
+            db.commit()
+        assert client.get("/api/loans").status_code == 403
+        assert "LENDING" not in client.get("/api/daily-queue").json()["enabled_modules"]
+        assert client.get("/api/dashboard/summary").status_code == 200
+    finally:
+        event.remove(mod_env["engine"], "before_cursor_execute", track)
+        client.close()

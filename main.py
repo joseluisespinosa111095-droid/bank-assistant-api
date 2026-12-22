@@ -2,7 +2,8 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -80,7 +81,7 @@ from core.config import (
     logger,
     pwd_context,
 )
-from core.middleware import DocumentUploadSizeGuard
+from core.middleware import DocumentUploadSizeGuard, SecurityHeaders, security_headers
 from core.schema_guard import (
     is_auth_security_schema_ready,
     verify_database_schema_compatibility,
@@ -207,6 +208,17 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="NURA CRM | Credit & Pipeline System", version="7.4.0", lifespan=lifespan)
 
 app.add_middleware(DocumentUploadSizeGuard)
+app.add_middleware(SecurityHeaders)
+
+
+# Starlette handles uncaught failures outside user middleware.
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    return JSONResponse(
+        {"detail": "Internal server error."}, status_code=500,
+        headers=security_headers(request.scope.get("scheme")),
+    )
+
 
 # --- DOMAIN ROUTERS (exact registration order preserved) ---
 app.include_router(health_router.router)
