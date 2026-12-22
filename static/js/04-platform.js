@@ -435,12 +435,12 @@
                             : 'Credit brokerage cases, multi-lender offers, funded volume, and commissions in real time';
                     } else if (hasCommerce) {
                         dashSubtitle.innerText = isEs
-                            ? 'Cotizaciones abiertas, cierres del mes, prospectos, clientes y seguimiento diario en tiempo real'
-                            : 'Open quotes, monthly wins, prospects, customers, and daily commercial follow-up in real time';
+                            ? 'Cotizaciones abiertas, cierres del mes, oportunidades, clientes y seguimiento diario en tiempo real'
+                            : 'Open quotes, monthly wins, opportunities, customers, and daily commercial follow-up in real time';
                     } else {
                         dashSubtitle.innerText = isEs
-                            ? 'Resumen en tiempo real de prospectos, clientes, lista de llamadas y actividad reciente'
-                            : 'Real-time leads pipeline, customers directory, call list queue, and recent CRM activity';
+                            ? 'Resumen en tiempo real de oportunidades, clientes, lista de llamadas y actividad reciente'
+                            : 'Real-time opportunities, customers directory, call list queue, and recent CRM activity';
                     }
                 }
                 NuraHome.configure(user);

@@ -25,7 +25,7 @@
         };
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/directory.css?v=360-3">
+    <link rel="stylesheet" href="/static/css/directory.css?v=360-6">
     <link rel="stylesheet" href="/static/css/app.css?v=ux03-1">
     <link rel="stylesheet" href="/static/css/real-estate.css?v=re041">
 </head>
@@ -219,7 +219,7 @@
 
                         <button type="button" onclick="switchTab('leads')" id="side-btn-leads" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                            <span>Leads & Pipeline</span>
+                            <span>Opportunities</span>
                         </button>
 
                         <button type="button" onclick="switchTab('directory')" id="side-btn-customers" class="side-nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left">
@@ -364,9 +364,6 @@
                                 <span></span>
                             </button>
                             <div id="topbar-commercial-actions" class="flex items-center gap-2">
-                                <button type="button" id="top-btn-new-lead" data-responsive-display="true" onclick="openLeadFormModal('create')" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition shadow-sm">
-                                    <span>+ New Lead</span>
-                                </button>
                                 <button type="button" id="top-btn-new-customer" data-responsive-display="true" onclick="Directory.create()" class="hidden sm:inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
                                     <span>+ New Customer</span>
                                 </button>
@@ -421,7 +418,6 @@
                                 </button>
                                 <button type="button" class="home-shortcut" id="home-book" onclick="openCalendarScheduleModal()">+ Agendar cita</button>
                                 <button type="button" class="home-shortcut" id="home-client" onclick="Directory.create()">+ Nuevo cliente</button>
-                                <button type="button" class="home-shortcut" id="home-lead" onclick="openLeadFormModal('create')">+ Nuevo prospecto</button>
                                 <button type="button" class="home-shortcut" id="home-broker" onclick="openBrokerCaseModal()">+ Expediente</button>
                                 <button type="button" id="dash-new-quote" onclick="openCommerceQuoteModal()" class="commerce-only-ui btn-primary flex-1 sm:flex-none min-h-[44px] py-2 px-4 rounded-xl text-sm shadow-sm">+ Nueva cotización</button>
                                 <button type="button" id="dash-btn-simulator" onclick="switchTab('simulator')" class="lending-only-ui btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
@@ -590,9 +586,9 @@
                                     <div>
                                         <p class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600 mb-0.5">Commercial Operations</p>
                                         <h3 id="dash-core-funnel-heading" class="text-xs font-bold text-slate-900 uppercase tracking-wider">Customers & Origination Funnel</h3>
-                                        <p class="text-[11px] text-slate-500">Live Customers &amp; Leads connected</p>
+                                        <p class="text-[11px] text-slate-500">Customers and opportunities</p>
                                     </div>
-                                    <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-brand-600 hover:underline whitespace-nowrap shrink-0">Open Pipeline →</button>
+                                    <button type="button" onclick="switchTab('leads')" class="text-xs font-semibold text-brand-600 hover:underline whitespace-nowrap shrink-0">View opportunities →</button>
                                 </div>
 
                                 <div class="grid grid-cols-3 gap-2.5">
@@ -602,9 +598,9 @@
                                         <span class="text-[10px] font-semibold text-emerald-700">Directory →</span>
                                     </button>
                                     <button type="button" onclick="switchTab('leads'); switchLeadsSubView('pipeline');" class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-left hover:bg-blue-50 transition">
-                                        <p class="text-[10px] font-bold text-blue-800 uppercase">Open Leads</p>
+                                        <p class="text-[10px] font-bold text-blue-800 uppercase">Open opportunities</p>
                                         <p id="dash-leads-count" class="text-2xl font-extrabold text-blue-900 mt-0.5">0</p>
-                                        <span class="text-[10px] font-semibold text-blue-700">Pipeline →</span>
+                                        <span class="text-[10px] font-semibold text-blue-700">Opportunities →</span>
                                     </button>
                                     <button type="button" onclick="switchTab('leads'); switchLeadsSubView('call-list');" class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-left hover:bg-amber-50 transition">
                                         <p class="text-[10px] font-bold text-amber-800 uppercase">Calls Today</p>
@@ -702,8 +698,8 @@
                                 <button type="button" onclick="loadDailyQueue()" class="nura-btn-secondary py-2 px-3.5 rounded-xl text-xs">
                                     Actualizar
                                 </button>
-                                <button type="button" onclick="openLeadFormModal('create')" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
-                                    + Nuevo Prospecto
+                                <button type="button" onclick="Directory.create()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
+                                    + Nuevo cliente
                                 </button>
                             </div>
                         </div>
@@ -777,7 +773,7 @@
                                     <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Agenda</h1>
                                     <span class="bg-blue-50 text-brand-700 border border-blue-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">CORE</span>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-0.5">Llamadas y citas en persona programadas con prospectos y clientes</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Llamadas y citas en persona programadas con clientes</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <button type="button" onclick="switchTab('daily-queue')" class="nura-btn-secondary py-2 px-3.5 rounded-xl text-xs">
@@ -789,24 +785,26 @@
                     </section>
 
                     <!-- ========================================================= -->
-                    <section id="tab-directory" class="tab-content d360"></section>
+                    <section id="tab-directory" class="tab-content"><div id="directory-content" class="d360"></div><div id="directory-tools" hidden></div></section>
+                    <div id="directory-storage" hidden></div>
                     <!-- MODULE 2: LEADS & PIPELINE (#tab-leads) -->
                     <!-- ========================================================= -->
                     <section id="tab-leads" class="tab-content space-y-5">
                         <!-- MASTER LEADS & CALL LIST VIEW -->
                         <div id="leads-master-view" class="space-y-5">
+                            <button type="button" class="text-brand-700 font-semibold min-h-[44px]" onclick="switchTab('directory')">‹ Clientes</button>
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <div>
                                     <div class="flex items-center gap-2">
-                                        <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Leads & Commercial Pipeline</h1>
+                                        <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Opportunities</h1>
                                         <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-0.5">Prospect qualification, stage transitions, daily Call List queue, and atomic conversion to Customer</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Review stages and follow up with customers.</p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <div class="bg-slate-200/70 p-1 rounded-2xl grid grid-cols-3 gap-1" role="tablist">
                                         <button type="button" id="seg-pipeline-btn" role="tab" aria-selected="true" onclick="switchLeadsSubView('pipeline')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm">
-                                            Pipeline Stages
+                                            Stages
                                         </button>
                                         <button type="button" id="seg-calllist-btn" role="tab" aria-selected="false" onclick="switchLeadsSubView('call-list')" class="py-2 px-4 rounded-xl text-xs font-semibold transition-all text-slate-500 hover:text-slate-800">
                                             Call List & Follow-ups
@@ -818,8 +816,8 @@
                                     <button type="button" onclick="loadLeads(1)" class="nura-btn-secondary py-2.5 px-3.5 rounded-xl text-xs">
                                         Refresh
                                     </button>
-                                    <button type="button" id="btn-new-lead" onclick="openLeadFormModal('create')" class="btn-primary py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 shadow-sm shrink-0">
-                                        <span>+ New Lead</span>
+                                    <button type="button" id="btn-new-lead" onclick="Directory.create()" class="btn-primary py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 shadow-sm shrink-0">
+                                        <span>+ New Customer</span>
                                     </button>
                                 </div>
                             </div>
@@ -828,10 +826,10 @@
                             <div id="leads-pipeline-view" class="space-y-4">
                                 <div id="leads-filter-bar" class="fintech-card p-4 bg-white grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center">
                                     <div id="lead-search-wrap" class="sm:col-span-2">
-                                        <input type="text" id="lead-search-input" oninput="debounceLeadSearch()" placeholder="Search by Lead Number (LD-00001), Name, Phone, or Email..." class="w-full fintech-input rounded-xl px-3.5 py-2 text-xs">
+                                        <input type="text" id="lead-search-input" oninput="debounceLeadSearch()" placeholder="Search by Reference (LD-00001), Name, Phone, or Email..." class="w-full fintech-input rounded-xl px-3.5 py-2 text-xs">
                                     </div>
                                     <select id="lead-stage-filter" onchange="loadLeads(1)" class="fintech-input rounded-xl px-3.5 py-2 text-xs font-medium">
-                                        <option value="ALL">Stage: All Pipeline Stages</option>
+                                        <option value="ALL">All stages</option>
                                         <option value="NEW">NEW</option>
                                         <option value="CONTACT_ATTEMPTED">CONTACT_ATTEMPTED</option>
                                         <option value="CONTACTED">CONTACTED</option>
@@ -855,25 +853,25 @@
                                         <table class="w-full text-left border-collapse">
                                             <thead>
                                                 <tr class="bg-slate-50/90 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
-                                                    <th class="py-3.5 px-4">Lead Number</th>
-                                                    <th class="py-3.5 px-4">Prospect / Entity</th>
+                                                    <th class="py-3.5 px-4">Reference</th>
+                                                    <th class="py-3.5 px-4">Customer</th>
                                                     <th class="py-3.5 px-4">Phone & Source</th>
                                                     <th id="leads-th-product" class="credit-vertical-only py-3.5 px-4">Product Interest</th>
                                                     <th id="leads-th-amount" class="credit-vertical-only py-3.5 px-4 text-right">Requested Amount</th>
-                                                    <th class="py-3.5 px-4">Pipeline Stage</th>
+                                                    <th class="py-3.5 px-4">Stage</th>
                                                     <th class="py-3.5 px-4">Next Follow-up / Outcome</th>
                                                     <th class="py-3.5 px-4 text-right">Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="leads-table-tbody" class="divide-y divide-slate-100 text-xs">
                                                 <tr>
-                                                    <td colspan="8" class="py-10 text-center text-slate-400">Loading leads...</td>
+                                                    <td colspan="8" class="py-10 text-center text-slate-400">Loading opportunities...</td>
                                                 </tr>
                                             </tbody>
                                         </table>
                                     </div>
                                     <div class="px-4 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                                        <span id="leads-pagination-info">Showing 0 of 0 leads</span>
+                                        <span id="leads-pagination-info">Showing 0 of 0 opportunities</span>
                                         <div class="flex gap-1.5">
                                             <button type="button" id="lead-prev-btn" onclick="changeLeadPage(-1)" disabled class="px-3 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 disabled:text-slate-300 disabled:cursor-not-allowed">Previous</button>
                                             <button type="button" id="lead-next-btn" onclick="changeLeadPage(1)" disabled class="px-3 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 disabled:text-slate-300 disabled:cursor-not-allowed">Next</button>
@@ -914,7 +912,7 @@
                                         <button type="button" id="cl-btn-OVERDUE" onclick="setCallListBucketFilter('OVERDUE')" class="px-3.5 py-1.5 rounded-xl font-semibold bg-red-50 text-red-600 hover:bg-red-100">Overdue</button>
                                         <button type="button" id="cl-btn-UPCOMING" onclick="setCallListBucketFilter('UPCOMING')" class="px-3.5 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Upcoming</button>
                                     </div>
-                                    <span id="calllist-active-label" class="text-xs font-semibold text-blue-600">Queue: Today's Calls & New Leads</span>
+                                    <span id="calllist-active-label" class="text-xs font-semibold text-blue-600">Today's follow-ups</span>
                                 </div>
 
                                 <div id="calllist-cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -931,12 +929,12 @@
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
                                 <div class="space-y-1">
                                     <div class="flex items-center gap-2 text-xs text-slate-500">
-                                        <button type="button" onclick="closeLeadDetailView()" class="nura-btn-ghost px-2 py-1 rounded-lg">← Volver a Prospectos y Pipeline</button>
+                                        <button type="button" onclick="closeLeadDetailView()" class="nura-btn-ghost px-2 py-1 rounded-lg">← Volver a oportunidades</button>
                                         <span>/</span>
                                         <span id="detail-lead-number-crumb" class="font-bold font-mono text-slate-800">LD-00001</span>
                                     </div>
                                     <div class="flex items-center gap-2.5 flex-wrap">
-                                        <h2 id="detail-lead-title" class="text-xl font-extrabold text-slate-900">Nombre del Prospecto</h2>
+                                        <h2 id="detail-lead-title" class="text-xl font-extrabold text-slate-900">Nombre del cliente</h2>
                                         <span id="detail-lead-stage-badge" class="bg-blue-50 text-blue-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">NUEVO</span>
                                         <span id="detail-lead-priority-badge" class="bg-slate-100 text-slate-700 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">MEDIA</span>
                                     </div>
@@ -952,10 +950,10 @@
                                         Cambiar Etapa
                                     </button>
                                     <button type="button" id="btn-lead-edit" onclick="openLeadFormModal('edit')" class="py-2 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition">
-                                        Editar Prospecto
+                                        Editar cliente
                                     </button>
                                     <button type="button" id="btn-lead-convert" onclick="openLeadConvertModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">
-                                        Convertir a Cliente →
+                                        Completar expediente
                                     </button>
                                 </div>
                             </div>
@@ -963,7 +961,7 @@
                             <!-- Converted Customer Banner (Shown when stage === CONVERTED) -->
                             <div id="lead-converted-banner" class="hidden fintech-card p-4 bg-emerald-50 border border-emerald-200 flex items-center justify-between">
                                 <div class="text-xs text-emerald-900">
-                                    <p class="font-bold">✓ Prospecto Convertido a Cliente</p>
+                                    <p class="font-bold">✓ Expediente completado</p>
                                     <p class="text-[11px] text-emerald-800 mt-0.5">Todo el historial de llamadas y notas está vinculado al expediente del cliente.</p>
                                 </div>
                                 <button type="button" id="btn-view-converted-customer" class="py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs">
@@ -974,10 +972,10 @@
                             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                                 <!-- Lead Summary Fields (5 cols) -->
                                 <div class="lg:col-span-5 fintech-card p-5 bg-white space-y-4">
-                                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2.5">Detalles del Prospecto</h3>
+                                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2.5">Detalles de la oportunidad</h3>
                                     <div class="grid grid-cols-2 gap-3 text-xs">
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">No. Prospecto</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Folio</p>
                                             <p id="ldet-number" class="font-bold font-mono text-slate-900 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -1001,7 +999,7 @@
                                             <p id="ldet-email" class="font-semibold text-slate-700 mt-0.5 truncate">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Origen del Prospecto</p>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase">Origen</p>
                                             <p id="ldet-source" class="font-semibold text-slate-700 mt-0.5">—</p>
                                         </div>
                                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -1030,7 +1028,7 @@
                                     <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                                         <div>
                                             <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Historial de Llamadas e Interacciones</h3>
-                                            <p class="text-[11px] text-slate-500">Se conserva y vincula automáticamente al convertirse en Cliente</p>
+                                            <p class="text-[11px] text-slate-500">Historial de la oportunidad</p>
                                         </div>
                                         <button type="button" onclick="openLeadInteractionModal()" class="text-xs font-bold text-brand-600 hover:underline">+ Agregar Registro</button>
                                     </div>
@@ -1046,10 +1044,11 @@
                     <section id="tab-customers" class="tab-content space-y-5">
                         <!-- MASTER DIRECTORY VIEW -->
                         <div id="customers-master-view" class="space-y-5">
+                            <button type="button" class="text-brand-700 font-semibold min-h-[44px]" onclick="switchTab('directory')">‹ Clientes</button>
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                 <div>
                                     <div class="flex items-center gap-2">
-                                        <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Customers Directory</h1>
+                                        <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900 tracking-tight">Customer records</h1>
                                         <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Live</span>
                                     </div>
                                     <p id="cust-dir-subtitle" class="text-xs text-slate-500 mt-0.5">Registered borrowers (Individuals & Businesses) with unique <code>CUST-XXXXX</code> identifiers</p>
@@ -1062,7 +1061,7 @@
                                         Refresh
                                     </button>
                                     <button type="button" id="btn-new-customer" onclick="openCustomerFormModal('create')" class="btn-primary py-2.5 px-4 rounded-xl text-xs flex items-center gap-1.5 shadow-sm">
-                                        <span>+ New Customer</span>
+                                        <span>+ Nuevo expediente</span>
                                     </button>
                                 </div>
                             </div>
@@ -2922,7 +2921,7 @@
             <div class="bg-white rounded-3xl w-full max-w-[620px] max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
                 <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">
                     <div class="min-w-0">
-                        <h3 id="lead-modal-title" class="font-bold text-slate-900 text-base">Registrar Nuevo Prospecto</h3>
+                        <h3 id="lead-modal-title" class="font-bold text-slate-900 text-base">Nuevo cliente</h3>
                         <p class="text-[11px] text-slate-500">Asigna un identificador único <code>LD-XXXXX</code> y verifica teléfonos duplicados activos</p>
                     </div>
                     <button type="button" onclick="closeLeadFormModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">✕</button>
@@ -3005,7 +3004,7 @@
                             </div>
                             <div>
                                 <label for="lf-email" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Correo Electrónico</label>
-                                <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="prospecto@correo.com">
+                                <input type="email" id="lf-email" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="cliente@correo.com">
                             </div>
                         </div>
                     </div>
@@ -3015,7 +3014,7 @@
                         <h4 class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Comercial y Seguimiento</h4>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="lf-source" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Origen del Prospecto *</label>
+                                <label for="lf-source" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Origen del cliente *</label>
                                 <select id="lf-source" class="w-full fintech-input rounded-xl p-2.5 text-xs font-semibold">
                                     <option value="DIRECT_OUTREACH">Contacto Directo</option>
                                     <option value="REFERRAL">Referido</option>
@@ -3071,7 +3070,7 @@
                     <div class="sticky bottom-0 bg-white border-t border-slate-100 px-4 sm:px-6 py-3.5 z-10 flex flex-wrap justify-end gap-2 shrink-0">
                         <button type="button" onclick="closeLeadFormModal()" class="nura-btn-secondary py-2.5 px-4 rounded-xl text-xs">Cancelar</button>
                         <button type="button" id="lf-submit-quote-btn" onclick="submitLeadAndQuote()" class="commerce-only-ui hidden py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold text-xs transition">Guardar y cotizar</button>
-                        <button type="submit" id="lf-submit-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs">Guardar Prospecto</button>
+                        <button type="submit" id="lf-submit-btn" class="btn-primary py-2.5 px-5 rounded-xl text-xs">Guardar cliente</button>
                     </div>
                 </form>
             </div>
@@ -3299,7 +3298,7 @@
         <div id="lead-stage-modal" role="dialog" aria-modal="true" aria-labelledby="lead-stage-modal-title" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 no-print">
             <div class="bg-white rounded-3xl p-6 w-full max-w-[440px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 id="lead-stage-modal-title" class="font-bold text-slate-900 text-sm">Update Pipeline Stage</h3>
+                    <h3 id="lead-stage-modal-title" class="font-bold text-slate-900 text-sm">Update Stage</h3>
                     <button type="button" onclick="closeLeadStageModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <div id="lead-stage-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
@@ -3402,8 +3401,8 @@
             <div class="bg-white rounded-3xl p-6 w-full max-w-[480px] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                     <div>
-                        <h3 id="lead-convert-modal-title" class="font-bold text-slate-900 text-sm">Convert Lead to Customer</h3>
-                        <p class="text-[11px] text-slate-500">Deduplicates against existing customers and transfers all call history</p>
+                        <h3 id="lead-convert-modal-title" class="font-bold text-slate-900 text-sm">Complete customer record</h3>
+                        <p class="text-[11px] text-slate-500">This creates the customer record and links the activity history. It does not record a sale.</p>
                     </div>
                     <button type="button" onclick="closeLeadConvertModal()" class="h-7 w-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
@@ -3435,12 +3434,12 @@
                         <input type="text" id="lc-address" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional address">
                     </div>
                     <div>
-                        <label for="lc-notes" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Conversion Note</label>
-                        <input type="text" id="lc-notes" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional conversion note">
+                        <label for="lc-notes" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Note</label>
+                        <input type="text" id="lc-notes" class="w-full fintech-input rounded-xl p-2.5 text-xs" placeholder="Optional note">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" onclick="closeLeadConvertModal()" class="nura-btn-secondary py-2.5 px-4 rounded-xl text-xs">Cancel</button>
-                        <button type="submit" id="lc-submit-btn" class="btn-primary py-2 px-5 rounded-xl text-xs">Confirm Conversion</button>
+                        <button type="submit" id="lc-submit-btn" class="btn-primary py-2 px-5 rounded-xl text-xs">Confirm customer record</button>
                     </div>
                 </form>
             </div>
@@ -4536,7 +4535,7 @@
                             <input type="number" id="bcf-term-months" min="1" max="360" class="w-full fintech-input rounded-xl px-3 py-2 text-xs" placeholder="24">
                         </div>
                         <div>
-                            <label for="bcf-source-lead-id" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Source Lead ID (Optional)</label>
+                            <label for="bcf-source-lead-id" class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Source opportunity ID (optional)</label>
                             <input type="number" id="bcf-source-lead-id" min="1" class="w-full fintech-input rounded-xl px-3 py-2 text-xs">
                         </div>
                     </div>
@@ -4703,18 +4702,10 @@
                     <button type="button" onclick="closeCalendarScheduleModal()" aria-label="Cerrar" class="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
                 <form id="cal-sched-form" onsubmit="handleCalendarScheduleSubmit(event)" class="space-y-3.5 text-xs">
-                    <div class="bg-slate-100 p-1 rounded-xl grid grid-cols-2 gap-1" role="tablist" aria-label="Tipo de contacto">
-                        <button type="button" id="csf-kind-lead" role="tab" aria-selected="true" onclick="setCalendarScheduleContactKind('lead')" class="py-1.5 px-3 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
-                            Prospecto
-                        </button>
-                        <button type="button" id="csf-kind-customer" role="tab" aria-selected="false" onclick="setCalendarScheduleContactKind('customer')" class="py-1.5 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">
-                            Cliente
-                        </button>
-                    </div>
                     <div id="csf-picker" class="space-y-2">
-                        <label for="csf-search" class="block font-semibold">Buscar por nombre o teléfono</label>
+                        <label for="csf-search" class="block font-semibold">Buscar por nombre, teléfono o folio</label>
                         <input type="search" autocomplete="off" maxlength="120" id="csf-search" class="fintech-input w-full rounded-xl px-3" placeholder="Nombre, teléfono o folio">
-                        <button type="button" id="csf-new" hidden class="w-full rounded-xl bg-brand-50 text-brand-700 font-bold">+ Nuevo prospecto</button>
+                        <button type="button" id="csf-new" hidden class="w-full rounded-xl bg-brand-50 text-brand-700 font-bold">+ Nuevo cliente</button>
                         <p id="csf-status" role="status" class="text-slate-600"></p>
                         <div id="csf-results" class="overflow-y-auto divide-y divide-slate-100"></div>
                     </div>
@@ -4723,7 +4714,7 @@
                         <button type="button" id="csf-change" class="text-brand-700 font-bold px-2">Cambiar</button>
                     </div>
                     <fieldset id="csf-create" hidden disabled class="space-y-2">
-                        <legend class="font-bold">Nuevo prospecto</legend>
+                        <legend class="font-bold">Nuevo cliente</legend>
                         <label class="block">Nombre(s) *
                             <input id="csf-first" required maxlength="50" autocomplete="off" class="fintech-input w-full rounded-xl px-3">
                         </label>
@@ -4779,7 +4770,7 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <p id="cdm-contact-name" class="text-sm font-bold text-slate-900 truncate">—</p>
-                            <span id="cdm-contact-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 shrink-0">Prospecto</span>
+                            <span id="cdm-contact-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 shrink-0">Cliente</span>
                         </div>
                         <p id="cdm-meta-line" class="text-[11px] text-slate-500 mt-0.5">—</p>
                     </div>
@@ -4884,7 +4875,7 @@
 
                     <div id="dq-res-lead-fields" class="space-y-3 pt-2 border-t border-slate-100">
                         <div>
-                            <label for="dq-res-stage" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Etapa del prospecto (opcional)</label>
+                            <label for="dq-res-stage" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Etapa de la oportunidad (opcional)</label>
                             <select id="dq-res-stage" onchange="syncDailyQueueResultStageUI()" class="w-full fintech-input rounded-xl px-3 py-2.5 text-xs">
                                 <option value="">Mantener etapa actual</option>
                                 <option value="NEW">Nuevo</option>
@@ -4977,27 +4968,22 @@
                         <div id="cq-error" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
 
                         <fieldset id="cq-lookup" class="space-y-2 min-w-0">
-                            <label for="cq-search" class="block font-semibold">Cliente o prospecto *</label>
-                            <input id="cq-search" type="search" maxlength="120" autocomplete="off" placeholder="Buscar por nombre o teléfono" class="w-full fintech-input rounded-xl px-3 py-2">
-                            <select id="cq-contact-select" required aria-label="Seleccionar contacto" class="w-full fintech-input rounded-xl bg-white px-3 py-2"></select>
+                            <label for="cq-search" class="block font-semibold">Cliente *</label>
+                            <input id="cq-search" type="search" maxlength="120" autocomplete="off" placeholder="Buscar por nombre, teléfono o folio" class="w-full fintech-input rounded-xl px-3 py-2">
+                            <select id="cq-contact-select" required aria-label="Seleccionar cliente" class="w-full fintech-input rounded-xl bg-white px-3 py-2"></select>
                             <p id="cq-results" role="status" class="text-slate-600"></p>
                             <div class="flex flex-wrap justify-between gap-2 text-brand-600 font-semibold">
                                 <button id="cq-more" type="button" class="hidden">Ver más resultados</button>
-                                <button id="cq-add" type="button" class="hidden">+ Nuevo contacto</button>
+                                <button id="cq-add" type="button" class="hidden">+ Nuevo cliente</button>
                             </div>
                         </fieldset>
                         <fieldset id="cq-create" disabled class="hidden min-w-0 space-y-3 rounded-xl bg-slate-50 p-3">
-                            <label class="block font-semibold">Crear como
-                                <select id="cq-type" class="w-full fintech-input rounded-xl bg-white p-2">
-                                    <option value="lead">Prospecto</option>
-                                    <option value="customer">Cliente</option>
-                                </select>
-                            </label>
+                            <legend class="font-semibold">Nuevo cliente</legend>
                             <label class="block">Nombre *<input id="cq-first" required maxlength="50" class="w-full fintech-input rounded-xl p-2"></label>
                             <label class="block">Apellidos *<input id="cq-last" required maxlength="75" class="w-full fintech-input rounded-xl p-2"></label>
                             <label class="block">Teléfono *<input id="cq-phone" required type="tel" minlength="10" maxlength="25" class="w-full fintech-input rounded-xl p-2"></label>
                             <label class="block">Correo (opcional)<input id="cq-email" type="email" maxlength="254" class="w-full fintech-input rounded-xl p-2"></label>
-                            <p>El contacto se guardará aunque después canceles la cotización.</p>
+                            <p>El cliente se guardará aunque después canceles la cotización.</p>
                             <p id="cq-create-error" role="alert" class="text-red-700"></p>
                             <div class="flex flex-wrap gap-3">
                                 <button type="button" id="cq-save" class="btn-primary px-3 rounded-xl">Guardar y usar</button>
@@ -5233,14 +5219,14 @@
                 <div class="p-6 space-y-4 text-xs">
                     <div id="cwc-error" role="alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
                     <p class="text-slate-700 leading-relaxed">
-                        Esta cotización pertenece a un <strong>prospecto</strong>. Si ya concretaste la venta, puedes convertirlo ahora a <strong>Cliente</strong> en 1 clic (esta acción es voluntaria y conserva todo su historial).
+                        Para registrar la venta, confirma la creación del expediente del cliente. Se conservarán sus cotizaciones y su historial. Este paso no registra ningún pago.
                     </p>
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                         <button type="button" onclick="closeCommerceWonConvertModal()" class="py-2 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-xs transition">
                             Ahora no
                         </button>
                         <button type="button" id="cwc-confirm-btn" onclick="confirmVoluntaryLeadConversionFromQuote()" class="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition">
-                            Convertir prospecto a Cliente
+                            Completar expediente
                         </button>
                     </div>
                 </div>
@@ -5260,10 +5246,6 @@
             <button type="button" onclick="switchTab('commerce')" id="btn-commerce" data-responsive-display="true" class="commerce-only-ui hidden nav-item flex flex-col items-center gap-1 py-1">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
                 <span class="text-[10px] font-medium truncate">Cotizaciones</span>
-            </button>
-            <button type="button" onclick="switchTab('leads')" id="btn-leads" class="nav-item flex flex-col items-center gap-1 py-1">
-                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                <span class="text-[10px] font-medium truncate">Leads</span>
             </button>
             <button type="button" onclick="switchTab('directory')" id="btn-customers" class="nav-item flex flex-col items-center gap-1 py-1">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -5308,23 +5290,23 @@
     </dialog>
     <script src="/static/js/00-ui-kit.js?v=20261210-ab1"></script>
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
-    <script src="/static/js/02-http-i18n.js?v=ux03-1"></script>
-    <script src="/static/js/17-real-estate.js?v=ux02-1"></script>
-    <script src="/static/js/18-directory.js?v=360-3"></script>
-    <script src="/static/js/03-core-auth.js?v=360-1"></script>
-    <script src="/static/js/04-platform.js?v=360-1"></script>
-    <script src="/static/js/16-activation.js?v=ux03-1"></script>
-                        <script src="/static/js/15-home.js?v=360-1"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=360-3"></script>
-    <script src="/static/js/06-leads.js?v=360-3"></script>
-    <script src="/static/js/07-loans-payments.js?v=20261215-print"></script>
+    <script src="/static/js/02-http-i18n.js?v=360-6"></script>
+    <script src="/static/js/17-real-estate.js?v=360-6"></script>
+    <script src="/static/js/18-directory.js?v=360-6"></script>
+    <script src="/static/js/03-core-auth.js?v=360-6"></script>
+    <script src="/static/js/04-platform.js?v=360-6"></script>
+    <script src="/static/js/16-activation.js?v=360-6"></script>
+                        <script src="/static/js/15-home.js?v=360-6"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=360-6"></script>
+    <script src="/static/js/06-leads.js?v=360-6"></script>
+    <script src="/static/js/07-loans-payments.js?v=360-6"></script>
     <script src="/static/js/08-team-assistant.js?v=20261215-mobile"></script>
-    <script src="/static/js/09-extensions.js?v=20261215-print"></script>
+    <script src="/static/js/09-extensions.js?v=360-6"></script>
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
-    <script src="/static/js/10-broker.js?v=20261128-uxd"></script>
-    <script src="/static/js/11-calendar.js?v=360-3"></script>
-    <script src="/static/js/12-daily-queue.js?v=ux03-1"></script>
+    <script src="/static/js/10-broker.js?v=360-6"></script>
+    <script src="/static/js/11-calendar.js?v=360-4"></script>
+    <script src="/static/js/12-daily-queue.js?v=360-6"></script>
     <script src="/static/js/14-sales.js?v=ux02-1"></script>
-    <script src="/static/js/13-commerce.js?v=360-3"></script>
+    <script src="/static/js/13-commerce.js?v=360-4"></script>
 </body>
 </html>

@@ -34,6 +34,7 @@ def matching(model, name, code, term):
 @router.get("")
 def directory(search: str = Query("", max_length=120), page: int = Query(1, ge=1),
               page_size: int = Query(20, ge=1, le=50),
+              active_only: bool = False,
               user: UserModel = Depends(read), db: Session = Depends(get_db)):
     tenant = user.tenant_id
     c, l = CustomerModel, LeadModel
@@ -46,6 +47,10 @@ def directory(search: str = Query("", max_length=120), page: int = Query(1, ge=1
         literal("lead"), l.id, l.full_name, l.lead_number, l.phone_primary, l.email,
         l.stage, l.created_at, l.phone_primary_normalized,
     ).where(l.tenant_id == tenant, l.converted_customer_id.is_(None))
+    # Apply eligibility before counting and paging both kinds together.
+    if active_only:
+        customers = customers.where(c.status == "ACTIVE")
+        leads = leads.where(l.stage.notin_(["CONVERTED", "LOST"]))
     if term := search.strip():
         lead_match = matching(l, l.full_name, l.lead_number, term)
         linked = select(l.converted_customer_id).where(

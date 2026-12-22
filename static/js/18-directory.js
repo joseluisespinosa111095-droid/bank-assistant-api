@@ -1,7 +1,26 @@
 /* One directory. IDs are only unique within their original collection. */
 const Directory = (() => {
     const byId = id => document.getElementById(id);
-    const root = byId('tab-directory');
+    const section = byId('tab-directory');
+    const root = byId('directory-content');
+    const tools = byId('directory-tools');
+    const storage = byId('directory-storage');
+    // Keep one instance of each form and its event listeners. Only mount it
+    // inside a verified profile, never as a second standalone profile.
+    storage.append(byId('lead-detail-view'),byId('customer-detail-view'));
+    function releaseTools() {
+        tools.hidden = true;
+        if (tools.firstElementChild) storage.append(tools.firstElementChild);
+    }
+    function resetRecordForms() {
+        releaseTools();
+        byId('document-upload-form').reset();
+        // Shell setup may run before the document preview helper loads.
+        if (typeof clearSelectedDocumentPreview === 'function') clearSelectedDocumentPreview();
+        byId('cust-doc-error').classList.add('hidden');
+        byId('customer-interaction-form').reset();
+        byId('cust-interaction-error').classList.add('hidden');
+    }
     const modal = byId('directory-modal');
     const tr = (es, en) => NuraI18n.currentLang === 'es' ? es : en;
     const esc = value => escapeHtml(value);
@@ -19,6 +38,8 @@ const Directory = (() => {
         viewer = user && hasModule('CORE',user) ? user : null;
         version++;
         session++;
+        resetRecordForms();
+        currentSelectedCustomer = currentSelectedLead = null;
         term = '';
         page = 1;
         modal.close();
@@ -30,18 +51,19 @@ const Directory = (() => {
         trigger.setAttribute('aria-label',label);
         trigger.querySelector('span').textContent = label;
         byId('app-view').classList.toggle('directory-ready', !!viewer);
-        if (viewer && root.classList.contains('active')) navigate('directory');
+        if (viewer && section.classList.contains('active')) navigate('directory');
     }
 
     function navigate(tab) {
+        releaseTools();
         version++;
         if (tab !== 'directory' || !viewer) return;
         byId('topbar-section-title').textContent = customers();
         if (opening) return;
         root.innerHTML = '<div class="d-head"><h1>'+customers()+'</h1>'+
             (writable() ? button('add',add(),'d-primary') : '')+'</div><div class="d-box"></div>'+
-            '<div class="d-footer">'+button('pipeline',tr('Seguimientos y etapas','Follow-ups and stages'))+
-            button('records',tr('Expedientes de clientes','Customer records'))+'</div>';
+            '<div class="d-footer">'+button('pipeline',tr('Oportunidades','Opportunities'))+
+            button('records',tr('Expedientes y exportación','Records and export'))+'</div>';
         directory(root.querySelector('.d-box'),false);
     }
 
@@ -188,14 +210,16 @@ const Directory = (() => {
         };
     }
 
-    async function open(kind, id, tab = 0) {
+    async function open(kind, id, tab = 0, logCall = false) {
         if (!viewer) return;
-        if (!root.classList.contains('active')) {
+        if (!section.classList.contains('active')) {
             opening = true;
             try { switchTab('directory'); } finally { opening = false; }
         }
-        if (!root.classList.contains('active')) return;
+        if (!section.classList.contains('active')) return;
         const ticket = ++version;
+        resetRecordForms();
+        currentSelectedCustomer = currentSelectedLead = null;
         root.innerHTML = button('list','‹ '+customers(),'d-back')+busy();
         window.scrollTo(0,0);
         try {
@@ -203,7 +227,7 @@ const Directory = (() => {
             if (!res.ok) throw Error();
             const p = await res.json();
             if (version !== ticket) return;
-            profile(p, tab);
+            await profile(p, tab, logCall);
         } catch {
             if (version === ticket) root.lastElementChild.textContent = error();
         }
@@ -220,6 +244,25 @@ const Directory = (() => {
             '<div role="alert"></div><button class="d-primary" type="submit">'+tr('Guardar','Save')+'</button></form>');
         const form = modal.querySelector('form');
         const {channel,comment} = form.elements;
+        if (p.kind === 'customer') {
+            const options = document.createElement('details');
+            options.innerHTML = '<summary>'+tr('Más opciones','More options')+'</summary>';
+            for (const [name,title] of [['visibility',tr('Visibilidad','Visibility')],['outcome',tr('Resultado de llamada','Call outcome')]]) {
+                const label = document.createElement('label');
+                label.textContent = title;
+                const field = byId('ci-'+name).cloneNode(true);
+                field.removeAttribute('id');
+                field.name = name;
+                field.selectedIndex = 0;
+                label.append(field);
+                options.append(label);
+            }
+            comment.parentElement.after(options);
+            form.elements.visibility.onchange = () => {
+                comment.parentElement.firstChild.textContent = form.elements.visibility.value === 'INTERNAL'
+                    ? tr('Comentario interno','Internal comment') : tr('Comentario visible para el cliente','Customer-facing comment');
+            };
+        }
         const save = form.querySelector('button');
         const feedback = form.querySelector('[role=alert]');
         const token = session;
@@ -235,8 +278,9 @@ const Directory = (() => {
             try {
                 const res = await fetch('/api/'+(p.kind==='lead'?'leads':'customers')+'/'+p.id+'/interactions',{
                     method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':getCookie('csrf_token')},
-                    body:JSON.stringify({content,interaction_type:channel.value,visibility:'INTERNAL',
-                        direction:channel.value==='NOTE'?'INTERNAL':'OUTBOUND'})
+                    body:JSON.stringify({content,interaction_type:channel.value,visibility:form.elements.visibility?.value || 'INTERNAL',
+                        outcome:form.elements.outcome?.value || undefined,
+                        direction:channel.value==='NOTE' && form.elements.visibility?.value!=='CUSTOMER_FACING'?'INTERNAL':'OUTBOUND'})
                 });
                 if (!res.ok) throw Error();
                 if (token !== session) return;
@@ -251,7 +295,7 @@ const Directory = (() => {
         };
     }
 
-    function profile(p, tab) {
+    async function profile(p, tab, logCall) {
         const lead = p.kind === 'lead';
         const lang = tr('es-MX','en-US');
         const date = (iso,time=true) => iso ? new Date(iso).toLocaleString(lang,{
@@ -298,6 +342,16 @@ const Directory = (() => {
         if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Ventas y abonos','Sales and payments'),
             (p.sales.map(s=>line(s.number+' · '+s.quote,date(s.at,false),money(s.total))).join('')||empty)+
             button('history',tr('Ver historial y recibos','View history and receipts'),'d-back'))]);
+        if (lead) {
+            tabs.push([tr('Oportunidad','Opportunity'),null,'opportunity']);
+        } else {
+            tabs.push([tr('Expediente','Record'),null,'personal'],
+                      [tr('Documentos','Documents'),null,'documents']);
+            if (hasModule('LENDING',viewer)) tabs.push(
+                [tr('Resumen de crédito','Credit summary'),null,'summary'],
+                [tr('Financiamiento','Financing'),null,'loans']);
+            if (hasModule('BROKER',viewer)) tabs.push(['Broker',null,'broker']);
+        }
         const ticket = version;
         let activeTab = tab;
         const refresh = () => {
@@ -324,10 +378,37 @@ const Directory = (() => {
             '<div class="d-tabs">'+tabs.map(([label],i)=>button('tab'+i,label)).join('')+'</div></div>'+
             '<div id="dir-panel"></div>';
         const controls = root.querySelectorAll('.d-tabs button');
-        function select(i) {
+        let selection = 0;
+        async function select(i) {
+            const request = ++selection;
+            const valid = () => ticket === version && request === selection;
+            releaseTools();
             activeTab = i;
             controls.forEach((node,j)=>node.setAttribute('aria-pressed',String(i===j)));
-            byId('dir-panel').innerHTML = tabs[i][1];
+            const panel = byId('dir-panel');
+            const key = tabs[i][2];
+            panel.hidden = false;
+            if (key) {
+                panel.innerHTML = busy();
+                try {
+                    const ok = lead ? await openLeadDetail(p.id,valid)
+                        : await openCustomerDetail(p.id,valid,key);
+                    if (!valid()) return;
+                    if (!ok) throw Error();
+                    const node = byId(lead?'lead-detail-view':'customer-detail-view');
+                    if (!lead) switchCustomerProfileTab(key);
+                    tools.append(node);
+                    tools.hidden = false;
+                    panel.replaceChildren();
+                    panel.hidden = true;
+                    if (logCall && lead && writable()) openLeadInteractionModal();
+                    logCall = false;
+                } catch {
+                    if (valid()) panel.innerHTML = '<p role="alert">'+error()+'</p>';
+                }
+                return;
+            }
+            panel.innerHTML = tabs[i][1];
             const history = root.querySelector('[data-do=history]');
             if (history) history.onclick = () => window.NuraSales.history(p.id);
         }
@@ -358,7 +439,8 @@ const Directory = (() => {
                 if (version===ticket) NuraUI.toast(error(),{type:'error'});
             } finally { btn.disabled = false; }
         });
-        select(tabs[tab] ? tab : 0);
+        const index = typeof tab === 'string' ? tabs.findIndex(t=>t[2]===tab) : tab;
+        await select(tabs[index] ? index : 0);
     }
 
     function handle(e) {
@@ -373,5 +455,19 @@ const Directory = (() => {
     root.addEventListener('click',handle);
     modal.addEventListener('click',handle);
     modal.addEventListener('close',()=>{if (!modal.open) modal.replaceChildren();});
-    return {configure,navigate,search,create};
+    async function activeContacts(search, page, size) {
+        const params = new URLSearchParams({page, page_size:size, search:search.trim(), active_only:true});
+        const res = await fetch('/api/directory?' + params);
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        return {
+            total:data.total,
+            more:page * size < data.total,
+            items:data.items.map(item => ({
+                id:item.id, contact_type:item.kind,
+                name:[item.name,item.phone,item.code].filter(Boolean).join(' · ')
+            }))
+        };
+    }
+    return {configure,navigate,search,create,open,activeContacts};
 })();

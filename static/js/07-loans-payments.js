@@ -285,7 +285,7 @@
                         const custNameLabel = l.customer_name || `Customer #${l.customer_id}`;
                         const custNumLabel = l.customer_number || `CUST-${l.customer_id}`;
                         const customerCellHtml = hasValidCustomerId
-                            ? `<button type="button" onclick="event.stopPropagation(); switchTab('customers'); openCustomerDetail(${l.customer_id});" class="text-left group">
+                            ? `<button type="button" onclick="event.stopPropagation(); Directory.open('customer',${l.customer_id});" class="text-left group">
                                    <p class="font-bold text-slate-900 group-hover:text-blue-600 group-hover:underline">${escapeHtml(custNameLabel)}</p>
                                    <p class="font-mono text-[10px] text-blue-700 font-semibold">${escapeHtml(custNumLabel)}</p>
                                </button>`
@@ -651,8 +651,7 @@
                 if (custBtn) {
                     if (Number.isSafeInteger(data.customer_id) && data.customer_id > 0) {
                         custBtn.onclick = () => {
-                            switchTab('customers');
-                            openCustomerDetail(data.customer_id);
+                            Directory.open('customer',data.customer_id);
                         };
                         custBtn.classList.remove('hidden');
                     } else {

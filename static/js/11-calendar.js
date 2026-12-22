@@ -168,12 +168,8 @@
             const typeCls = isMeeting
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
                 : 'bg-blue-50 text-blue-700 border-blue-200/80';
-            const contactLabel = isCustomer
-                ? (isEs ? 'Cliente' : 'Client')
-                : (isEs ? 'Prospecto' : 'Lead');
-            const contactBadgeCls = isCustomer
-                ? 'bg-violet-50 text-violet-700 border border-violet-200/70'
-                : 'bg-slate-100 text-slate-600 border border-slate-200/70';
+            const contactLabel = isEs ? 'Cliente' : 'Customer';
+            const contactBadgeCls = 'bg-violet-50 text-violet-700 border border-violet-200/70';
             const notesClean = String(ev.notes || '').trim();
             const clickHandler = !isCustomer && ev.lead_id
                 ? `openCalendarEventTarget('LEAD', ${Number(ev.lead_id)})`
@@ -330,12 +326,8 @@
                 const typeLabel = isMeeting
                     ? (isEs ? 'Cita en persona' : 'In-Person Appointment')
                     : (isEs ? 'Llamada' : 'Phone Call');
-                const contactLabel = isCustomer
-                    ? (isEs ? 'Cliente' : 'Client')
-                    : (isEs ? 'Prospecto' : 'Lead');
-                const contactBadgeCls = isCustomer
-                    ? 'bg-violet-100/90 text-violet-800'
-                    : 'bg-slate-200/80 text-slate-600';
+                const contactLabel = isEs ? 'Cliente' : 'Customer';
+                const contactBadgeCls = 'bg-violet-100/90 text-violet-800';
                 const clickHandler = !isCustomer && ev.lead_id
                     ? `openCalendarEventTarget('LEAD', ${Number(ev.lead_id)})`
                     : (ev.customer_id ? `openCalendarEventTarget('CUSTOMER', ${Number(ev.customer_id)})` : '');
@@ -460,13 +452,8 @@
     }
 
     async function openCalendarEventTarget(entityKind, id) {
-        if (entityKind === 'LEAD' && typeof openLeadDetail === 'function') {
-            if (typeof switchTab === 'function') switchTab('leads');
-            await openLeadDetail(id);
-        } else if (entityKind === 'CUSTOMER' && typeof openCustomerDetail === 'function') {
-            if (typeof switchTab === 'function') switchTab('customers');
-            await openCustomerDetail(id);
-        }
+        if (entityKind === 'LEAD' || entityKind === 'CUSTOMER')
+            return Directory.open(entityKind.toLowerCase(), id);
     }
 
     const field = id => document.getElementById('csf-' + id);
@@ -511,10 +498,7 @@
         field('create').hidden = field('create').disabled = mode !== 'new';
         field('name').textContent = contact?.name || '';
         field('submit-btn').textContent = mode === 'new' ? 'Crear y agendar' : 'Agendar';
-        const customer = calState.scheduleContactKind === 'customer';
-        field('kind-lead').setAttribute('aria-selected', String(!customer));
-        field('kind-customer').setAttribute('aria-selected', String(customer));
-        field('new').hidden = customer || !canCreateLead();
+        field('new').hidden = !canCreateLead();
         if (mode === 'search') return searchContacts();
     }
 
@@ -534,31 +518,19 @@
 
     async function searchContacts(page = 1) {
         const seq = ++calState.contactLoadSeq;
-        const customer = calState.scheduleContactKind === 'customer';
         const results = field('results');
         const status = field('status');
         const input = field('search').value.trim();
-        const digits = input.replace(/\D/g, '');
-        const search = /^[+\d ()-]+$/.test(input) && /^52(1?\d{10})$/.test(digits)
-            ? digits.slice(-10) : input;
-        const params = new URLSearchParams({ page, page_size: 12, search });
-        params.set(customer ? 'status' : 'stage', customer ? 'ACTIVE' : 'OPEN');
         if (page === 1) results.replaceChildren();
         status.textContent = 'Buscando…';
         try {
-            const res = await fetch('/api/' + (customer ? 'customers?' : 'leads?') + params);
-            if (!res.ok) throw new Error();
-            const data = await res.json();
+            const data = await Directory.activeContacts(input, page, 12);
             if (seq !== calState.contactLoadSeq) return;
-            for (const item of data.items) {
-                const name = customer ? item.full_legal_name : item.full_name;
-                const code = customer ? item.customer_number : item.lead_number;
-                const label = [name, item.phone_primary, code].filter(Boolean).join(' · ');
-                const contact = { id: item.id, name: label, contact_type: calState.scheduleContactKind };
-                results.append(resultButton(label, () => chooseContact(contact)));
+            for (const contact of data.items) {
+                results.append(resultButton(contact.name, () => chooseContact(contact)));
             }
-            status.textContent = data.total ? (data.total === 1 ? '1 contacto' : data.total + ' contactos') : 'Sin coincidencias';
-            if (page * 12 < data.total) {
+            status.textContent = data.total ? (data.total === 1 ? '1 cliente' : data.total + ' clientes') : 'Sin coincidencias';
+            if (data.more) {
                 const more = resultButton('Ver más', () => {
                     more.remove();
                     searchContacts(page + 1);
@@ -567,19 +539,13 @@
             }
         } catch {
             if (seq !== calState.contactLoadSeq) return;
-            status.textContent = 'No se pudieron cargar los contactos.';
+            status.textContent = 'No se pudieron cargar los clientes.';
             const retry = resultButton('Reintentar', () => {
                 retry.remove();
                 searchContacts(page);
             });
             results.append(retry);
         }
-    }
-
-    function setCalendarScheduleContactKind(kind) {
-        if (saving) return;
-        calState.scheduleContactKind = kind === 'customer' ? 'customer' : 'lead';
-        return scheduleMode('search');
     }
 
     if (scheduleForm) {
@@ -632,8 +598,7 @@
         const linked = !!(person || fromQueue || linkedEstate || linkedQuote);
         field('activity-type').disabled = linked;
         field('change').hidden = linked;
-        field('kind-lead').parentElement.hidden = linked;
-        if (!linked) return setCalendarScheduleContactKind(defaultKind);
+        if (!linked) return scheduleMode('search');
         const customer = person ? (person.kind==='customer' && person.id) : quote.customer_id || quote.converted_customer_id;
         calState.scheduleContactKind = customer ? 'customer' : 'lead';
         scheduleMode('selected', {id:customer || person?.id || quote.lead_id, contact_type:calState.scheduleContactKind,
@@ -689,7 +654,7 @@
         } else if (selectedContact) {
             payload[selectedContact.contact_type === 'customer' ? 'customer_id' : 'lead_id'] = selectedContact.id;
         } else {
-            return scheduleError('Selecciona un contacto para agendar.');
+            return scheduleError('Selecciona un cliente para agendar.');
         }
 
         saving = true;
@@ -705,9 +670,10 @@
                 const data = await res.json().catch(() => ({}));
                 const detail = data.detail;
                 if (res.status === 409 && detail?.code === 'DUPLICATE_PHONE' && detail.existing_contact) {
+                    if (detail.inactive) return scheduleError('Este teléfono pertenece a un cliente inactivo. Revisa su ficha en Clientes.');
                     const existing = detail.existing_contact;
                     return offerAction('Este teléfono pertenece a ' + existing.name + ' (' + existing.code + ').',
-                        'Usar contacto existente', () => chooseContact(existing));
+                        'Usar este cliente', () => chooseContact(existing));
                 }
                 if (res.status === 409 && detail?.code === 'SLOT_OCCUPIED') {
                     return offerAction('Ya hay otra actividad a esa hora. Revisa la disponibilidad.',
@@ -727,7 +693,7 @@
         Activation.refresh();
         calState.year = Number(dt.slice(0, 4));
         calState.month = Number(dt.slice(5, 7));
-        NuraUI.toast(payload.new_lead ? 'Prospecto creado y cita agendada' : 'Actividad agendada', { type: 'success' });
+        NuraUI.toast(payload.new_lead ? 'Cliente creado y cita agendada' : 'Actividad agendada', { type: 'success' });
         const refresh = [loadCrmCalendar, loadDashboardTodayAppointments];
         if (payload.from_daily_queue && linkedQuote) refresh.push(() => loadCommerceQuotes());
         if (typeof loadDailyQueue === 'function') refresh.push(() => loadDailyQueue());
@@ -805,7 +771,7 @@
 
         if (nameEl) nameEl.innerText = ev.person_name || '—';
         if (badgeEl) {
-            badgeEl.innerText = isCustomer ? (isEs ? 'Cliente' : 'Client') : (isEs ? 'Prospecto' : 'Lead');
+            badgeEl.innerText = isEs ? 'Cliente' : 'Customer';
             badgeEl.className = isCustomer
                 ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/70 shrink-0'
                 : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 shrink-0';
@@ -995,7 +961,6 @@
     window.goCrmCalendarToday = goCrmCalendarToday;
     window.setCrmCalendarFilter = setCrmCalendarFilter;
     window.openCalendarEventTarget = openCalendarEventTarget;
-    window.setCalendarScheduleContactKind = setCalendarScheduleContactKind;
     window.openCalendarScheduleModal = openCalendarScheduleModal;
     window.closeCalendarScheduleModal = closeCalendarScheduleModal;
     window.handleCalendarScheduleSubmit = handleCalendarScheduleSubmit;

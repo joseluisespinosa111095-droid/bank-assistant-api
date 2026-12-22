@@ -310,7 +310,7 @@
     // -------------------------------------------------------------------------
     // 2. CUSTOMER DETAIL SUMMARY (GET /api/broker/customers/{id}/summary)
     // -------------------------------------------------------------------------
-    async function loadCustomerBrokerSummary(customerId) {
+    async function loadCustomerBrokerSummary(customerId, valid = () => true) {
         if (!_brokerEnabled() || !customerId) return;
         let data = null;
         try {
@@ -319,8 +319,9 @@
             console.error('Failed to load customer broker summary:', err);
             const isEs = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
             NuraUI.toast(isEs ? 'No se pudo cargar el resumen de broker del cliente' : 'Could not load customer broker summary', { type: 'error' });
-            return;
+            return false;
         }
+        if (!valid() || currentSelectedCustomer?.id !== customerId) return false;
         const bs = (data && data.broker_summary) ? data.broker_summary : {};
         const comm = bs.commissions || {};
         const cases = Array.isArray(data?.cases) ? data.cases : [];

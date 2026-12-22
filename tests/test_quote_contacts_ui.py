@@ -16,13 +16,17 @@ def test_quote_contact_search_create_conflict_and_permissions():
         window.fetch = async (url, opts={}) => {
             calls.push(url);
             if (opts.method === 'POST') {
-                if (url === '/api/leads') return new Response('{}', {status:409});
-                return new Response(JSON.stringify({id:107,full_legal_name:'Ana Ruiz'}));
+                if (url !== '/api/leads') throw Error('Unexpected create');
+                if (JSON.parse(opts.body).phone_primary === '6641234567')
+                    return Response.json({detail:{existing_contact:{
+                        id:107,contact_type:'customer',code:'CL-107',name:'Ana Ruiz'
+                    }}},{status:409});
+                return Response.json({id:108,full_name:'Ana Ruiz'});
             }
-            if (url.startsWith('/api/customers?')) return new Response(JSON.stringify({
-                total:26, items:[{id:url.includes('page=2&') ? 106 : 3, status:'ACTIVE',full_legal_name:'A'}]}));
-            if (url.startsWith('/api/leads?') && !url.includes('page=2&')) return new Response(JSON.stringify({
-                total:2, items:[{id:3,stage:'NEW',full_name:'B'}, {id:8,stage:'LOST',full_name:'C'}]}));
+            if (url.startsWith('/api/directory?') && url.includes('active_only=true'))
+                return Response.json({total:26,items:url.includes('page=2&')
+                    ? [{id:106,kind:'customer',name:'D'}]
+                    : [{id:3,kind:'customer',name:'A'},{id:3,kind:'lead',name:'B'}]});
             return new Response('{"items":[],"total":0}');
         };
         await openCommerceQuoteModal();
@@ -44,7 +48,13 @@ def test_quote_contact_search_create_conflict_and_permissions():
         el('save').click();
         await tick();
         const conflict = el('create-error').textContent;
-        el('type').value = 'customer';
+        if (el('type')) throw Error('Unexpected type picker');
+        el('create-error').querySelector('button').click();
+        const existing = el('contact-select').value;
+        el('add').click();
+        el('first').value = 'Ana';
+        el('last').value = 'Ruiz';
+        el('phone').value = '6641234568';
         el('save').click();
         await tick();
         const selection = el('contact-select').value;
@@ -52,7 +62,7 @@ def test_quote_contact_search_create_conflict_and_permissions():
         closeCommerceQuoteModal();
         currentUser = {...user, role:'OPERATIONS_OFFICER'};
         applyShellMode(false,currentUser);
-        return {actions, options, conflict, selection, draft,
+        return {actions, options, conflict, existing, selection, draft,
             search:calls.some(s => s.includes('page=2&') && s.includes('search=Ana')),
             restricted:hidden('dash-new-quote')};
     })()
@@ -61,5 +71,6 @@ def test_quote_contact_search_create_conflict_and_permissions():
     assert result["options"] == ["", "customer:3", "lead:3", "customer:106"]
     assert result["search"] and result["restricted"]
     assert "ya existe" in result["conflict"]
-    assert result["selection"] == "customer:107"
+    assert result["existing"] == "customer:107"
+    assert result["selection"] == "lead:108"
     assert result["draft"] == ["Revisión", True, "250"]

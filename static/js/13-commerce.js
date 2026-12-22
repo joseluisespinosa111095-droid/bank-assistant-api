@@ -305,10 +305,7 @@
 
         tbody.innerHTML = items.map(q => {
             const meta = STATUS_META[q.status] || { label: q.status, badge: 'bg-slate-100 text-slate-600 border-slate-200' };
-            const isCustomer = q.contact_type === 'customer';
-            const contactBadge = isCustomer
-                ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">Cliente</span>'
-                : '<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Prospecto</span>';
+            const contactBadge = '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">Cliente</span>';
 
             const lineCount = Array.isArray(q.items) ? q.items.length : 0;
             const lineLabel = lineCount === 1 ? '1 concepto' : `${lineCount} conceptos`;
@@ -354,7 +351,7 @@
                             ${isOpen && canWrite && NuraSales.canCollect() ? `
                             <button type="button" onclick="openCommerceStatusModal(${Number(q.id)}, true)" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">Registrar venta</button>` : ''}
                             ${q.status === 'closed_won' && (q.sale_id || NuraSales.canCollect() || !q.converted_customer_id && q.lead_id && canWrite) ? `
-                            <button type="button" onclick="NuraSales.start(${Number(q.id)})" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">${q.sale_id ? 'Ver venta' : q.lead_id && !q.converted_customer_id ? 'Convertir a cliente' : 'Registrar venta'}</button>` : ''}
+                            <button type="button" onclick="NuraSales.start(${Number(q.id)})" class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">${q.sale_id ? 'Ver venta' : q.lead_id && !q.converted_customer_id ? 'Completar expediente' : 'Registrar venta'}</button>` : ''}
                             ${q.status !== 'closed_lost' ? `<button type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-brand-700" onclick="Activation.book(${Number(q.id)})">Agendar cita</button>` : ''}
                             <a download href="/api/commerce/quotes/${Number(q.id)}/pdf" class="rounded-lg border border-slate-200 bg-white text-brand-600 px-3 py-2 text-xs font-semibold">Descargar PDF</a>
                             <button type="button" onclick="NuraSales.pdf('quotes',${Number(q.id)})" class="rounded-lg border border-slate-200 bg-white text-brand-600 px-3 py-2 text-xs font-semibold">Compartir PDF</button>
@@ -384,7 +381,7 @@
             ? quoteOrId
             : commState.quotesById.get(Number(quoteOrId));
         if (!quote) return '';
-        const contactTypeLabel = quote.contact_type === 'customer' ? 'Cliente' : 'Prospecto';
+        const contactTypeLabel = 'Cliente';
         const lines = Array.isArray(quote.items) ? quote.items : [];
 
         const rowsHtml = lines.map((ln, idx) => `
@@ -865,7 +862,7 @@
         const modal = document.getElementById('commerce-won-convert-modal');
         if (!modal || !leadId) return;
         wonConvertState.leadId = Number(leadId);
-        wonConvertState.contactName = contactName || `Prospecto #${leadId}`;
+        wonConvertState.contactName = contactName || `Cliente #${leadId}`;
         wonConvertState.quoteNumber = quoteNumber || '';
         wonConvertState.busy = false;
 
@@ -881,7 +878,7 @@
         const btn = document.getElementById('cwc-confirm-btn');
         if (btn) {
             btn.disabled = false;
-            btn.innerText = 'Convertir prospecto a Cliente';
+            btn.innerText = 'Completar expediente';
         }
         modal.classList.remove('hidden');
     }
@@ -898,7 +895,7 @@
 
         wonConvertState.busy = true;
         try {
-            await NuraUI.withButtonLoading(btn, 'Convirtiendo...', async () => {
+            await NuraUI.withButtonLoading(btn, 'Guardando...', async () => {
                 try {
                     const res = await fetch(`/api/leads/${Number(wonConvertState.leadId)}/convert`, {
                         method: 'POST',
@@ -914,7 +911,7 @@
                     const custCode = data?.customer?.customer_number || '';
                     if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
                         NuraUI.toast(
-                            `Prospecto convertido a Cliente${custCode ? ` (${custCode})` : ''}.`,
+                            `Expediente completado${custCode ? ` (${custCode})` : ''}.`,
                             { type: 'success' }
                         );
                     }
@@ -925,7 +922,7 @@
                     if (typeof loadDashboardSummary === 'function') loadDashboardSummary();
                 } catch (err) {
                     if (errBox) {
-                        errBox.innerText = err.message || 'No se pudo convertir el prospecto a Cliente.';
+                        errBox.innerText = err.message || 'No se pudo completar el expediente.';
                         errBox.classList.remove('hidden');
                     }
                 }
@@ -989,32 +986,22 @@
             ? text.replace(/\D/g, '').replace(/^521?(?=\d{10}$)/, '') : text;
     }
 
-    async function contactPage(kind, term, page) {
-        const params = new URLSearchParams({page, page_size: 25, search: term});
-        if (kind === 'customer') params.set('status', 'ACTIVE');
-        const res = await fetch('/api/' + (kind === 'customer' ? 'customers' : 'leads') + '?' + params);
-        if (!res.ok) throw new Error('No se pudieron consultar los contactos.');
-        const data = await res.json();
-        return {items: data.items.filter(r => eligible(kind, r)), more: page * 25 < data.total};
-    }
-
     async function searchContacts(page = 1, preferred = null) {
         clearTimeout(contactTimer);
         const seq = ++commState.contactLoadSeq;
         const select = cq('contact-select');
-        const term = searchTerm(cq('search').value);
-        if (page === 1) select.replaceChildren(new Option('Selecciona un contacto', ''));
+        const term = cq('search').value.trim();
+        if (page === 1) select.replaceChildren(new Option('Selecciona un cliente', ''));
         cq('more').textContent = 'Ver más resultados';
         cq('more').classList.add('hidden');
         cq('results').textContent = 'Buscando…';
         try {
-            const kinds = ['customer', 'lead'];
-            const pages = await Promise.all(kinds.map(kind => contactPage(kind, term, page)));
+            const result = await Directory.activeContacts(term, page, 25);
             if (seq !== commState.contactLoadSeq) return;
-            pages.forEach((result, i) => result.items.forEach(record => {
-                select.add(contactOption(kinds[i], record));
-            }));
-            cq('more').classList.toggle('hidden', !pages.some(p => p.more));
+            for (const item of result.items) {
+                select.add(new Option(item.name, item.contact_type + ':' + item.id));
+            }
+            cq('more').classList.toggle('hidden', !result.more);
             cq('more').onclick = () => searchContacts(page + 1);
             cq('results').textContent = select.length > 1 ? '' : 'Sin coincidencias activas en esta página.';
             if (preferred) {
@@ -1025,7 +1012,7 @@
                     const record = res.ok && await res.json();
                     if (seq !== commState.contactLoadSeq || select.value) return;
                     if (!eligible(kind, record)) {
-                        cq('results').textContent = 'Selecciona otro contacto activo.';
+                        cq('results').textContent = 'Selecciona otro cliente activo.';
                         return;
                     }
                     select.add(contactOption(kind, record));
@@ -1035,7 +1022,7 @@
             }
         } catch {
             if (seq !== commState.contactLoadSeq) return;
-            cq('results').textContent = 'No se pudieron cargar los contactos.';
+            cq('results').textContent = 'No se pudieron cargar los clientes.';
             cq('more').textContent = 'Reintentar';
             cq('more').classList.remove('hidden');
             cq('more').onclick = () => searchContacts(page, preferred);
@@ -1051,6 +1038,19 @@
         cq('create-error').textContent = '';
     }
 
+    function selectSavedContact(option, message) {
+        clearTimeout(contactTimer);
+        ++commState.contactLoadSeq;
+        cq('search').value = '';
+        cq('contact-select').replaceChildren(option);
+        option.selected = true;
+        cq('more').classList.add('hidden');
+        cq('results').textContent = message;
+        showContactEditor(false);
+        for (const input of cq('create').querySelectorAll('input')) input.value = '';
+        cq('contact-select').focus();
+    }
+
     async function saveQuoteContact() {
         if (!_canWriteCommerce() || cq('create').disabled) return;
         for (const input of cq('create').querySelectorAll('input')) {
@@ -1058,7 +1058,7 @@
             if (!input.reportValidity()) return;
         }
         const session = quoteSession;
-        const kind = cq('type').value;
+        const kind = 'lead';
         const payload = {first_name: cq('first').value, last_name: cq('last').value,
             phone_primary: cq('phone').value, email: cq('email').value || null};
         const phone = searchTerm(payload.phone_primary);
@@ -1069,44 +1069,44 @@
         cq('create').disabled = true;
         cq('create-error').textContent = 'Guardando…';
         try {
-            // The customer endpoint checks customer phones only. Avoid copying an open lead.
-            if (kind === 'customer') {
-                const leads = await contactPage('lead', phone, 1);
-                if (session !== quoteSession) return;
-                if (leads.items.some(r => searchTerm(r.phone_primary || '') === phone)) {
-                    throw new Error('Ya existe un prospecto con ese teléfono. Vuelve a buscar para usarlo.');
-                }
-            }
-            const res = await fetch(kind === 'customer' ? '/api/customers' : '/api/leads', {
+            const res = await fetch('/api/leads', {
                 method: 'POST', credentials: 'same-origin', headers: _headersJson(true),
                 body: JSON.stringify(payload),
             });
             const record = await res.json();
             if (session !== quoteSession) return;
-            if (res.status === 409) throw new Error('El teléfono o correo ya existe. Vuelve a buscar para usar el contacto.');
+            if (res.status === 409) {
+                if (record.detail?.inactive) throw new Error('Este teléfono pertenece a un cliente inactivo. Revisa su ficha en Clientes.');
+                const match = record.detail?.existing_contact;
+                if (!match) throw new Error('El teléfono o correo ya existe. Vuelve a buscar al cliente.');
+                cq('create').disabled = false;
+                const alert = cq('create-error');
+                alert.textContent = 'Este teléfono ya existe. ';
+                const use = document.createElement('button');
+                use.type = 'button';
+                use.className = 'font-semibold text-brand-700 underline';
+                use.textContent = 'Usar a ' + match.name + ' · ' + match.code;
+                const original = cq('phone').value;
+                use.onclick = () => {
+                    if (session !== quoteSession || cq('phone').value !== original) return;
+                    selectSavedContact(new Option([match.name,match.phone,match.code].filter(Boolean).join(' · '),
+                        match.contact_type + ':' + match.id), 'Cliente seleccionado.');
+                };
+                alert.append(use);
+                return;
+            }
             if (!res.ok || !record.id) throw new Error('No se pudo guardar. Revisa los datos y tus permisos.');
-            clearTimeout(contactTimer);
-            ++commState.contactLoadSeq;
-            cq('search').value = '';
-            const option = contactOption(kind, record);
-            cq('contact-select').replaceChildren(option);
-            option.selected = true;
-            cq('more').classList.add('hidden');
-            cq('results').textContent = 'Contacto guardado y seleccionado.';
-            showContactEditor(false);
-            for (const input of cq('create').querySelectorAll('input')) input.value = '';
-            cq('contact-select').focus();
+            selectSavedContact(contactOption(kind, record), 'Cliente guardado y seleccionado.');
         } catch (err) {
             if (session !== quoteSession) return;
             cq('create').disabled = false;
             cq('create-error').textContent = err instanceof TypeError || err instanceof SyntaxError
-                ? 'No se pudo confirmar el alta. Busca el contacto antes de volver a intentarlo.' : err.message;
+                ? 'No se pudo confirmar el alta. Busca al cliente antes de volver a intentarlo.' : err.message;
         }
     }
 
     function setupQuoteContacts(kind, id) {
         showContactEditor(false);
-        cq('type').value = kind;
         cq('add').classList.toggle('hidden', !_canWriteCommerce());
         cq('add').onclick = () => {
             showContactEditor(true);
@@ -1120,6 +1120,7 @@
             searchContacts();
             cq('search').focus();
         };
+        cq('create').oninput = () => { cq('create-error').textContent = ''; };
         cq('save').onclick = saveQuoteContact;
         cq('search').oninput = () => {
             clearTimeout(contactTimer);
@@ -1505,7 +1506,7 @@
         const convert = quote.lead_id && !quote.converted_customer_id;
         info.hidden = !sale;
         info.textContent = 'Al continuar, la cotización quedará ganada aunque canceles el cobro. ' +
-            (convert ? 'Primero tendrás que convertir el prospecto en cliente. ' : '') +
+            (convert ? 'Primero tendrás que completar el expediente del cliente. ' : '') +
             'El pago se confirma por separado.';
         document.getElementById('commerce-status-modal-title').textContent = sale ? 'Registrar venta' : 'Estatus y notas';
         document.getElementById('cs-submit-btn').textContent = sale ? 'Marcar ganada y continuar' : 'Guardar cambios';

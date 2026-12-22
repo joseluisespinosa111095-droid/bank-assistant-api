@@ -1,5 +1,4 @@
-/* NURA 360: keep legacy workspaces accessible from the directory. */
-.directory-ready :is(#btn-leads,#side-btn-leads,#top-btn-new-lead,#home-lead),
+/* NURA 360 */
 .directory-ready:has(#tab-directory.active) #top-btn-new-customer {display:none!important}
 #directory-search:not([hidden]) {display:flex;align-items:center;gap:10px;padding:10px 16px;background:#f5f8fc;border:1px solid #dce5ef;border-radius:12px;color:#49617c;font-size:14px;font-weight:500;min-height:42px}
 #directory-search span {min-width:135px;text-align:left}
@@ -86,3 +85,23 @@
     .d360 .d-actions :is(a,button) {padding:6px 3px;font-size:13px}
     .d360 .d-line {padding:9px 0}
 }
+
+#directory-storage, #directory-tools[hidden], #dir-panel[hidden] {display:none!important}
+#directory-tools {margin-top:16px;min-width:0;overflow-wrap:anywhere}
+#directory-tools #customer-detail-view > :first-child,
+#directory-tools #customer-detail-view > [role=tablist],
+#directory-tools #lead-detail-view > :first-child > :first-child,
+#directory-tools :is(#btn-lead-create-quote,#btn-lead-edit),
+#directory-tools #lead-detail-view button[onclick="openLeadInteractionModal()"]:not(#btn-lead-log-call) {display:none!important}
+#directory-tools #lead-detail-actions {gap:10px;flex-wrap:wrap}
+#directory-tools #lead-detail-actions button {min-height:44px}
+#directory-tools .fintech-card {min-width:0}
+.d360 .d-tabs {flex-wrap:wrap;column-gap:18px}
+.d360 .d-tabs [aria-pressed=true] {font-weight:700}
+@media(max-width:600px) {
+  #tab-leads #leads-master-view [role=tablist] {width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #tab-leads #leads-master-view [role=tab] {white-space:normal;padding:8px 4px}
+  #directory-tools #lead-detail-actions button {flex:1 1 130px;white-space:normal}
+  .d360 .d-tabs {justify-content:flex-start;column-gap:14px}
+}
+#directory-tools [id^=ctab-panel-].hidden, #directory-tools #lead-detail-actions .hidden {display:none!important}

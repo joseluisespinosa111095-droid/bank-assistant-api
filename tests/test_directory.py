@@ -1,6 +1,6 @@
 from tests.test_commerce_delivery1 import d1_env, d1_template_db, _login
 from tests.test_commerce_sales import accepted
-from models import LeadModel
+from models import CustomerModel, LeadModel
 
 BASE = "/api/directory"
 
@@ -53,3 +53,30 @@ def test_core_and_commerce(d1_env):
     assert data["quotes"][0]["cents"] == data["sales"][0]["total"] == 150001
     assert data["sales"][0]["balance"] == 0
     assert "PRIVADO" not in str(data["quotes"])
+
+
+def test_active_directory_filters_before_paging_and_respects_tenant(d1_env):
+    c, h = _login("ventas@tallernorte.mx")
+    other, _ = _login("ventas@clinicasur.mx")
+    for n in (1, 2):
+        r = c.post("/api/leads", headers=h, json=dict(first_name="Alba", last_name="Luna",
+                                                     phone_primary=f"559123450{n}"))
+        assert r.status_code == 200
+    with d1_env["SessionLocal"]() as db:
+        db.get(LeadModel, r.json()["id"]).stage = "LOST"
+        db.commit()
+    assert c.get(BASE).json()["total"] == 3
+    pages = [c.get(BASE, params={"page_size": 1, "page": i, "active_only": True}).json()
+             for i in (1, 2)]
+    assert all(p["total"] == 2 for p in pages)
+    assert {p["items"][0]["kind"] for p in pages} == {"lead", "customer"}
+    assert c.get(BASE+"?active_only=true&search=5591234502").json()["total"] == 0
+    assert other.get(BASE+"?active_only=true").json()["total"] == 0
+
+    with d1_env["SessionLocal"]() as db:
+        db.get(CustomerModel, d1_env["cust_a_id"]).status = "INACTIVE"
+        db.commit()
+    assert c.get(BASE+"?active_only=true").json()["total"] == 1
+    conflict = c.post("/api/leads", headers=h, json=dict(first_name="Ana", last_name="Luna",
+                                                         phone_primary="5544332211"))
+    assert conflict.status_code == 409 and conflict.json()["detail"]["inactive"]

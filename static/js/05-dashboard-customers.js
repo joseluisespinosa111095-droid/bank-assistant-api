@@ -490,8 +490,8 @@ async function loadDashboardSummary() {
                         isEsCust ? 'Sin clientes registrados' : 'No customers found',
                         {
                             subtitle: isEsCust
-                                ? 'Haz clic en "+ Nuevo Cliente" o convierte un prospecto.'
-                                : 'Click "+ New Customer" or convert a qualified Lead.',
+                                ? 'Crea un expediente o complétalo desde una oportunidad.'
+                                : 'Create a record or complete one from an opportunity.',
                             icon: 'users'
                         }
                     );
@@ -499,7 +499,7 @@ async function loadDashboardSummary() {
                     data.items.forEach(c => {
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/90 transition cursor-pointer';
-                        tr.onclick = () => openCustomerDetail(c.id);
+                        tr.onclick = () => Directory.open('customer',c.id,'personal');
 
                         const statusBadgeClass = c.status === 'ACTIVE'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -563,7 +563,7 @@ async function loadDashboardSummary() {
             return styles[status] || 'bg-slate-100 text-slate-700 border-slate-200';
         }
 
-        async function openCustomerDetail(customerId) {
+        async function openCustomerDetail(customerId, valid = () => true, key = null) {
             try {
                 const res = await fetch(`/api/customers/${customerId}`);
                 if (res.status === 401) {
@@ -575,6 +575,7 @@ async function loadDashboardSummary() {
                 }
                 if (!res.ok) throw new Error("Could not load customer profile");
                 const c = await res.json();
+                if (!valid() || Number(c.id)!==Number(customerId)) return false;
                 currentSelectedCustomer = c;
 
                 document.getElementById('detail-cust-number-crumb').innerText = c.customer_number;
@@ -680,7 +681,7 @@ async function loadDashboardSummary() {
                 }
 
                 // Populate Lending Tabs B & C ONLY when LENDING module is enabled (zero /api/loans calls for CORE-only)
-                if (hasLending) {
+                if (hasLending && (!key || ['loans','summary'].includes(key))) {
                     let lendingSummary = null;
                     try {
                         const lendRes = await fetch(`/api/loans/customers/${customerId}/summary`);
@@ -689,6 +690,8 @@ async function loadDashboardSummary() {
                         }
                     } catch (_) {}
 
+                    if (!valid()) return false;
+                    if (key && !lendingSummary) throw Error('No se pudo cargar el financiamiento.');
                     const cs = (lendingSummary && lendingSummary.credit_summary && typeof lendingSummary.credit_summary === 'object')
                         ? lendingSummary.credit_summary
                         : {};
@@ -793,14 +796,18 @@ async function loadDashboardSummary() {
                 }
 
                 // Populate Broker Tab ONLY when BROKER module is enabled (zero /api/broker calls without BROKER)
-                if (hasBroker && typeof loadCustomerBrokerSummary === 'function') {
-                    await loadCustomerBrokerSummary(customerId);
+                if (hasBroker && typeof loadCustomerBrokerSummary === 'function' && (!key || key==='broker')) {
+                    const result = await loadCustomerBrokerSummary(customerId,valid);
+                    if (!valid() || result===false) return false;
                 }
 
-                document.getElementById('customers-master-view').classList.add('hidden');
+                if (!valid()) return false;
                 document.getElementById('customer-detail-view').classList.remove('hidden');
-                switchCustomerProfileTab('personal');
-                await loadCustomerInteractions(customerId);
+                if (!key) {
+                    switchCustomerProfileTab('personal');
+                    await loadCustomerInteractions(customerId);
+                }
+                return valid();
             } catch (err) {
                 NuraUI.toast(err.message, { type: 'error' });
             }
@@ -1057,8 +1064,7 @@ async function loadDashboardSummary() {
                         return;
                     }
                     await loadCustomers(currentCustomersPage);
-                    switchTab('customers');
-                    await openCustomerDetail(data.id);
+                    await Directory.open('customer',data.id,'personal');
                     if (isEdit) {
                         NuraUI.toast(isEs ? 'Cliente actualizado' : 'Customer updated', { type: 'success' });
                     }
