@@ -128,6 +128,6 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
                                cents=int(x.total_amount * 100)) for x in quotes]
         if cid:
             sales = list_sales(db, tenant, customer_id=cid)
-            data["sales"] = [{k: sale[k] for k in ("id", "number", "at", "total", "balance", "quote", "quote_id")}
+            data["sales"] = [{k: sale[k] for k in ("id", "number", "at", "total", "balance", "quote", "quote_id", "lines")}
                              for sale in sales]
     return data

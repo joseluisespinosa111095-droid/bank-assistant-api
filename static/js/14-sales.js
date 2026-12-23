@@ -102,13 +102,14 @@ window.NuraSales = (() => {
                     : scope === 'pending' ? s.balance > 0 : true).sort((a,b)=>Number(!a.balance)-Number(!b.balance));
                 show(scope === 'overdue' ? 'Ventas con mensualidades vencidas' : scope === 'pending' ? 'Ventas con saldo' : 'Ventas y abonos',card(muted(scope === 'overdue' ? 'Saldo total de estas ventas, incluidas cuotas futuras' : 'Por cobrar en ventas comerciales')+
                     `<p class="sale-total">${money(items.reduce((sum,s)=>sum+s.balance,0))}</p>`)+
+                    (canCollect()?btn('new-sale','+ Nueva venta','',true):'')+
                     '<input type="search" id="sale-search" aria-label="Buscar venta" placeholder="Cliente, venta o cotización">'+
                     '<div class="sale-stack" id="sale-results"></div>');
                 const search = el('sale-search');
                 const filter = () => {
-                    const found = items.filter(x=>[x.customer,x.number,x.quote].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+                    const found = items.filter(x=>[x.customer,x.number,x.quote,...(x.lines||[]).map(l=>l.description)].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
                     el('sale-results').innerHTML = found.map(salesCard).join('') || muted(items.length
-                        ? 'Sin coincidencias.' : scope !== 'all' ? 'No hay ventas en esta categoría.' : 'Marca una cotización como ganada y elige Registrar venta.');
+                        ? 'Sin coincidencias.' : scope !== 'all' ? 'No hay ventas en esta categoría.' : 'Todavía no hay ventas.');
                 };
                 search.oninput = filter;
                 filter();
@@ -139,21 +140,150 @@ window.NuraSales = (() => {
     }
     const amountField = (label, value) => `<label>${label} (MXN)<input type="text" name="amount" required inputmode="decimal" value="${value}" placeholder="0.00"></label>`;
     const submit = label => `<button class="sale-primary" type="submit">${label}</button>`;
+    function direct(person=null, previous=null) {
+        if (!canCollect() || !hasModule('COMMERCE') || busy) return;
+        selected=null;
+        const writable=['OWNER_ADMIN','CREDIT_ADVISOR'].includes(currentUser.role);
+        if (!person) {
+            const token=show('Nueva venta',
+                '<label>Buscar cliente<input id="ds-search" type="search" placeholder="Nombre, teléfono o folio"></label>'+
+                '<div class="sale-stack" id="ds-people" aria-live="polite"></div>'+
+                (writable?btn('new-person','+ Nuevo cliente'):'')+btn('public','Público general · Pago completo'));
+            const search=el('ds-search'), results=el('ds-people');
+            let seq=0, timer;
+            search.oninput=()=>{
+                clearTimeout(timer);
+                const n=++seq;
+                results.replaceChildren();
+                if (!search.value.trim()) return;
+                timer=setTimeout(async()=>{
+                    try {
+                        const data=await Directory.activeContacts(search.value,1,12);
+                        if (revision!==token || n!==seq) return;
+                        results.innerHTML=data.items.map((x,i)=>btn('buyer',x.name,i)).join('') ||
+                            muted('Sin coincidencias. Prueba otro nombre o teléfono.');
+                        results.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+                            const x=data.items[Number(b.dataset.id)];
+                            direct({kind:x.contact_type,id:x.id,name:x.name});
+                        });
+                    } catch { if (revision===token && n===seq) fail('No se pudo buscar al cliente.'); }
+                },200);
+            };
+            body.querySelector('[data-action=public]').onclick=()=>direct({kind:'public',id:null,name:'Público general'});
+            const create=body.querySelector('[data-action=new-person]');
+            if (create) create.onclick=()=>{close();Directory.create(person=>direct(person));};
+            search.focus();
+            return;
+        }
+        if (person.kind==='lead') {
+            show('Completar expediente',card(esc(person.name))+muted(writable
+                ? 'Para vender a este cliente primero se guardará su expediente. Este paso no registra ningún cobro.'
+                : 'Pide a un administrador que complete el expediente antes de vender.')+
+                (writable?btn('convert','Completar expediente y continuar','',true):'')+btn('new-sale','Volver'));
+            if (writable) body.querySelector('[data-action=convert]').onclick=async e=>{
+                const token=revision;
+                e.currentTarget.disabled=true;
+                try {
+                    const res=await fetch('/api/leads/'+Number(person.id)+'/convert',{method:'POST',
+                        headers:{'Content-Type':'application/json','X-CSRF-Token':getCookie('csrf_token')},body:'{}'});
+                    const data=await res.json();
+                    if (revision!==token) return;
+                    if (!res.ok || !data.customer?.id) throw Error();
+                    Directory.refreshProfile();
+                    direct({...person,kind:'customer',id:data.customer.id});
+                } catch { if (revision===token) fail('Revisa el expediente antes de continuar.'); }
+            };
+            return;
+        }
+        const initial=previous?.lines?.map(x=>({description:x.description,quantity100:x.quantity100,
+            price:x.price,discount:0,item_id:null})) || [];
+        editLines(person,initial,previous?.number);
+    }
+
+    function editLines(person,lines,source) {
+        const token=show('Nueva venta',row('<strong>'+esc(person.name)+'</strong>',btn('new-sale','Cambiar cliente'))+
+            (source?muted('Borrador de '+source+' con precios originales y sin descuentos. Revisa los importes.'):'')+
+            '<form id="ds-form"><label>Catálogo<select id="ds-catalog"><option value="">Cargando…</option></select></label>'+
+            '<div id="ds-lines" class="sale-stack"></div>'+btn('manual','+ Concepto manual')+
+            '<p class="sale-total" id="ds-total" aria-live="polite"></p>'+submit('Continuar al cobro')+'</form>');
+        const form=el('ds-form'), list=el('ds-lines'), select=el('ds-catalog');
+        function calculate(){
+            let total=0, valid=true;
+            const result=[...list.children].map(node=>{
+                const value=k=>node.querySelector('[name='+k+']').value.trim();
+                const quantity100=cents(value('qty')),price=cents(value('price')),discount=cents(value('discount'));
+                const subtotal=Number.isSafeInteger(quantity100) && Number.isSafeInteger(price)
+                    ? Number((BigInt(quantity100)*BigInt(price)+50n)/100n)-discount : NaN;
+                const ok=quantity100>0 && subtotal>=0 && subtotal<=999999999999;
+                node.querySelector('output').textContent=ok?money(subtotal):'Revisa cantidad, precio y descuento';
+                total+=subtotal;
+                valid=valid && ok && !!value('description');
+                return {item_id:Number(node.dataset.item)||null,description:value('description'),quantity100,price,discount};
+            });
+            el('ds-total').textContent=Number.isSafeInteger(total)&&total>=0?'Total '+money(total):'Revisa los importes';
+            return {total,lines:result,valid:valid && total>0 && total<=999999999999};
+        }
+        function add(x={}){
+            if (list.children.length>=100) return fail('Máximo 100 conceptos por venta.');
+            const node=document.createElement('fieldset');
+            node.className='sale-card';
+            node.dataset.item=x.item_id||'';
+            const field=(key,label,v)=>`<label>${label}<input name="${key}" inputmode="decimal" required value="${(v/100).toFixed(2)}"></label>`;
+            node.innerHTML=`<label>Producto o servicio<input name="description" maxlength="255" required value="${esc(x.description)}"></label>`+
+                '<div class="ds-fields">'+field('qty','Cantidad',x.quantity100??100)+field('price','Precio MXN',x.price??0)+
+                field('discount','Descuento MXN',x.discount??0)+'</div>'+row('<output></output>',btn('remove','Quitar'));
+            node.querySelector('button').onclick=()=>{node.remove();calculate();};
+            list.append(node);
+            calculate();
+        }
+        lines.forEach(add);
+        if (!lines.length) add();
+        form.oninput=calculate;
+        form.querySelector('[data-action=manual]').onclick=()=>{add();list.lastChild.querySelector('input').focus();};
+        request('items').then(data=>{
+            if (token!==revision) return;
+            const items=data.items.filter(x=>x.is_active!==false);
+            select.innerHTML='<option value="">'+(items.length?'Agregar del catálogo…':'Sin productos disponibles')+'</option>'+
+                items.map((x,i)=>`<option value="${i}">${esc(x.name)} · ${money(Math.round(x.unit_price*100))}</option>`).join('');
+            select.onchange=()=>{
+                if (!select.value) return;
+                const x=items[Number(select.value)];
+                const last=list.lastElementChild;
+                if (last && !last.querySelector('[name=description]').value.trim() &&
+                    !Number(last.querySelector('[name=price]').value)) last.remove();
+                add({item_id:x.id,description:x.name,price:Math.round(x.unit_price*100)});
+                select.value='';
+            };
+        }).catch(()=>{select.innerHTML='<option>Catálogo no disponible</option>';});
+        form.onsubmit=e=>{
+            e.preventDefault();
+            const data=calculate();
+            if (!data.valid) return fail('Revisa los conceptos y el total. El descuento es por renglón.');
+            checkout({contact_name:person.name,quote_number:'Venta directa',items:data.lines,
+                total_amount_decimal:(data.total/100).toFixed(2),direct:true,person,source},person.id);
+        };
+    }
+
+    function repeat(sale) {
+        if (!sale?.lines?.length) return;
+        direct({kind:sale.customer_id?'customer':'public',id:sale.customer_id,name:sale.customer},sale);
+    }
     function checkout(q,customer) {
         const total = cents(q.total_amount_decimal);
         if (!(total>0)) throw Error('La cotización debe tener un total positivo.');
         show('Registrar venta',card(`<strong>${esc(q.contact_name)} · ${esc(q.quote_number)}</strong>`+
             `<div class="sale-total">${money(total)}</div>`+muted(q.items.map(x=>x.description).join(' · ')))+
             `<form id="sale-form">
-            <label>Tipo de cobro<select name="mode"><option value="full">Pago completo</option><option value="plan">Anticipo y pagos sin intereses</option></select></label>
+            <label>Tipo de cobro<select name="mode"><option value="full">Pago completo</option>${customer?'<option value="plan">Anticipo y pagos sin intereses</option>':''}</select></label>
             <div class="sale-stack" id="sale-plan" hidden>
             ${amountField('Anticipo recibido','0.00')}
             <label>Mensualidades<input name="months" type="number" min="1" max="120" value="1" required></label>
             <label>Primer vencimiento<input name="due" type="date" required></label>
             ${muted('Usa una mensualidad para cobrar el resto en una sola fecha. Puedes registrar abonos antes del vencimiento.')}
             <p id="sale-preview" aria-live="polite"></p></div>
-            ${methodField}${submit('Revisar venta')}</form>`);
+            ${methodField}${q.direct?btn('edit-lines','Editar conceptos'):''}${submit('Revisar venta')}</form>`);
         const f = el('sale-form'), fields = f.elements;
+        if (q.direct) f.querySelector('[data-action=edit-lines]').onclick=()=>editLines(q.person,q.items,q.source);
         const recalc = () => {
             const plan = fields.mode.value==='plan';
             el('sale-plan').hidden = !plan;
@@ -179,7 +309,7 @@ window.NuraSales = (() => {
             const {amount,months,summary,valid} = recalc();
             if (!valid) return fail('El anticipo debe ser menor que el total.');
             const due = months ? fields.due.value : null;
-            review('quotes/'+q.id+'/sale', {customer_id:customer,expected_total:total,amount,months,first_due:due,method:fields.method.value},
+            review(q.direct?'sales':'quotes/'+q.id+'/sale', {...(q.direct?{lines:q.items}:{}),customer_id:customer,expected_total:total,amount,months,first_due:due,method:fields.method.value},
                 q.contact_name+' · '+q.quote_number, summary ? summary+' · Primer pago '+day(due) : 'Venta de contado');
         };
     }
@@ -211,6 +341,7 @@ window.NuraSales = (() => {
             detail(sale, path.endsWith('appointment') ? 'Cita agendada. El saldo sigue igual.' :
                 path.endsWith('payments') ? 'Abono registrado.' : 'Venta registrada.');
             Directory.refreshProfile();
+            if (typeof loadDashboardSummary==='function' && el('tab-home')?.classList.contains('active')) loadDashboardSummary();
             if (path.endsWith('/sale')) loadCommerceQuotes();
             if (path.endsWith('appointment')) {
                 loadDashboardSummary();
@@ -229,9 +360,12 @@ window.NuraSales = (() => {
         selected = s;
         const next = s.schedule.find(r=>r.pending);
         show(s.number, (message?`<p class="sale-paid" role="status">${esc(message)}</p>`:'')+
-            card(row(`<strong>${esc(s.customer)}</strong>`,btn('history','Historial',s.customer_id))+
+            card(row(`<strong>${esc(s.customer)}</strong>`,s.customer_id?btn('history','Historial',s.customer_id):'')+
                 muted(s.quote+' · '+when(s.at))+`<p class="sale-total">Saldo ${money(s.balance)}</p>`+
                 muted('Total '+money(s.total)+' · Pagado '+money(s.total-s.balance)))+
+            (s.lines?.length?card(s.lines.map(x=>row(esc(x.description),'<strong>'+money(x.subtotal)+'</strong>')+
+                muted((x.quantity100/100)+' × '+money(x.price)+(x.discount?' · Descuento '+money(x.discount):''))).join('')+
+                (canCollect()?btn('repeat','Repetir venta'):'')):'')+
             (next && canCollect()?btn('payment','Registrar abono','',true):'')+
             '<h3>Recibos</h3>'+
             (s.payments.slice().reverse().map(p=>card(row(
@@ -329,6 +463,8 @@ window.NuraSales = (() => {
         if (!button || busy) return;
         const id=Number(button.dataset.id);
         switch(button.dataset.action) {
+        case 'new-sale': return direct();
+        case 'repeat': return repeat(selected);
         case 'list': return list();
         case 'sale': return list(id);
         case 'history': return history(id);
@@ -347,5 +483,5 @@ window.NuraSales = (() => {
             catch(err) { if (err.name!=='AbortError') fail('No se pudo compartir. Descarga el PDF para adjuntarlo.'); }
         }
     });
-    return {list,start,history,pdf,canCollect,collect,close,reset};
+    return {list,start,history,pdf,canCollect,collect,direct,repeat,close,reset};
 })();

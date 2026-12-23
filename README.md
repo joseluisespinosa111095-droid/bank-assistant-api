@@ -36,7 +36,7 @@ PLATFORM is an administrative context outside the assignable module catalog. FIN
 |---|---|
 | [main.py](main.py), [index.html](index.html) | Application assembly and router registration, SPA markup and authoritative script loading order |
 | [core](core), [dependencies](dependencies), [schemas](schemas) | Configuration, security, schema checks, session, permissions and request contracts |
-| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–028 |
+| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–029 |
 | [routers](routers) | HTTP endpoints. Calendar lives in leads, sales under /api/commerce |
 | [services](services), [services/external](services/external) | Domain rules, serializers, audit and provider adapters |
 | [static/css](static/css), [static/js](static/js) | app.css and real-estate.css, scripts 00–17 including 09b |
@@ -58,7 +58,7 @@ Names below are file stems. A row groups related code for navigation. It does no
 
 ### Schema and documentation precedence
 
-The single expected head is **028**. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
+The single expected head is **029**. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
 
 The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal](docs/AI_AGENT_BLUEPRINT.md) describe an earlier baseline. Keep their historical values intact. For current behavior check the registered routes, module guards, migrations and tests. Update this index and the relevant acceptance guide when these contracts change.
 
@@ -97,7 +97,7 @@ $env:MIGRATION_DATABASE_URL = $env:DATABASE_URL
 Render builds with `pip install -r requirements.txt` and starts with
 `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 10000`.
 The Render start command applies pending migrations before FastAPI runs the read-only
-schema guard. The expected Alembic revision is `028`. Merging into `main` triggers a deployment.
+schema guard. The expected Alembic revision is `029`. Merging into `main` triggers a deployment.
 Review the [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
 
 ## Tests

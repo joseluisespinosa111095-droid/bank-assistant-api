@@ -368,3 +368,59 @@ def test_calendar_attendance_retains_visit_and_offers_payment():
     })()
     """)
     assert result == dict(past=True, resolved=True, choice=True, posts=['/api/leads/calendar/disposition'])
+
+
+def test_direct_sale_draft_public_catalog_and_repeat():
+    result = _run_cdp_eval("""
+    (async()=>{
+        const get=s=>document.querySelector(s);
+        const wait=async s=>{
+            for(let i=0;i<60;i++){if(get(s))return get(s);await new Promise(r=>setTimeout(r,25));}
+            throw Error(s);
+        };
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE']};
+        NuraI18n.currentLang='es';
+        const posts=[];
+        const sale={customer_id:4,customer:'Ana',id:9,number:'VTA-9',quote:'Venta directa',
+            total:145000,balance:50000,at:'2026-11-01T12:00:00Z',
+            lines:[{description:'Limpieza',quantity100:150,price:100000,discount:5000,subtotal:145000}]};
+        window.fetch=async(url,opts={})=>{
+            if(opts.method==='POST') posts.push(url);
+            if(url==='/api/commerce/items') return Response.json({items:[{id:7,name:'Limpieza',unit_price:1800}]});
+            if(url==='/api/directory/customer/4') return Response.json({id:4,kind:'customer',name:'Ana',
+                code:'CL-4',state:'ACTIVE',activity:[],quotes:[],sales:[sale]});
+            return Response.json({items:[],total:0});
+        };
+        applyShellMode(false,currentUser);
+        NuraHome.configure(currentUser);
+        get('#home-sale').click();
+        get('[data-action=public]').click();
+        await wait('#ds-catalog option[value="0"]');
+        const catalog=get('#ds-catalog');
+        catalog.value='0';
+        catalog.dispatchEvent(new Event('change'));
+        const catalogPrice=get('#ds-lines [name=price]').value;
+        get('#ds-form').requestSubmit();
+        const fullOnly=get('#sale-form [name=mode]').options.length===1;
+        get('#sale-form').requestSubmit();
+        const review=!!get('#sale-review [data-action=confirm]');
+        NuraSales.close();
+        await Directory.open('customer',4,4);
+        const history=get('#dir-panel').textContent;
+        const totals=history.includes('Limpieza') && history.includes('Pago parcial') &&
+            history.includes('1,450') && history.includes('1,000') && history.includes('500');
+        get('[data-do=repeat0]').click();
+        const repeat=get('#ds-lines [name=price]').value==='1000.00' &&
+            get('#ds-lines [name=discount]').value==='0.00' && get('#ds-lines [name=qty]').value==='1.50';
+        get('#ds-form').requestSubmit();
+        const plan=get('#sale-form [name=mode]').options.length===2;
+        NuraSales.close();
+        get('[data-do=payment]').click();
+        get('[data-do=direct]').click();
+        const identified=get('#sales-body').textContent.includes('Ana');
+        NuraSales.close();
+        return {catalogPrice,fullOnly,review,totals,repeat,plan,identified,posts};
+    })()
+    """)
+    assert result == dict(catalogPrice='1800.00',fullOnly=True,review=True,totals=True,
+                          repeat=True,plan=True,identified=True,posts=[])

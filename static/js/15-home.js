@@ -58,6 +58,9 @@ window.NuraHome = (() => {
         label('#sidebar-commercial-nav > div:has(#side-btn-commerce) > p','Comercial','Commerce');
         label('#top-btn-new-commerce-quote span','+ Nueva cotización','+ New quote');
         label('#top-btn-new-customer span','+ Nuevo cliente','+ New customer');
+        el('home-sale').classList.toggle('module-hidden',!commerce ||
+            !['OWNER_ADMIN','CREDIT_ADVISOR','OPERATIONS_OFFICER'].includes(user.role));
+        label('#home-sale','+ Nueva venta','+ New sale');
         if (!commerce) return;
         label('#side-lending-section-label','Finanzas','Finance');
         label('#side-btn-loans-label','Cobranza','Collections');

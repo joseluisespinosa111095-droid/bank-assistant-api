@@ -17,7 +17,7 @@ from services.modules import is_module_enabled
 from services.commerce import _as_utc
 from models import LoanModel, LoanPaymentModel, BrokerCaseModel
 from services.commerce import get_commerce_quote, CommerceNotFoundError
-from services.sales import SaleError, collect, get_record, history, list_sales, local_day, register_sale
+from services.sales import SaleError, direct_sale, collect, get_record, history, list_sales, local_day, register_sale
 from services.sales_pdf import quote_pdf, receipt_pdf
 
 router = APIRouter(prefix="/api/commerce", dependencies=[Depends(require_module("COMMERCE"))])
@@ -37,6 +37,20 @@ class SaleInput(PaymentInput):
     customer_id: int = Field(gt=0, strict=True)
     months: int = Field(ge=0, le=120, strict=True)
     first_due: date | None = None
+
+
+class DirectLine(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    description: str = Field(min_length=1, max_length=255)
+    item_id: int | None = Field(default=None, gt=0, strict=True)
+    quantity100: int = Field(gt=0, le=999999999999, strict=True)
+    price: int = Field(ge=0, le=999999999999, strict=True)
+    discount: int = Field(default=0, ge=0, le=999999999999, strict=True)
+
+
+class DirectSale(SaleInput):
+    customer_id: int | None = Field(gt=0, strict=True)
+    lines: list[DirectLine] = Field(min_length=1, max_length=100)
 
 
 class Abono(PaymentInput):
@@ -69,6 +83,11 @@ def create(quote_id: int, payload: SaleInput, user: UserModel = Depends(cashier)
 @router.post("/sales/{sale_id}/payments", dependencies=[Depends(verify_csrf)])
 def pay(sale_id: int, payload: Abono, user: UserModel = Depends(cashier), db: Session = Depends(get_db)):
     return write(db, user, collect, sale_id, payload)
+
+
+@router.post("/sales", dependencies=[Depends(verify_csrf)])
+def direct(payload: DirectSale, user: UserModel = Depends(cashier), db: Session = Depends(get_db)):
+    return write(db, user, direct_sale, None, payload)
 
 
 @router.get("/sales")
@@ -158,7 +177,7 @@ def pdf_payment(payment_id: int, user: UserModel = Depends(read), db: Session = 
     try:
         pay = get_record(db, CommercePayment, user.tenant_id, payment_id)
         sale = get_record(db, CommerceSale, user.tenant_id, pay.sale_id)
-        quote = get_record(db, CommerceQuoteModel, user.tenant_id, sale.quote_id)
+        quote = get_record(db, CommerceQuoteModel, user.tenant_id, sale.quote_id) if sale.quote_id else None
     except SaleError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
-    return pdf_response(receipt_pdf(user.tenant, sale, pay, quote.quote_number), pay.number)
+    return pdf_response(receipt_pdf(user.tenant, sale, pay, quote.quote_number if quote else "Venta directa"), pay.number)

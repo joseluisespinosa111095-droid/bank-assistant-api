@@ -568,3 +568,20 @@
 .dq-info p:last-child { white-space:pre-wrap; }
 .dq-task .dq-more button { white-space:normal; min-width:0; padding:4px; }
 .dq-task .dq-more:not([open]) > :not(summary) { display:none; }
+
+/* Direct sale entry and historical purchase summary */
+.sales-home #home-heading #home-sale:not(.module-hidden) { display:inline-flex!important; align-items:center; justify-content:center; }
+.sales-home #home-heading > div:last-child:has(#home-sale:not(.module-hidden)) {display:flex}
+#sales-dialog .ds-fields { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0; }
+#sales-dialog fieldset { min-width:0; }
+#sales-dialog .ds-fields label { min-width:0; }
+#sales-dialog .sale-card, #sales-dialog .sale-row { overflow-wrap:anywhere; }
+#sales-dialog output { font-weight:700; }
+#sales-dialog .sale-row { flex-wrap:wrap; }
+.d360 .ds-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.d360 .ds-summary strong {display:block;font-size:16px}
+@media(max-width:480px) {
+    #sales-dialog .ds-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #sales-dialog .ds-fields label:last-child {grid-column:1/-1}
+    #home-sale {flex:1 1 auto}
+}

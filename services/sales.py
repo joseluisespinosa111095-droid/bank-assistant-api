@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 
 from core.utils import get_crm_timezone, next_tenant_sequence
-from models import (CommerceSale, CommercePayment, CustomerModel, LeadModel,
+from models import (CommerceItemModel, CommerceSale, CommercePayment, CustomerModel, LeadModel,
                     CommerceQuoteModel, InteractionModel, FollowUpLogModel)
 from services.audit import record_audit_event
 from models import LeadStageHistoryModel, CustomerDocumentModel
@@ -50,9 +50,9 @@ def installments(sale, paid, meetings):
 
 
 def list_sales(db, tenant, customer_id=None, sale_id=None):
-    query = db.query(CommerceSale, CustomerModel.full_legal_name, CommerceQuoteModel.quote_number).join(
+    query = db.query(CommerceSale, CustomerModel.full_legal_name, CommerceQuoteModel.quote_number).outerjoin(
         CustomerModel, (CustomerModel.id == CommerceSale.customer_id) & (CustomerModel.tenant_id == tenant)
-    ).join(CommerceQuoteModel, (CommerceQuoteModel.id == CommerceSale.quote_id) &
+    ).outerjoin(CommerceQuoteModel, (CommerceQuoteModel.id == CommerceSale.quote_id) &
            (CommerceQuoteModel.tenant_id == tenant)).filter(CommerceSale.tenant_id == tenant)
     if customer_id is not None:
         query = query.filter(CommerceSale.customer_id == customer_id)
@@ -80,7 +80,8 @@ def list_sales(db, tenant, customer_id=None, sale_id=None):
         receipts = payments[sale.id]
         paid = sum(p['amount'] for p in receipts)
         result.append(dict(id=sale.id, number=sale.number, customer_id=sale.customer_id,
-            customer=name, quote_id=sale.quote_id, quote=quote, total=sale.total, deposit=sale.deposit,
+            customer=name or "Público general", quote_id=sale.quote_id,
+            quote=quote or "Venta directa", lines=sale.lines or [], total=sale.total, deposit=sale.deposit,
             balance=sale.total-paid, payments=receipts, at=_as_utc(sale.created_at).isoformat(),
             schedule=installments(sale, paid, meetings[sale.customer_id])))
     return result
@@ -91,7 +92,7 @@ def add_payment(db, actor, sale, customer, data, previous):
     number = f"REC-{next_tenant_sequence(db, tenant, 'commerce_payments'):06d}"
     payment = CommercePayment(tenant_id=tenant, sale_id=sale.id, actor_id=actor.id,
         number=number, request_key=str(data.key), amount=data.amount, balance=previous-data.amount,
-        method=data.method, customer_name=customer.full_legal_name, created_at=datetime.now(timezone.utc))
+        method=data.method, customer_name=customer.full_legal_name if customer else "Público general", created_at=datetime.now(timezone.utc))
     db.add(payment)
     db.flush()
     record_audit_event(db, "COMMERCE_PAYMENT_RECORDED", "commerce_payment", "SUCCESS",
@@ -122,12 +123,51 @@ def register_sale(db, actor, quote_id, data):
     total = int(quote.total_amount * 100)
     if total <= 0 or data.expected_total != total or data.customer_id != cid:
         raise SaleError("Revisa el cliente y el total de la cotización.")
+    lines = [dict(description=x.description, quantity100=int(x.quantity*100),
+                  price=int(x.unit_price*100), discount=0, subtotal=int(x.subtotal*100)) for x in quote.items]
+    return save_sale(db, actor, customer, data, total, lines, quote)
+
+
+def direct_sale(db, actor, _, data):
+    tenant = actor.tenant_id
+    lines = []
+    for item in data.lines:
+        subtotal = (item.quantity100 * item.price + 50) // 100 - item.discount
+        if subtotal < 0:
+            raise SaleError("El descuento supera el importe del concepto.", 422)
+        lines.append(dict(**item.model_dump(), subtotal=subtotal))
+    total = sum(x["subtotal"] for x in lines)
+    if total != data.expected_total or not 0 < total <= 999999999999:
+        raise SaleError("Revisa el total de la venta.", 422)
+    if data.customer_id is None and data.months:
+        raise SaleError("Selecciona un cliente para dejar saldo pendiente.", 422)
+    prior = db.query(CommerceSale).filter_by(tenant_id=tenant, direct_key=str(data.key)).first()
+    if prior:
+        if (prior.customer_id, prior.lines, prior.deposit, prior.months, prior.first_due) == (
+                data.customer_id, lines, data.amount, data.months, data.first_due):
+            if not data.amount or db.query(CommercePayment.id).filter_by(tenant_id=tenant, sale_id=prior.id,
+                    request_key=str(data.key), method=data.method).first():
+                return prior.id
+        raise SaleError("Esta clave ya corresponde a otra venta.")
+    ids = {x.item_id for x in data.lines if x.item_id is not None}
+    if ids and db.query(CommerceItemModel).filter(CommerceItemModel.tenant_id==tenant,
+            CommerceItemModel.id.in_(ids), CommerceItemModel.is_active.is_(True)).count() != len(ids):
+        raise SaleError("Hay un concepto de catálogo no disponible.", 422)
+    customer = get_record(db, CustomerModel, tenant, data.customer_id, lock=True) if data.customer_id else None
+    if customer and customer.status != "ACTIVE":
+        raise SaleError("El cliente ya no está activo.")
+    return save_sale(db, actor, customer, data, total, lines)
+
+
+def save_sale(db, actor, customer, data, total, lines, quote=None):
+    tenant = actor.tenant_id
     if data.months == 0:
         if data.amount != total or data.first_due is not None:
             raise SaleError("El pago de contado debe cubrir el total.", 422)
     elif total-data.amount < data.months or not data.first_due or not local_day() <= data.first_due <= date(9989, 12, 31):
         raise SaleError("Revisa el anticipo, el número de cuotas y la primera fecha de pago.", 422)
-    sale = CommerceSale(tenant_id=tenant, quote_id=quote.id, customer_id=cid,
+    sale = CommerceSale(tenant_id=tenant, quote_id=quote.id if quote else None,
+        customer_id=customer.id if customer else None, lines=lines, direct_key=None if quote else str(data.key),
         number=f"VTA-{next_tenant_sequence(db, tenant, 'commerce_sales'):06d}",
         total=total, deposit=data.amount, months=data.months, first_due=data.first_due,
         created_at=datetime.now(timezone.utc))
@@ -136,7 +176,7 @@ def register_sale(db, actor, quote_id, data):
     if data.amount:
         add_payment(db, actor, sale, customer, data, total)
     record_audit_event(db, "COMMERCE_SALE_REGISTERED", "commerce_sale", "SUCCESS", actor=actor,
-        resource_id=sale.number, details={"quote":quote.quote_number, "total_cents":total,
+        resource_id=sale.number, details={"quote":quote.quote_number if quote else None, "total_cents":total,
         "deposit_cents":sale.deposit, "months":sale.months}, commit=False)
     return sale.id
 
