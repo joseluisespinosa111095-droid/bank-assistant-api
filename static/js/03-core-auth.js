@@ -24,7 +24,7 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'inbox', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
         const COMMERCE_TABS = new Set(['commerce','commerce-catalog','results']);
@@ -45,6 +45,7 @@
         }
 
         const SECTION_TITLES = {
+            inbox: 'Inbox',
             get home() { return t('section.home'); },
             get 'daily-queue'() { return t('section.daily-queue'); },
             get calendar() { return t('section.calendar'); },
@@ -324,6 +325,7 @@
         }
 
         function mostrarAuthView() {
+            Inbox.configure(null);
             Directory.configure(null);
             Activation.reset();
             NuraHome.configure(null);
@@ -436,6 +438,7 @@
         });
 
         function switchTab(tabId) {
+            if (tabId === "inbox" && !Inbox.allowed()) return;
             closeMobileDrawer({ restoreFocus: false });
             const platformMode = isPlatformSuperadmin(currentUser);
             if (platformMode && !PLATFORM_TABS.has(tabId)) {
@@ -466,6 +469,7 @@
             document.querySelectorAll('.side-nav-item').forEach(el => el.classList.remove('active'));
 
             targetTab.classList.add('active');
+            Inbox.navigate(tabId);
             Directory.navigate(tabId);
             Activation.navigate(tabId);
             if (returningHome && !platformMode && hasModule('COMMERCE')) loadDashboardSummary();
@@ -481,7 +485,7 @@
                 );
                 if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['inbox', 'daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + (['directory','customers'].includes(tabId) ? 'customers' : tabId))?.classList.add('active');

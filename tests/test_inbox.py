@@ -55,3 +55,55 @@ def test_templates(d1_env):
     assert c.delete(path,headers=h).status_code == 200
     assert not c.get(url).json()["items"]
 
+
+
+def test_inbox_mobile_drafts_templates_and_logout():
+    from tests.test_broker_frontend import _run_cdp_eval
+    result = _run_cdp_eval("""(async()=>{
+        const get=s=>document.querySelector(s), click=s=>get(s).click();
+        const wait=()=>new Promise(resolve=>setTimeout(resolve,60));
+        const person={id:6,kind:'customer',name:'Ana <b>Test</b>',phone:'5551234567',state:'ACTIVE'};
+        const items=[{id:12,channel:'whatsapp',name:person.name,preview:'<em>hello</em>',state:'pending',
+            updated:'2026-01-01T00:00:00Z'}];
+        const thread={...items[0],person,messages:[{id:1,direction:'incoming',body:items[0].preview,
+            author:'Equipo',created:items[0].updated}]};
+        const writes=[];
+        window.fetch=async(url,opts={})=>{
+            if(opts.method==='POST') writes.push(url);
+            return Response.json(url.endsWith('/templates')?{business:'Taller',items:[
+                {channel:'both',name:'Hola',body:'Hola {{cliente}}, {{negocio}} · {{hora}}'}]}:
+                url.endsWith('/threads/12')?thread:{items});
+        };
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE'],full_name:'Ana'};
+        NuraI18n.currentLang='es';
+        get('#auth-view').classList.add('hidden');
+        get('#app-view').classList.remove('hidden');
+        applyShellMode(false,currentUser);
+        switchTab('inbox');
+        await wait();
+        click('[data-thread]');
+        await wait();
+        const checks={
+            escape:!get('.ib-log em')&&!get('.ib-person b'),
+            actions:!!get('#ib-sale')&&!!get('#ib-quote')&&!!get('#ib-book'),
+            layout:get('.ib-frame').scrollWidth<=get('.ib-frame').clientWidth+1 && !get('.ib-side').getClientRects().length
+        };
+        click('#ib-insert');
+        const hour=get('#ib-fields input[name=hora]');
+        hour.value='10:30';
+        hour.dispatchEvent(new Event('input',{bubbles:true}));
+        get('#ib-fields').requestSubmit();
+        checks.preview=get('#ib-body').value==='Hola Ana <b>Test</b>, Taller · 10:30';
+        checks.wa=get('#ib-external').href.startsWith('https://wa.me/525551234567?');
+        click('#ib-back');
+        click('[data-thread]');
+        await wait();
+        checks.kept=get('#ib-body').value.endsWith('10:30');
+        window.confirm=()=>false;
+        click('#ib-save');
+        checks.noSend=!writes.length;
+        Inbox.configure(null);
+        checks.cleared=!get('#tab-inbox').textContent && !Inbox.allowed();
+        return checks;
+    })()""",viewport_width=390)
+    assert result and all(result.values()), result

@@ -126,6 +126,7 @@
         }
 
         function applyShellMode(platformMode, user) {
+            Inbox.configure(platformMode ? null : user);
             Directory.configure(platformMode ? null : user);
             NuraEstate.configure(platformMode ? null : user);
             if (platformMode) NuraHome.configure(null);
