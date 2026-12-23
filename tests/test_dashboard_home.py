@@ -21,6 +21,9 @@ def test_home_keeps_appointments_first_and_scopes_sales_by_module_and_role():
         select.value = 'today';
         select.dispatchEvent(new Event('change'));
         const after = panel.querySelector('.home-stats').textContent;
+        const cash = panel.querySelector('[data-home=todayReceipts]');
+        const daily = cash.getClientRects().length && cash.innerText.includes('$1,250.15')
+            && panel.innerText.split('$1,250.15').length===2;
         const first = byId('dash-today-appointments-card').compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING;
         const heading = byId('dash-main-title').textContent;
         const unique = ['top-btn-new-commerce-quote','dash-new-quote'].filter(id=>byId(id).getClientRects().length).length;
@@ -30,10 +33,11 @@ def test_home_keeps_appointments_first_and_scopes_sales_by_module_and_role():
         applyShellMode(false,{...user,role:'OPERATIONS_OFFICER',enabled_modules:['CORE','COMMERCE']});
         const restricted = ['home-client','dash-new-quote','home-broker'].every(id=>byId(id).classList.contains('module-hidden'));
         applyShellMode(false,{...user,enabled_modules:['CORE']});
-        return {first,heading,before,after,unique,retry,restricted,clear:!tasks.childElementCount && !panel.childElementCount};
+        return {first,heading,before,after,daily,unique,retry,restricted,clear:!tasks.childElementCount && !panel.childElementCount};
     })()
     """)
     assert result['first'] and result['heading'] == 'Buenos días, Ana'
-    assert '$9,500' in result['before'] and '$1,250.15' in result['after']
+    assert '$9,500' in result['before'] and '$10,000' in result['before']
+    assert result['daily'] and '$2,000' in result['after'] and '$9,500' not in result['after']
     assert result['unique'] == 1 and result['restricted'] and result['clear']
     assert 'Reintentar' in result['retry']
