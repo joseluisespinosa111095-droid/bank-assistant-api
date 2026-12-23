@@ -246,7 +246,7 @@ window.NuraSales = (() => {
     function collect(id, customerId) {
         if (!canCollect() || !hasModule('COMMERCE')) return;
         read('Registrar pago',async()=>{
-            const data = await request('sales');
+            const data = await request('sales?customer_id='+Number(customerId)+'&sale_id='+Number(id));
             return () => {
                 const sale = data.items.find(x=>x.id===id && x.customer_id===customerId);
                 if (!sale || !canCollect()) throw Error('Actualiza el perfil antes de cobrar.');

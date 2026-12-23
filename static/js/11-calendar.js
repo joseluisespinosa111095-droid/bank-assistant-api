@@ -251,10 +251,13 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             const past = Array.isArray(data.history) ? data.history : [];
-            calState.events = [...(data.events || []), ...past].sort((a,b)=>a.time.localeCompare(b.time));
-            calState.counts = data.counts || { total: calState.events.length, calls: 0, meetings: 0 };
-            calState.counts.total += past.length;
-            calState.counts.meetings += past.length;
+            const scheduled = Array.isArray(data.events) ? data.events : [];
+            calState.events = [...scheduled, ...past].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+            calState.counts = {
+                total:calState.events.length,
+                calls:scheduled.filter(e=>e.activity_type==='CALL').length,
+                meetings:calState.events.filter(e=>e.activity_type==='MEETING').length
+            };
             const nowToday = new Date();
             if (calState.year === nowToday.getFullYear() && calState.month === nowToday.getMonth() + 1) {
                 calState.todayEvents = _filterTodayEvents(calState.events);

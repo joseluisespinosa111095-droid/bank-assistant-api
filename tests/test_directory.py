@@ -52,6 +52,11 @@ def test_core_and_commerce(d1_env):
     data = c.get(f"{BASE}/customer/{d1_env['cust_a_id']}").json()
     assert data["quotes"][0]["cents"] == data["sales"][0]["total"] == 150001
     assert data["sales"][0]["balance"] == 0
+    sale = data["sales"][0]
+    assert sale["quote_id"] == data["quotes"][0]["id"]
+    query = f"/api/commerce/sales?sale_id={sale['id']}&customer_id="
+    assert len(c.get(query+str(d1_env["cust_a_id"])).json()["items"]) == 1
+    assert not c.get(query+"99999999").json()["items"]
     assert "PRIVADO" not in str(data["quotes"])
 
 
