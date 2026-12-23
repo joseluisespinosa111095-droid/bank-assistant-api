@@ -449,3 +449,45 @@ def test_direct_sale_draft_public_catalog_and_repeat():
     """)
     assert result == dict(catalogPrice='1800.00',fullOnly=True,review=True,totals=True,
                           repeat=True,plan=True,identified=True,posts=[])
+
+
+def test_catalog_page_navigation_search_and_permissions():
+    result = _run_cdp_eval("""
+    (async()=>{
+        const get=s=>document.querySelector(s);
+        const rows=()=>document.querySelectorAll('#cc-items-list article');
+        const items=[{id:1,name:'Revisión <em>preventiva</em>',unit_price:800,item_type:'service'},
+                     {id:2,name:'Cepillo',unit_price:55,item_type:'product',has_photo:true}];
+        window.fetch=async url=>Response.json({items:url==='/api/commerce/items'?items:[]});
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE']};
+        NuraI18n.currentLang='es';
+        get('#auth-view').classList.add('hidden');
+        get('#app-view').classList.remove('hidden');
+        applyShellMode(false,currentUser);
+        const link=get('#side-btn-commerce-catalog');
+        const visible=!!link.getClientRects().length;
+        link.click();
+        for(let i=0;i<60 && rows().length<2;i++) await new Promise(r=>setTimeout(r,25));
+        const page=!!get('#tab-commerce-catalog.active') && get('#commerce-catalog-modal').classList.contains('hidden');
+        const content=rows().length===2 && !get('#cc-items-list em') &&
+            rows()[0].textContent.includes('800.00 MXN') && !!get('#cc-items-list .cc-media');
+        const box=get('#cc-search');
+        box.value='revision';
+        box.dispatchEvent(new Event('input'));
+        const search=rows().length===1 && rows()[0].textContent.includes('preventiva');
+        box.value='';
+        get('#cc-filters [data-type=product]').click();
+        const filter=rows().length===1 && rows()[0].textContent.includes('Cepillo');
+        get('#cc-items-list footer button').click();
+        const editor=get('#cc-name').value==='Cepillo' && !get('#cc-preview').hidden && get('#cc-preview').src.includes('/2/photo');
+        closeCommerceCatalogModal();
+        currentUser.role='OPERATIONS_OFFICER';
+        await loadCatalogPage();
+        const readOnly=get('#cc-new').hidden && !get('#cc-items-list footer') && rows().length===2;
+        currentUser.enabled_modules=['CORE'];
+        switchTab('home');
+        switchTab('commerce-catalog');
+        return {visible,page,content,search,filter,editor,readOnly,guard:!get('#tab-commerce-catalog.active')};
+    })()
+    """)
+    assert result and all(result.values()), result

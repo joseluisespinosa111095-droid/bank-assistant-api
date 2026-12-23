@@ -1612,29 +1612,82 @@
     }
 
     // =========================================================================
-    // 4. MODAL DISCRETO: CATALOGO LIGERO
-    // =========================================================================
-    async function openCommerceCatalogModal() {
-        const modal = document.getElementById('commerce-catalog-modal');
-        if (!modal) return;
-        resetCommerceCatalogForm();
-        modal.classList.remove('hidden');
-        requestAnimationFrame(() => document.getElementById('cc-name')?.focus());
-        await loadCommerceCatalogList();
-    }
-
+    // 4. Catalog workspace. Only the add/edit form opens over the page.
+    const cc = id => document.getElementById('cc-'+id);
+    let catalogVersion=0, photoVersion=0, photoValue, kind='all';
+    const photoUrl = item => '/api/commerce/items/'+Number(item.id)+'/photo?v='+encodeURIComponent(item.updated_at||'');
     function openCommerceCatalogFromNav() {
-        if (typeof closeMobileDrawer === 'function') {
-            closeMobileDrawer({ restoreFocus: false });
-        }
-        openCommerceCatalogModal();
+        closeMobileDrawer({restoreFocus:false});
+        switchTab('commerce-catalog');
     }
-
+    function showCatalogEditor(title) {
+        if (!_canWriteCommerce() || !hasModule('COMMERCE')) return;
+        document.getElementById('commerce-catalog-modal-title').textContent=title;
+        document.getElementById('commerce-catalog-modal').classList.remove('hidden');
+        cc('name').focus();
+    }
+    function openCommerceCatalogModal() {
+        resetCommerceCatalogForm();
+        showCatalogEditor('Nuevo producto o servicio');
+    }
     function closeCommerceCatalogModal() {
-        document.getElementById('commerce-catalog-modal')?.classList.add('hidden');
+        document.getElementById('commerce-catalog-modal').classList.add('hidden');
+        resetCommerceCatalogForm();
     }
+    function preview(src) {
+        cc('preview').hidden=cc('clear').hidden=!src;
+        if (src) cc('preview').src=src;
+        else cc('preview').removeAttribute('src');
+    }
+    cc('clear').onclick=()=>{
+        ++photoVersion;
+        photoValue=null;
+        cc('file').value='';
+        preview(null);
+        cc('error').classList.add('hidden');
+        cc('submit-btn').disabled=false;
+    };
+    cc('file').onchange=async()=>{
+        const file=cc('file').files[0];
+        if (!file) return;
+        const ticket=++photoVersion;
+        cc('submit-btn').disabled=true;
+        cc('error').classList.add('hidden');
+        const url=URL.createObjectURL(file);
+        try {
+            if (file.size>12*1024*1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error();
+            const img=new Image();
+            img.src=url;
+            await img.decode();
+            if (ticket!==photoVersion) return;
+            const scale=Math.min(1,960/Math.max(img.naturalWidth,img.naturalHeight));
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+            canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+            const ctx=canvas.getContext('2d');
+            ctx.fillStyle='white';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            const data=canvas.toDataURL('image/jpeg',0.86);
+            if (!data.startsWith('data:image/jpeg;base64,')) throw Error();
+            photoValue=data.split(',')[1];
+            preview(data);
+        } catch {
+            if (ticket!==photoVersion) return;
+            cc('file').value='';
+            cc('error').textContent='No se cargó la foto. Usa JPG, PNG o WebP de hasta 12 MB.';
+            cc('error').classList.remove('hidden');
+        } finally {
+            URL.revokeObjectURL(url);
+            if (ticket===photoVersion) cc('submit-btn').disabled=false;
+        }
+    };
 
     function resetCommerceCatalogForm() {
+        ++photoVersion;
+        photoValue=undefined;
+        preview(null);
+        cc('submit-btn').disabled=false;
         commState.editingCatalogItemId = null;
         document.getElementById('cc-error')?.classList.add('hidden');
         document.getElementById('cc-form')?.reset();
@@ -1648,6 +1701,9 @@
     function editCommerceCatalogItem(itemId) {
         const item = commState.catalogItems.find(it => Number(it.id) === Number(itemId));
         if (!item) return;
+        resetCommerceCatalogForm();
+        showCatalogEditor('Editar producto o servicio');
+        if (item.has_photo) preview(photoUrl(item));
         commState.editingCatalogItemId = item.id;
         document.getElementById('cc-error')?.classList.add('hidden');
         document.getElementById('cc-name').value = item.name || '';
@@ -1660,66 +1716,82 @@
         document.getElementById('cc-name')?.focus();
     }
 
-    function focusCommerceCatalogCreate() {
-        resetCommerceCatalogForm();
-        const input = document.getElementById('cc-name');
-        if (input) {
-            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            input.focus();
-        }
+    function focusCommerceCatalogCreate() { openCommerceCatalogModal(); }
+    function renderCatalog() {
+        const fold = value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        const search=fold(cc('search').value.trim());
+        const items=commState.catalogItems.filter(it=>(kind==='all'||kind===it.item_type) &&
+            fold(it.name+' '+(it.description||'')).includes(search));
+        for (const b of cc('filters').children) b.setAttribute('aria-pressed',String(b.dataset.type===kind));
+        cc('count').textContent=items.length+' de '+commState.catalogItems.length+' en el catálogo';
+        const canWrite=_canWriteCommerce();
+        cc('items-list').innerHTML=items.map(it=>{
+            const product=it.item_type==='product';
+            const id=Number(it.id);
+            const icon=product?'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4M12 11v10M8 5l9 4':
+                'M3 12h18M12 3v18M6 6l12 12M6 18L18 6';
+            return `<article>
+                <div class="cc-media"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icon}"/></svg>
+                    ${it.has_photo?`<img loading="lazy" alt="" src="${photoUrl(it)}" onerror="this.remove()">`:''}
+                </div>
+                <div class="cc-info">
+                    <small>${product?'Producto':'Servicio'}</small>
+                    <h2>${_esc(it.name)}</h2>
+                    ${it.description?`<p>${_esc(it.description)}</p>`:''}
+                    <strong>${_fmtMXN(it.unit_price)}</strong>
+                </div>
+                ${canWrite?`<footer><button type="button" onclick="editCommerceCatalogItem(${id})">Editar</button>
+                    <button type="button" onclick="deactivateCommerceCatalogItem(${id},this)">Desactivar</button></footer>`:''}
+            </article>`;
+        }).join('') || '<p class="cc-empty">'+(commState.catalogItems.length?
+            'Sin coincidencias. Prueba otro nombre o filtro.':'Tu catálogo está vacío.'+
+            (canWrite?' Agrega tu primer producto o servicio.':''))+'</p>';
     }
-
+    function resetCatalogPage() {
+        ++catalogVersion;
+        closeCommerceCatalogModal();
+        kind='all';
+        commState.catalogItems=[];
+        cc('search').value='';
+        cc('items-list').replaceChildren();
+        cc('count').textContent='';
+        cc('new').hidden=true;
+    }
+    window.resetCatalogPage=resetCatalogPage;
+    window.loadCatalogPage=()=>{
+        resetCatalogPage();
+        cc('new').hidden=!_canWriteCommerce();
+        return loadCommerceCatalogList();
+    };
     async function loadCommerceCatalogList() {
-        const listEl = document.getElementById('cc-items-list');
-        if (listEl) listEl.innerHTML = '<p class="py-6 text-center text-xs text-slate-400">Cargando catálogo...</p>';
-        const items = await _fetchActiveCatalog();
-        _populateCatalogPicker();
-        if (!listEl) return;
-
-        const canWrite = _canWriteCommerce();
-        if (items.length === 0) {
-            listEl.innerHTML = `
-                <div class="py-8 px-4 text-center space-y-2.5">
-                    <div class="space-y-0.5">
-                        <p class="text-xs font-semibold text-slate-700">Tu catálogo aún está vacío</p>
-                        <p class="text-[11px] text-slate-400">Agrega tus productos o servicios para cotizar en 2 clics.</p>
-                    </div>
-                    ${canWrite ? `
-                    <div>
-                        <button type="button" onclick="focusCommerceCatalogCreate()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nuevo Servicio</button>
-                    </div>
-                    ` : ''}
-                </div>
-            `;
-            return;
+        const ticket=++catalogVersion;
+        cc('items-list').innerHTML='<p>Cargando catálogo…</p>';
+        cc('search').disabled=true;
+        cc('filters').inert=true;
+        try {
+            const res=await fetch('/api/commerce/items',{credentials:'same-origin',cache:'no-store'});
+            if (!res.ok) throw Error();
+            const data=await res.json();
+            if (ticket!==catalogVersion) return;
+            if (!Array.isArray(data.items)) throw Error();
+            commState.catalogItems=data.items;
+            _populateCatalogPicker();
+            cc('search').disabled=false;
+            cc('filters').inert=false;
+            renderCatalog();
+        } catch {
+            if (ticket!==catalogVersion) return;
+            cc('count').textContent='';
+            cc('items-list').innerHTML='<p class="cc-empty">No se pudo cargar el catálogo. <button type="button">Reintentar</button></p>';
+            cc('items-list').querySelector('button').onclick=loadCommerceCatalogList;
         }
-        listEl.innerHTML = items.map(it => {
-            const isProd = it.item_type === 'product';
-            const typeBadge = isProd
-                ? '<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Producto</span>'
-                : '<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Servicio</span>';
-            return `
-                <div class="py-3 px-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <p class="text-xs font-semibold text-slate-900 truncate">${_esc(it.name)}</p>
-                            ${typeBadge}
-                        </div>
-                        ${it.description ? `<p class="text-[11px] text-slate-500 truncate mt-0.5">${_esc(it.description)}</p>` : ''}
-                    </div>
-                    <div class="flex items-center gap-3 shrink-0">
-                        <span class="text-xs font-bold text-slate-900 tabular-nums">${_esc(_fmtMXN(it.unit_price))}</span>
-                        ${canWrite ? `
-                        <div class="flex items-center gap-1">
-                            <button type="button" onclick="editCommerceCatalogItem(${Number(it.id)})" class="py-1 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium transition">Editar</button>
-                            <button type="button" onclick="deactivateCommerceCatalogItem(${Number(it.id)}, this)" class="py-1 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-500 text-[11px] font-medium transition">Quitar</button>
-                        </div>
-                        ` : ''}
-                    </div>
-                </div>
-            `;
-        }).join('');
     }
+    cc('search').oninput=renderCatalog;
+    cc('filters').onclick=e=>{
+        if (!e.target.dataset.type) return;
+        kind=e.target.dataset.type;
+        renderCatalog();
+    };
 
     async function handleCommerceCatalogSubmit(e) {
         e.preventDefault();
@@ -1750,13 +1822,14 @@
                     method,
                     credentials: 'same-origin',
                     headers: _headersJson(true),
-                    body: JSON.stringify({ name, item_type, unit_price, description }),
+                    body: JSON.stringify({ name, item_type, unit_price, description, photo_base64:photoValue }),
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     throw new Error(typeof data.detail === 'string' ? data.detail : `HTTP ${res.status}`);
                 }
-                resetCommerceCatalogForm();
+                closeCommerceCatalogModal();
+                if (!isEdit) { kind='all'; cc('search').value=''; }
                 Activation.refresh();
                 await loadCommerceCatalogList();
                 NuraUI.toast(isEdit ? 'Ítem actualizado' : 'Ítem agregado al catálogo', { type: 'success' });

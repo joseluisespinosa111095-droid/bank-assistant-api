@@ -2,7 +2,7 @@
 
 NURA is a multi-tenant CRM for managing contacts, appointments and follow-ups, with optional workflows for direct credit, brokerage, sales and private real estate inventory. FastAPI serves a Tailwind CSS and vanilla JavaScript SPA. SQLAlchemy and Alembic manage the PostgreSQL data model.
 
-**Application baseline** [ebd1d58](https://github.com/joseluisespinosa111095-droid/bank-assistant-api/commit/ebd1d58b28d9ae7bd24b810dc50a8560250aeb0a) · Alembic **026** · 2026-12-17
+**Repository baseline** · 2026-12-23 · Alembic **030** · Customer 360 and visual catalog
 
 - [Six-step user journeys and mobile pilot acceptance (ES)](docs/HAPPY_PATHS.md)
 - [Private real estate operating rules (ES)](docs/REAL_ESTATE_PILOT.md)
@@ -23,6 +23,26 @@ NURA is a multi-tenant CRM for managing contacts, appointments and follow-ups, w
 
 PLATFORM is an administrative context outside the assignable module catalog. FINANCING remains unassignable. COMMERCE installments belong to sales and work independently of LENDING. Enabling REAL_ESTATE is a per-organization decision. Server-side tenant, module and role checks determine access, even when an action is hidden in the UI.
 
+### Daily workflows
+
+- **Inicio** shows appointments, tasks and commercial totals. Sales use the sale date. Receipts use each payment date in the CRM time zone, including payments on older sales. Recent CRM activity is under Resultados for commercial teams.
+- **Tu Día** groups follow-ups, upcoming collections and contacts inactive for 72 hours. Commercial installments and loan installments keep separate permissions and payment flows. WhatsApp opens an editable draft. Confirmation records a staff action and does not establish delivery.
+- **Clientes** provides global search and a unified directory. Profiles retain past appointments, team activity and, when enabled, quotes, purchases, receipts and balances. Recording attendance never posts a payment.
+- **Ventas** supports accepted quotes, direct purchases, repeat sales and partial payments. A walk-in purchase without a customer must be paid in full. Commercial payment plans require a customer.
+- **NURA IA** provides a conversational assistant. The task queue uses business rules. Automatic WhatsApp dispatch and an integrated WhatsApp inbox are outside this release.
+
+### Visual catalog
+
+Open **Catálogo** from the sidebar, Cotizaciones or Ventas. Search active products and services by name or description, then filter by type. Each entry shows its MXN price and an optional photo. Editing and deactivating an item preserve existing quotes and recorded sales.
+
+Owners, sales agents and credit advisors can manage items. Operations officers have read access. All routes require COMMERCE and use the authenticated organization. The browser accepts JPEG, PNG or WebP up to 12 MB, scales to 960 px and sends a Base64 JPEG. The server validates and re-encodes a metadata-free JPEG up to 760 px. The item list returns `has_photo` and loads images separately as needed.
+
+| Operation | Contract |
+|---|---|
+| Create | `POST /api/commerce/items` accepts optional `photo_base64` without a data URL prefix |
+| Edit | `PATCH /api/commerce/items/{id}` preserves an omitted photo, replaces a supplied photo and clears it on explicit null |
+| Read photo | `GET /api/commerce/items/{id}/photo` returns a private JPEG or 404 for missing, inactive or cross-organization items |
+
 ### Activation and results
 
 - **Owner** — after provisioning, `/api/onboarding` derives progress from business details, applicable module records and review of the daily queue. A mixed organization gets both sets of steps. Completing the guide alone does not prove a sale or a successful pilot.
@@ -36,10 +56,10 @@ PLATFORM is an administrative context outside the assignable module catalog. FIN
 |---|---|
 | [main.py](main.py), [index.html](index.html) | Application assembly and router registration, SPA markup and authoritative script loading order |
 | [core](core), [dependencies](dependencies), [schemas](schemas) | Configuration, security, schema checks, session, permissions and request contracts |
-| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–029 |
+| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–030 |
 | [routers](routers) | HTTP endpoints. Calendar lives in leads, sales under /api/commerce |
 | [services](services), [services/external](services/external) | Domain rules, serializers, audit and provider adapters |
-| [static/css](static/css), [static/js](static/js) | app.css and real-estate.css, scripts 00–17 including 09b |
+| [static/css](static/css), [static/js](static/js) | app.css and real-estate.css, directory.css, scripts 00–18 including 09b |
 | [tests](tests), [scripts](scripts), [.github/workflows](.github/workflows) | Regression tests, health and recovery checks, CI |
 
 ### Code index
@@ -49,7 +69,7 @@ Names below are file stems. A row groups related code for navigation. It does no
 | Area | Routers (.py) | Services (.py) | Browser scripts (.js) |
 |---|---|---|---|
 | Shell and administration | health, auth, admin, platform, assistant | modules, audit, external/email, external/gemini | 00-ui-kit, 02-http-i18n, 03-core-auth, 04-platform, 08-team-assistant, 09-extensions |
-| Contacts and daily work | dashboard, customers, leads, daily_queue | customer_detail, serializers_core, daily_queue | 05-dashboard-customers, 06-leads, 11-calendar, 12-daily-queue, 15-home |
+| Contacts and daily work | dashboard, directory, customers, leads, daily_queue | customer_detail, serializers_core, daily_queue | 05-dashboard-customers, 06-leads, 11-calendar, 12-daily-queue, 15-home, 18-directory |
 | Direct credit | loans | financial_engine, serializers_lending | 01-financial-engine, 07-loans-payments, 09b-lending-extensions |
 | Brokerage | broker | broker | 10-broker |
 | Quotations and sales | commerce, sales | commerce, whatsapp_helper, sales, sales_pdf | 13-commerce, 14-sales |
@@ -58,7 +78,7 @@ Names below are file stems. A row groups related code for navigation. It does no
 
 ### Schema and documentation precedence
 
-The single expected head is **029**. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
+The single expected head is **030**. Revision 030 adds a nullable, deferred JPEG column to commerce_items. Existing entries have no photo. Downgrading drops those images, so back up first. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
 
 The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal](docs/AI_AGENT_BLUEPRINT.md) describe an earlier baseline. Keep their historical values intact. For current behavior check the registered routes, module guards, migrations and tests. Update this index and the relevant acceptance guide when these contracts change.
 
@@ -97,7 +117,7 @@ $env:MIGRATION_DATABASE_URL = $env:DATABASE_URL
 Render builds with `pip install -r requirements.txt` and starts with
 `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 10000`.
 The Render start command applies pending migrations before FastAPI runs the read-only
-schema guard. The expected Alembic revision is `029`. Merging into `main` triggers a deployment.
+schema guard. The expected Alembic revision is `030`. Merging into `main` triggers a deployment.
 Review the [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
 
 ## Tests

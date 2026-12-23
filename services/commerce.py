@@ -94,12 +94,36 @@ def _parse_iso_datetime_utc(raw_value: Optional[str]) -> Optional[datetime]:
         raise CommerceValidationError(f"Invalid datetime format for next_action_at: {raw_value}") from exc
 
 
+def _catalog_photo(encoded):
+    if encoded is None:
+        return None
+    import base64
+    from io import BytesIO
+    from PIL import Image, ImageOps
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        with Image.open(BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as source:
+            if source.width * source.height > 6_000_000 or getattr(source, "is_animated", False):
+                raise ValueError()
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((760, 760), Image.Resampling.LANCZOS)
+            clean = Image.new("RGB", image.size, "white")
+            rgba = image.convert("RGBA")
+            clean.paste(rgba, mask=rgba.getchannel("A"))
+            output = BytesIO()
+            clean.save(output, format="JPEG", quality=83, optimize=True)
+            return output.getvalue()
+    except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise CommerceValidationError("Selecciona una foto válida en JPG, PNG o WebP.") from exc
+
+
 def serialize_commerce_item(item: CommerceItemModel) -> dict:
     price = _q2(item.unit_price)
     return {
         "id": item.id,
         "tenant_id": item.tenant_id,
         "name": item.name,
+        "has_photo": bool(item.has_photo),
         "item_type": item.item_type,
         "unit_price": float(price),
         "unit_price_decimal": str(price),
@@ -206,6 +230,7 @@ def create_commerce_item(
     item_type: str,
     unit_price: Decimal,
     description: Optional[str],
+    photo_base64: Optional[str] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
     clean_name = (name or "").strip()
@@ -229,6 +254,7 @@ def create_commerce_item(
         item_type=clean_type,
         unit_price=price,
         description=clean_desc,
+        photo=_catalog_photo(photo_base64),
         is_active=True,
         created_at=now_utc,
         updated_at=now_utc,
@@ -262,6 +288,7 @@ def update_commerce_item(
     item_type: Optional[str] = None,
     unit_price: Optional[Decimal] = None,
     description: Optional[str] = None,
+    photo_base64: Optional[str] = None,
     is_active: Optional[bool] = None,
     fields_set: Optional[Iterable[str]] = None,
     ip_address: Optional[str] = None,
@@ -299,6 +326,10 @@ def update_commerce_item(
             raise CommerceValidationError("unit_price must be greater than or equal to 0.")
         row.unit_price = price
         updated_fields.append("unit_price")
+
+    if "photo_base64" in provided:
+        row.photo = _catalog_photo(photo_base64)
+        updated_fields.append("photo")
 
     if "description" in provided:
         row.description = (description or "").strip() or None

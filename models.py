@@ -8,7 +8,7 @@ from sqlalchemy import (
     event, text, inspect, LargeBinary, true, false
 )
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import declarative_base, relationship, deferred
+from sqlalchemy.orm import declarative_base, relationship, deferred, column_property
 
 
 Base = declarative_base()
@@ -1383,6 +1383,8 @@ class FollowUpLogModel(Base):
 # =========================================================================
 class CommerceItemModel(Base):
     __tablename__ = "commerce_items"
+    photo = deferred(Column(LargeBinary, nullable=True))
+    has_photo = column_property(photo.expression.is_not(None))
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False, index=True)
     name = Column(String(180), nullable=False)
