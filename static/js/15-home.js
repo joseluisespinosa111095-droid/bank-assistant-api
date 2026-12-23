@@ -92,6 +92,11 @@ window.NuraHome = (() => {
         panel.replaceChildren();
     }
 
+    function openQuotes(filter) {
+        el('comm-quote-search').value='';
+        switchTab('commerce');
+        setCommerceStatusFilter(filter,cache?.data.month_start);
+    }
     const actions = {
         sales: () => NuraSales.periodReport('sales',period),
         receipts: () => NuraSales.periodReport('receipts',period),
@@ -99,8 +104,8 @@ window.NuraHome = (() => {
         late: () => NuraSales.list(null,'overdue'),
         due: () => NuraSales.list(null,'pending'),
         calls: () => { switchTab('leads'); switchLeadsSubView('call-list'); },
-        wins: () => { switchTab('commerce'); setCommerceStatusFilter('closed_won'); },
-        commerce: () => switchTab('commerce'),
+        wins: () => openQuotes('won_month'),
+        commerce: () => openQuotes('open'),
         queue: () => switchTab('daily-queue'),
         leads: () => switchTab('leads'),
         customers: () => switchTab('directory')
@@ -133,7 +138,7 @@ window.NuraHome = (() => {
             `</div><section class="fintech-card home-report"><div class="home-line"><h2>${tr('Resumen comercial','Sales overview')}</h2>
             <select class="fintech-input" aria-label="${tr('Periodo de ventas y cobros','Sales and receipts period')}">
             <option value="month">${tr('Este mes','This month')}</option><option value="today">${tr('Hoy','Today')}</option></select></div>
-            <div class="home-stats"></div><button data-home="wins">${tr('Cotizaciones aceptadas este mes','Quotes won this month')} · ${amount(Math.round(data.won_month_amount*100))} →</button></section>`;
+            <div class="home-stats"></div><button data-home="wins">${tr('Cotizaciones aceptadas este mes','Quotes accepted this month')} · ${amount(Math.round(data.won_month_amount*100))} →</button></section>`;
         const selector = panel.querySelector('select');
         selector.value = period;
         const stat = (key,label,value) => `<button data-home="${key}"><span>${label}</span><strong>${escapeHtml(String(value ?? '—'))}</strong></button>`;

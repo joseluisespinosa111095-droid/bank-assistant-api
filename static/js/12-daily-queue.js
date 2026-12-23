@@ -162,7 +162,7 @@
             return `<article class="fintech-card dq-task">
                 <div class="dq-name"><button type="button" onclick="Directory.open('customer',${cid})">${_esc(item.client_name)}</button>
                 <strong>${_esc(amount)} MXN</strong></div>
-                <p>${isEs?'Venta':'Sale'} · ${_esc(item.reference_code)} · ${Number(item.installment_count)} ${isEs?'cuota(s)':'installment(s)'}</p>
+                <p>${isEs?'Venta':'Sale'} · ${_esc(item.reference_code)} · ${Number(item.installment_count)} ${isEs?'cuota':'installment'}${item.installment_count===1?'':'s'}</p>
                 <p class="dq-time">${isEs?'Primer vencimiento pendiente':'First outstanding due date'} · ${_esc(item.due_date.split('-').reverse().join('/'))}</p>
                 <div class="dq-actions"><button type="button" onclick="NuraSales.list(${id})">${isEs?'Ver venta':'View sale'}</button>
                 ${NuraSales.canCollect()?`<button type="button" onclick="NuraSales.collect(${id},${cid})">${isEs?'Registrar abono':'Record payment'}</button>`:''}</div>
@@ -314,10 +314,11 @@
         const dueToday = Array.isArray(data.due_today) ? data.due_today : [];
         const dueKeys = new Set(dueToday.map(i => i.entity_type + ':' + i.entity_id));
         const coolingDown = (data.cooling_down || []).filter(i => !dueKeys.has(i.entity_type + ':' + i.entity_id));
-        const collectionsDue = Array.isArray(data.collections_due) ? data.collections_due : [];
+        const collectionRows = Array.isArray(data.collections_due) ? data.collections_due : [];
         const enabledModules = Array.isArray(data.enabled_modules) ? data.enabled_modules : [];
         const hasLending = enabledModules.includes('LENDING');
         const hasCommerce = enabledModules.includes('COMMERCE');
+        const collectionsDue = collectionRows.filter(r=>r.entity_type==='sale'?hasCommerce:hasLending);
         const canWrite = Boolean(
             typeof currentUser !== 'undefined' &&
             currentUser &&

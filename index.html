@@ -2529,7 +2529,7 @@
                             <div>
                                 <p class="text-xs font-medium text-slate-500">Monto por cerrar</p>
                                 <p id="comm-kpi-open-pipeline" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">$0.00 MXN</p>
-                                <p id="comm-kpi-open-sub" class="text-xs text-slate-500 mt-1">0 cotizaciones abiertas (abiertas y en seguimiento)</p>
+                                <p id="comm-kpi-open-sub" class="text-xs text-slate-500 mt-1">0 cotizaciones abiertas</p>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-6">
                                 <div>
@@ -2554,6 +2554,7 @@
                         <!-- Filters & Search (Client-Side Fast Filter) -->
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar cotizaciones por estatus">
+                                <button type="button" id="comm-month-filter" hidden class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs" onclick="setCommerceStatusFilter('all')">Aceptadas este mes ×</button>
                                 <button type="button" id="comm-filter-all" onclick="setCommerceStatusFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition">Todas (<span id="comm-cnt-all">0</span>)</button>
                                 <button type="button" id="comm-filter-open" onclick="setCommerceStatusFilter('open')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Abiertas (<span id="comm-cnt-open">0</span>)</button>
                                 <button type="button" id="comm-filter-closed_won" onclick="setCommerceStatusFilter('closed_won')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Aceptadas (<span id="comm-cnt-closed_won">0</span>)</button>

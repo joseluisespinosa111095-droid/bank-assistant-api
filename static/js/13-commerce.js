@@ -145,7 +145,11 @@
         await loadCommerceQuotes();
     }
 
-    function setCommerceStatusFilter(statusVal) {
+    function setCommerceStatusFilter(statusVal,monthStart) {
+        if (statusVal==='won_month') {
+            commState.monthStart=Date.parse(monthStart);
+            if (!Number.isFinite(commState.monthStart)) statusVal='closed_won';
+        }
         commState.statusFilter = statusVal || 'all';
         _syncStatusFilterPills();
         if (commState.quotesPayload) {
@@ -168,6 +172,8 @@
 
     function _syncStatusFilterPills() {
         const statuses = ['all', 'open', 'closed_won', 'closed_lost'];
+        const monthly = document.getElementById('comm-month-filter');
+        if (monthly) monthly.hidden=commState.statusFilter!=='won_month';
         statuses.forEach(st => {
             const btn = document.getElementById(`comm-filter-${st}`);
             if (!btn) return;
@@ -212,7 +218,9 @@
         const searchDigits = searchRaw.replace(/\D/g, '');
 
         return allItems.filter(q => {
-            if (filter === 'open') {
+            if (filter === 'won_month') {
+                if (q.status!=='closed_won' || !(Date.parse(q.updated_at||q.created_at)>=commState.monthStart)) return false;
+            } else if (filter === 'open') {
                 if (q.status !== 'quoted' && q.status !== 'follow_up') return false;
             } else if (filter === 'closed_won' || filter === 'closed_lost') {
                 if (q.status !== filter) return false;
@@ -255,7 +263,7 @@
         const subEl = document.getElementById('comm-kpi-open-sub');
         if (subEl) {
             const qWord = openCount === 1 ? 'cotización abierta' : 'cotizaciones abiertas';
-            subEl.innerText = `${openCount} ${qWord} (Cotizado y Seguimiento)`;
+            subEl.innerText = `${openCount} ${qWord}`;
         }
 
         const setTxt = (id, val) => {

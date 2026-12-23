@@ -260,6 +260,15 @@ def test_home_search_and_daily_queue_layout():
         get('#tab-home').classList.remove('active');
         get('#tab-daily-queue').classList.add('active');
         await loadDailyQueue();
+        NuraHome.render({active_customers:2,open_leads:1},{local_time:'2026-12-22T12:00:00-08:00',
+            open_pipeline_amount:100,won_month_amount:50,sales:{received_today:3000,received_month:4000,
+            sold_today:10000,sold_month:11000}});
+        const selector=get('.home-report select');
+        const months=!!get('.home-stats [data-home=receipts]');
+        selector.value='today';
+        selector.dispatchEvent(new Event('change'));
+        const periods=months && !get('.home-stats [data-home=receipts]') &&
+            !!get('[data-home=todayReceipts]') && !!get('#tab-results #dash-recent-activity-toggle');
         const single=visible('#top-btn-new-customer') && !visible('#dq-mobile-create');
         const compact={
             summaryHidden:!visible('#dq-summary-grid'),
@@ -285,7 +294,7 @@ def test_home_search_and_daily_queue_layout():
         currentUser.role='SALES_AGENT';
         await loadDailyQueue();
         const readOnly=!get('#dq-collections-section [onclick*="collect("]');
-        return {search,dialog,single,...compact,details,restricted,collections,readOnly};
+        return {search,dialog,single,periods,...compact,details,restricted,collections,readOnly};
     })()
     """)
     assert result and all(result.values()), [k for k,v in result.items() if not v]
@@ -315,12 +324,17 @@ def test_visit_history_and_profile_payments_without_automatic_charge():
         window.fetch=async(url,opts={})=>{
             if(opts.method==='POST') posts.push(url);
             if(url==='/api/directory/customer/3') return Response.json(person);
+            if(url==='/api/commerce/customers/3/history') return Response.json({events:[
+                {at:'2030-05-01T10:00:00Z',title:'R-7',detail:'V-1',amount:50000,payment_id:7}]});
             if(url==='/api/commerce/sales?customer_id=3&sale_id=11') return Response.json({items:[sale]});
             if(url==='/api/commerce/quotes/18') return Response.json({id:18,customer_id:3,contact_name:'Ana',
                 quote_number:'COT-18',status:'closed_won',total_amount_decimal:'1500.00',items:[]});
             return Response.json({items:[],total:0,events:[]});
         };
         applyShellMode(false,currentUser);
+        await Directory.open('customer',3,1);
+        if(!get('#dir-panel a[href="/api/commerce/payments/7/pdf"]') ||
+            !get('#dir-panel').textContent.includes('R-7')) throw Error('Receipt missing in history');
         await Directory.open('customer',3,2);
         const panel=get('#dir-panel').textContent;
         const past=panel.includes('Asistió') && panel.includes('Resultado registrado el') && !get('[data-do=result0]');
