@@ -87,7 +87,8 @@ window.NuraSales = (() => {
         const due = next ? `<p class="${next.due < today ? 'sale-late' : 'sale-muted'}">Cuota ${next.number} · ${day(next.due)} · ${money(next.pending)}</p>`
             : '<p class="sale-paid">Liquidada</p>';
         return card(row(`<strong>${esc(s.customer)}</strong>`,btn('sale','Ver venta',s.id)) +
-            muted(s.number+' · '+s.quote)+`<strong>Saldo ${money(s.balance)}</strong>`+due);
+            muted(s.number+' · '+s.quote)+
+            (s.lines?.length?muted(s.lines.map(x=>x.description).join(' · ')):'')+`<strong>Saldo ${money(s.balance)}</strong>`+due);
     }
     function list(id=null, scope='all') {
         selected = null;
@@ -164,14 +165,14 @@ window.NuraSales = (() => {
                             muted('Sin coincidencias. Prueba otro nombre o teléfono.');
                         results.querySelectorAll('button').forEach(b=>b.onclick=()=>{
                             const x=data.items[Number(b.dataset.id)];
-                            direct({kind:x.contact_type,id:x.id,name:x.name});
+                            direct({kind:x.contact_type,id:x.id,name:x.name},previous);
                         });
                     } catch { if (revision===token && n===seq) fail('No se pudo buscar al cliente.'); }
                 },200);
             };
-            body.querySelector('[data-action=public]').onclick=()=>direct({kind:'public',id:null,name:'Público general'});
+            body.querySelector('[data-action=public]').onclick=()=>direct({kind:'public',id:null,name:'Público general'},previous);
             const create=body.querySelector('[data-action=new-person]');
-            if (create) create.onclick=()=>{close();Directory.create(person=>direct(person));};
+            if (create) create.onclick=()=>{close();Directory.create(person=>direct(person,previous));};
             search.focus();
             return;
         }
@@ -190,18 +191,18 @@ window.NuraSales = (() => {
                     if (revision!==token) return;
                     if (!res.ok || !data.customer?.id) throw Error();
                     Directory.refreshProfile();
-                    direct({...person,kind:'customer',id:data.customer.id});
+                    direct({...person,kind:'customer',id:data.customer.id},previous);
                 } catch { if (revision===token) fail('Revisa el expediente antes de continuar.'); }
             };
             return;
         }
         const initial=previous?.lines?.map(x=>({description:x.description,quantity100:x.quantity100,
             price:x.price,discount:0,item_id:null})) || [];
-        editLines(person,initial,previous?.number);
+        editLines(person,previous?.draft || initial,previous?.number);
     }
 
     function editLines(person,lines,source) {
-        const token=show('Nueva venta',row('<strong>'+esc(person.name)+'</strong>',btn('new-sale','Cambiar cliente'))+
+        const token=show('Nueva venta',row('<strong>'+esc(person.name)+'</strong>',btn('switch-buyer','Cambiar cliente'))+
             (source?muted('Borrador de '+source+' con precios originales y sin descuentos. Revisa los importes.'):'')+
             '<form id="ds-form"><label>Catálogo<select id="ds-catalog"><option value="">Cargando…</option></select></label>'+
             '<div id="ds-lines" class="sale-stack"></div>'+btn('manual','+ Concepto manual')+
@@ -238,6 +239,12 @@ window.NuraSales = (() => {
         }
         lines.forEach(add);
         if (!lines.length) add();
+        body.querySelector('[data-action=switch-buyer]').onclick=()=>{
+            const {lines}=calculate();
+            if (lines.some(x=>![x.quantity100,x.price,x.discount].every(Number.isSafeInteger)))
+                return fail('Revisa los importes antes de cambiar de cliente.');
+            direct(null,{draft:lines,number:source});
+        };
         form.oninput=calculate;
         form.querySelector('[data-action=manual]').onclick=()=>{add();list.lastChild.querySelector('input').focus();};
         request('items').then(data=>{
@@ -341,7 +348,8 @@ window.NuraSales = (() => {
             detail(sale, path.endsWith('appointment') ? 'Cita agendada. El saldo sigue igual.' :
                 path.endsWith('payments') ? 'Abono registrado.' : 'Venta registrada.');
             Directory.refreshProfile();
-            if (typeof loadDashboardSummary==='function' && el('tab-home')?.classList.contains('active')) loadDashboardSummary();
+            if (!path.endsWith('appointment') && typeof loadDashboardSummary==='function' &&
+                el('tab-home')?.classList.contains('active')) loadDashboardSummary();
             if (path.endsWith('/sale')) loadCommerceQuotes();
             if (path.endsWith('appointment')) {
                 loadDashboardSummary();

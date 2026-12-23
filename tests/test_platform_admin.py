@@ -676,6 +676,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("POST", "/api/commerce/quotes/{quote_id}/sale"),
         ("POST", "/api/commerce/sales/{sale_id}/payments"),
         ("GET", "/api/commerce/sales"),
+        ("POST", "/api/commerce/sales"),
         ("GET", "/api/commerce/customers/{customer_id}/history"),
         ("POST", "/api/commerce/sales/{sale_id}/installments/{number}/appointment"),
         ("GET", "/api/commerce/quotes/{quote_id}/pdf"),

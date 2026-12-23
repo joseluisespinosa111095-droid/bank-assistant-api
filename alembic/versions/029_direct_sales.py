@@ -7,8 +7,19 @@ down_revision = '028'
 branch_labels = depends_on = None
 
 
+def sale_checks():
+    # SQLite's batch table rebuild omits unnamed checks from revision 021.
+    if op.get_bind().dialect.name != 'sqlite':
+        return ()
+    return (
+        sa.CheckConstraint("total > 0 AND deposit >= 0 AND deposit <= total"),
+        sa.CheckConstraint("(months = 0 AND deposit = total AND first_due IS NULL) OR "
+                           "(months BETWEEN 1 AND 120 AND total - deposit >= months AND first_due IS NOT NULL)"),
+    )
+
+
 def upgrade():
-    with op.batch_alter_table('commerce_sales') as b:
+    with op.batch_alter_table('commerce_sales', table_args=sale_checks()) as b:
         for col in ('quote_id', 'customer_id'):
             b.alter_column(col, existing_type=sa.Integer(), nullable=True)
         b.add_column(sa.Column('lines', sa.JSON()))
@@ -37,7 +48,7 @@ def upgrade():
 def downgrade():
     if op.get_bind().execute(sa.text('SELECT 1 FROM commerce_sales WHERE quote_id IS NULL LIMIT 1')).first():
         raise RuntimeError('Cannot discard direct sales.')
-    with op.batch_alter_table('commerce_sales') as b:
+    with op.batch_alter_table('commerce_sales', table_args=sale_checks()) as b:
         b.drop_constraint('ck_sale_origin', type_='check')
         b.drop_constraint('ck_sale_walk_in', type_='check')
         b.drop_constraint('uq_sale_direct_key', type_='unique')

@@ -200,3 +200,25 @@ def test_direct_limits_roles_and_zero_deposit_retry(d1_env):
         db.get(UserModel,d1_env['u_a']).role='SALES_AGENT'
         db.commit()
     assert send(direct_data()).status_code==403
+
+
+def test_existing_sale_and_receipt_survive_upgrade(d1_env, tmp_path):
+    """Recreate the 028 storage layout with a paid order, then migrate it."""
+    import sqlite3
+    import json
+    from tests.test_commerce_delivery1 import _run_alembic
+    client, headers, quote, data = accepted(d1_env)
+    sale = client.post(quote+'/sale', json=data, headers=headers).json()
+    snapshot = tmp_path / 'previous.db'
+    with sqlite3.connect(tmp_path/'d1_case.db') as source, sqlite3.connect(snapshot) as target:
+        source.backup(target)
+    for command in (['downgrade','028'],['upgrade','head']):
+        result = _run_alembic(command, 'sqlite:///'+snapshot.as_posix())
+        assert result.returncode==0, result.stderr
+    with sqlite3.connect(snapshot) as target:
+        assert not target.execute('PRAGMA foreign_key_check').fetchall()
+        raw, total, amount = target.execute(
+            'SELECT s.lines, s.total, p.amount FROM commerce_sales s JOIN commerce_payments p '
+            'ON p.tenant_id=s.tenant_id AND p.sale_id=s.id WHERE s.id=?', (sale['id'],)).fetchone()
+        assert total == amount == 150001
+        assert json.loads(raw) == sale['lines']
