@@ -94,8 +94,22 @@ The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal]
 | `GEMINI_API_KEY` | Optional | Google AI API key used by `services/external/gemini.py` (`google-genai`). |
 | `GEMINI_MODEL` | Optional | Gemini model identifier (default: `gemini-2.5-flash`). |
 | `CRM_TIMEZONE` | Optional | Local business timezone for call buckets, calendar dates, and collections (default: `America/Los_Angeles`). |
-| `EMAIL_PROVIDER` | Optional | Transactional email provider for password reset (`NONE` fails closed in production). |
-| `PASSWORD_RESET_BASE_URL` | Optional | Public base URL used to build password reset links. |
+| `EMAIL_PROVIDER` | Optional | Leave unset or use `NONE` for assisted reset. Set `RESEND` only after setup. |
+| `PASSWORD_RESET_BASE_URL` | With Resend | Trusted HTTPS origin of the app, e.g. `https://nura-crm-oregon.onrender.com`. No paths or query parameters. |
+| `RESEND_FROM_EMAIL` | With Resend | Single sender address on a verified domain, without a display name. |
+| `RESEND_API_KEY` | With Resend | Sending key stored only as a server-side secret. |
+
+### Activating password recovery by email
+
+1. Keep the provider disabled until the sending domain is ready. The application can stay on Render. The sender and app domains serve different purposes.
+2. Verify a sending subdomain in Resend using its DNS instructions. Disable open and click tracking for recovery messages. Create a sending-only key restricted to that domain.
+3. Configure the origin, sender and secret in Render, then enable the provider last. Never put a key or recovery link in source control or support logs.
+4. Check `GET /api/auth/recovery-mode` and use a controlled test account to verify receipt, opening the link, changing the password and rejection of a reused link. The capability check validates local settings only. API acceptance does not establish inbox delivery.
+5. To roll back, set `EMAIL_PROVIDER=NONE` and restart. Assisted reset remains available. No migration is required.
+
+Resend links use a URL fragment to keep the token out of the initial HTTP request. The login page also accepts existing administrator links. Links expire after 30 minutes. Delivery runs after the generic response in an in-process task with a separate database session. It is best effort, with bounded HTTP timeouts and no automatic retries. A process restart may interrupt a request. On failure, request another link or contact an administrator. The integration covers password recovery only.
+
+Run `python -m pytest tests/test_resend_recovery.py -q` for simulated delivery tests. These tests do not send email.
 
 ---
 

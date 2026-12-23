@@ -93,27 +93,33 @@
             if (typeof initializeSimulatorDates === 'function') initializeSimulatorDates();
             if (typeof runLoanSimulation === 'function') runLoanSimulation();
 
-            // Check if URL contains a password reset token parameter
+            if (!openResetFromLocation()) await checkAuthStatus();
+        });
+
+        function openResetFromLocation() {
             const urlParams = new URLSearchParams(window.location.search);
-            const tokenParam = urlParams.get('reset_token');
+            const fragment = new URLSearchParams(window.location.hash.slice(1));
+            const tokenParam = fragment.get('reset_token') || urlParams.get('reset_token');
             if (tokenParam && tokenParam.trim().length > 15) {
                 document.getElementById('auth-view').classList.remove('hidden');
                 document.getElementById('app-view').classList.add('hidden');
                 showAuthSubView('reset-confirm');
                 document.getElementById('reset-token-input').value = tokenParam.trim();
-                // Clean URL query parameter without reloading page
                 window.history.replaceState({}, document.title, window.location.pathname);
-            } else {
-                await checkAuthStatus();
+                return true;
             }
-        });
+            return false;
+        }
 
         async function syncPasswordRecoveryModeUI() {
             const adminNotice = document.getElementById('forgot-admin-notice');
             const forgotForm = document.getElementById('forgot-form');
             const subtitle = document.getElementById('forgot-subtitle');
+            forgotForm?.classList.add('hidden');
+            adminNotice?.classList.remove('hidden');
+            if (subtitle) subtitle.innerText = 'Puedes solicitar un enlace temporal a tu administrador.';
             try {
-                const res = await fetch('/api/auth/recovery-mode', { headers: { 'Accept': 'application/json' } });
+                const res = await fetch('/api/auth/recovery-mode', { cache:'no-store', headers: { 'Accept': 'application/json' } });
                 if (!res.ok) return;
                 const data = await res.json();
                 const emailEnabled = Boolean(data && data.email_delivery_enabled);
@@ -190,13 +196,13 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email })
                 });
-                await res.json().catch(() => ({}));
+                if (!res.ok) throw Error();
                 // Always displays identical generic message to prevent account enumeration
-                alertBox.innerText = "Si existe una cuenta activa asociada a ese correo, se enviaron las instrucciones de recuperación.";
+                alertBox.innerText = "Si tu cuenta está activa, revisa tu correo y la carpeta de spam. Si no llega el enlace, contacta a tu administrador.";
                 alertBox.classList.remove('hidden');
                 document.getElementById('forgot-form').reset();
             } catch (err) {
-                alertBox.innerText = "Si existe una cuenta activa asociada a ese correo, se enviaron las instrucciones de recuperación.";
+                alertBox.innerText = "No se pudo completar la solicitud. Inténtalo más tarde o contacta a tu administrador.";
                 alertBox.classList.remove('hidden');
             } finally {
                 restoreBtn();
