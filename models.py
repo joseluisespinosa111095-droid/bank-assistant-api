@@ -1739,3 +1739,58 @@ class EstateFollowup(Base):
               sqlite_where=text("outcome IS NULL"), postgresql_where=text("outcome IS NULL")),
         Index("ix_estate_due", "tenant_id", "due_at"),
     )
+
+
+# Manual correspondence is separate from the assistant's private conversations.
+class InboxThread(Base):
+    __tablename__ = "inbox_threads"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    customer_id = Column(Integer)
+    lead_id = Column(Integer)
+    channel = Column(String(16), nullable=False)
+    state = Column(String(12), nullable=False)
+    updated = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_it_id"),
+        UniqueConstraint("tenant_id", "customer_id", "channel", name="uq_it_customer"),
+        UniqueConstraint("tenant_id", "lead_id", "channel", name="uq_it_lead"),
+        CheckConstraint("(customer_id IS NULL) <> (lead_id IS NULL)", name="ck_it_person"),
+        CheckConstraint("state in ('open','pending','resolved')", name="ck_it_state"),
+        CheckConstraint("channel in ('whatsapp','email','instagram','messenger')", name="ck_it_channel"),
+        ForeignKeyConstraint(["tenant_id","customer_id"], ["customers.tenant_id","customers.id"]),
+        ForeignKeyConstraint(["tenant_id","lead_id"], ["leads.tenant_id","leads.id"]),
+        Index("ix_it_time","tenant_id","updated"),
+    )
+
+
+class InboxMessage(Base):
+    __tablename__ = "inbox_messages"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    thread_id = Column(Integer, nullable=False)
+    author_id = Column(Integer, nullable=False)
+    request_key = Column(String(36), nullable=False)
+    direction = Column(String(12), nullable=False)
+    body = Column(Text, nullable=False)
+    created = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id","request_key", name="uq_im_key"),
+        ForeignKeyConstraint(["tenant_id","thread_id"], ["inbox_threads.tenant_id","inbox_threads.id"]),
+        ForeignKeyConstraint(["tenant_id","author_id"], ["users.tenant_id","users.id"]),
+        CheckConstraint("direction in ('incoming','outgoing','note')", name="ck_im_direction"),
+        Index("ix_im_history","tenant_id","thread_id","id"),
+    )
+
+
+class InboxTemplate(Base):
+    __tablename__ = "inbox_templates"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    name = Column(String(80), nullable=False)
+    channel = Column(String(16), nullable=False)
+    body = Column(Text, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id","channel","name", name="uq_ipt_name"),
+        CheckConstraint("channel in ('whatsapp','email','both')", name="ck_ipt_channel"),
+    )
