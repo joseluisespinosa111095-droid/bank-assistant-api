@@ -56,7 +56,7 @@ def _find_chrome_binary() -> str | None:
     )
 
 
-def _run_cdp_eval(js_expr: str) -> dict:
+def _run_cdp_eval(js_expr: str, *, viewport_width: int = 0) -> dict:
     chrome_bin = _find_chrome_binary()
     if not chrome_bin:
         pytest.skip("Headless Chrome/Chromium binary not available in this environment.")
@@ -150,6 +150,10 @@ def _run_cdp_eval(js_expr: str) -> dict:
 
         _cdp("Page.enable")
         _cdp("Runtime.enable")
+        if viewport_width:
+            _cdp("Emulation.setDeviceMetricsOverride", {
+                "width": viewport_width, "height": 900, "deviceScaleFactor": 1, "mobile": True,
+            })
         _cdp("Page.navigate", {"url": f"http://127.0.0.1:{http_port}/index.html"})
         for _ in range(40):
             ready = _cdp(
