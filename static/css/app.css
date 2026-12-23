@@ -567,3 +567,4 @@
 .dq-info p + p { margin-top:5px; }
 .dq-info p:last-child { white-space:pre-wrap; }
 .dq-task .dq-more button { white-space:normal; min-width:0; padding:4px; }
+.dq-task .dq-more:not([open]) > :not(summary) { display:none; }

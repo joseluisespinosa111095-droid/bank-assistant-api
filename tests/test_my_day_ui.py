@@ -38,7 +38,7 @@ def test_my_day_mixed_tenant_and_appointment_links():
         openDailyQueueResultModal('lead',9);
         const creditEnabled=financial();
         closeDailyQueueResultModal();
-        by('#dq-due-today-list .dq-actions button:last-child').click();
+        by('#dq-due-today-list .dq-footer > button').click();
         const creditHidden=!financial();
         const canQuote=by('#dq-options').textContent.includes('Crear cotización');
         for(let i=0;i<2;i++){

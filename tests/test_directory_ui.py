@@ -261,15 +261,20 @@ def test_home_search_and_daily_queue_layout():
         get('#tab-daily-queue').classList.add('active');
         await loadDailyQueue();
         const single=visible('#top-btn-new-customer') && !visible('#dq-mobile-create');
-        const compact=!visible('#dq-summary-grid') && visible('.dq-book') &&
-            visible('.dq-message') && visible('.dq-footer button') && !visible('.dq-info');
+        const compact={
+            summaryHidden:!visible('#dq-summary-grid'),
+            booking:visible('.dq-task .dq-book'),
+            message:visible('.dq-task .dq-message'),
+            result:visible('.dq-footer > button'),
+            collapsed:!get('.dq-more').open && !visible('.dq-info')
+        };
         get('.dq-more summary').click();
         const details=visible('[data-dq-deal-quick-actions]') && visible('.dq-info') &&
             get('.dq-info').textContent.includes('COT-7') && !get('.dq-info em');
         currentUser.role='OPERATIONS_OFFICER';
         await loadDailyQueue();
         const restricted=!get('.dq-actions') && !get('[data-dq-deal-quick-actions]');
-        return {search,dialog,single,compact,details,restricted};
+        return {search,dialog,single,...compact,details,restricted};
     })()
     """)
-    assert result and all(result.values()), result
+    assert result and all(result.values()), [k for k,v in result.items() if not v]
