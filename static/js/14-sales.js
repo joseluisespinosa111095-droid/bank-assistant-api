@@ -361,7 +361,7 @@ window.NuraSales = (() => {
             detail(sale, path.endsWith('appointment') ? 'Cita agendada. El saldo sigue igual.' :
                 path.endsWith('payments') ? 'Abono registrado.' : 'Venta registrada.');
             Directory.refreshProfile();
-            if (el('tab-daily-queue')?.classList.contains('active')) loadDailyQueue();
+            if (el('tab-daily-queue')?.classList.contains('active') || el('tab-directory')?.classList.contains('active')) loadDailyQueue();
             if (!path.endsWith('appointment') && typeof loadDashboardSummary==='function' &&
                 el('tab-home')?.classList.contains('active')) loadDashboardSummary();
             if (path.endsWith('/sale')) loadCommerceQuotes();

@@ -31,6 +31,14 @@ PLATFORM is an administrative context outside the assignable module catalog. FIN
 - **Ventas** supports accepted quotes, direct purchases, repeat sales and partial payments. A walk-in purchase without a customer must be paid in full. Commercial payment plans require a customer.
 - **NURA IA** provides a conversational assistant. The task queue uses business rules. Automatic WhatsApp dispatch and an integrated WhatsApp inbox are outside this release.
 
+### NURA Intelligence · INT-01 through INT-03
+
+- [Priority rules](services/intelligence.py) rank existing tasks and read-only suggestions. An appointment within one hour leads, followed by a recent attended visit linked to an accepted quote without a sale, overdue tasks, overdue installments and other accepted quotes. A linked visit must match the quote reference and contact in the same organization within seven days. Amounts do not determine priority.
+- `GET /api/daily-queue` retains the source queues and returns ordered keys, reasons, suggestions and a summary. Due tasks take precedence over duplicate inactivity reminders. Moving a task to the end lasts for the current session and changes neither the appointment nor the underlying reminder. The default filter restores on reload.
+- `GET /api/daily-queue?brief=true` returns counts, the top reason and the total of accepted quotes without linked sales in MXN cents. This is potential business, not receivables or cash. Inicio refreshes this summary when dashboard data loads.
+- `GET /api/directory/{kind}/{id}` returns at most one recommendation. The profile can open appointments, rebooking, history, quotes, sale review or installment review. A missed visit suggests rebooking for up to seven days when no later interaction or replacement appointment is present. Financial actions keep existing role checks and confirmation flows.
+- No scheduled jobs, schema changes, automatic messages, changes to sales or calls to Gemini are involved. Run `python -m pytest tests/test_intelligence.py -q` for priority, tenant isolation, settlement and browser checks.
+
 ### Visual catalog
 
 Open **Catálogo** from the sidebar, Cotizaciones or Ventas. Search active products and services by name or description, then filter by type. Each entry shows its MXN price and an optional photo. Editing and deactivating an item preserve existing quotes and recorded sales.

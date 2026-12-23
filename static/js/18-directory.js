@@ -411,6 +411,27 @@ const Directory = (() => {
         if (available && writable() && p.quotes && hasModule('COMMERCE',viewer))
             actions.push(button('quote',tr('Cotizar','New quote')));
         const canPay = available && !!p.quotes && hasModule('COMMERCE',viewer) && NuraSales.canCollect();
+        const suggestion=available?p.recommendation:null;
+        const reason=suggestion && window.priorityReason?.(suggestion.reason);
+        const primary=suggestion?.action;
+        const linkedQuote=quotes.findIndex(q=>q.id===suggestion?.id);
+        const linkedSale=(p.sales||[]).find(s=>s.id===suggestion?.id);
+        const saleAllowed = canPay && (!lead || writable()) && linkedQuote>=0 &&
+            quotes[linkedQuote].status==='closed_won' && !(p.sales||[]).some(s=>s.quote_id===suggestion.id);
+        const payAllowed=canPay && linkedSale?.balance>0;
+        const suggestLabel={
+            sale:saleAllowed?tr('Registrar venta','Register sale'):tr('Ver cotización','View quote'),
+            quote:tr('Revisar cotización','Review quote'),
+            payment:payAllowed?tr('Registrar abono','Record payment'):tr('Ver venta','View sale'),
+            appointments:tr('Ver citas','View appointments'),
+            schedule:tr('Reagendar','Rebook'),
+            call:tr('Ver historial','View history')
+        }[primary];
+        const info = reason ? [reason,suggestion.code,Number.isInteger(suggestion.cents)?money(suggestion.cents):'',
+            ['appointments','call','schedule'].includes(primary)?date(suggestion.at):''].filter(Boolean).join(' · ') : '';
+        const hint=info && suggestLabel && !(primary==='schedule' && lead && !writable()) ?
+            '<aside class="nura-next"><div><strong>'+tr('NURA recomienda','NURA recommends')+'</strong><p>'+esc(info)+
+            '</p></div>'+button('nextAction',suggestLabel,'d-primary')+'</aside>':'';
         const payLabel = tr('Registrar pago','Record payment');
         if (canPay) actions.push(button('payment',payLabel,'d-primary'));
         if (writable() || (!lead && viewer.role==='OPERATIONS_OFFICER'))
@@ -421,7 +442,7 @@ const Directory = (() => {
             actions.push('<a href="https://wa.me/'+wa+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>');
         root.innerHTML = button('list','‹ '+customers(),'d-back')+
             '<div class="d-profile"><div class="d-head"><div class="d-name">'+identity(p)+'</div>'+badge(p)+'</div>'+
-            '<div class="d-actions">'+actions.join('')+'</div>'+
+            '<div class="d-actions">'+actions.join('')+'</div>'+hint+
             '<div class="d-tabs">'+tabs.map(([label],i)=>button('tab'+i,label)).join('')+'</div></div>'+
             '<label class="d-switch">'+tr('Sección','Section')+
             '<select>'+tabs.map(([label],i)=>'<option value="'+i+'">'+label+'</option>').join('')+'</select></label>'+
@@ -442,6 +463,8 @@ const Directory = (() => {
             const valid = () => ticket === version && request === selection;
             releaseTools();
             activeTab = i;
+            const hintBox=root.querySelector('.nura-next');
+            if (hintBox) hintBox.hidden=i!==0;
             const current = tabs[i][2];
             const parent = current==='personal'?0:current==='summary'?find('loans'):i;
             picker.value = String(parent);
@@ -614,6 +637,23 @@ const Directory = (() => {
                 } catch { NuraUI.toast(error(),{type:'error'}); }
             }));
         }
+        bind('nextAction',async()=>{
+            if (version!==ticket || !available) return;
+            if (primary==='sale' && saleAllowed && NuraSales.canCollect()) return NuraSales.start(suggestion.id);
+            if (primary==='payment' && linkedSale) {
+                if (payAllowed && NuraSales.canCollect()) return NuraSales.collect(linkedSale.id,p.id);
+                return NuraSales.list(linkedSale.id);
+            }
+            if ((primary==='quote'||primary==='sale') && linkedQuote>=0) {
+                await select(3);
+                if (version!==ticket || activeTab!==3) return;
+                const item=byId('dir-panel').querySelectorAll('.d-quote')[linkedQuote];
+                if (item) {item.open=true;item.scrollIntoView({block:'nearest'});}
+                return;
+            }
+            if (primary==='schedule') return root.querySelector('[data-do=schedule]')?.click();
+            return select(primary==='appointments'?2:1);
+        });
         bind('payment',paymentOptions);
         bind('schedule',()=>openCalendarScheduleModal(null,p.kind,{directoryContact:p},refresh));
         bind('quote',()=>openCommerceQuoteModal(p.kind,p.id,{onSaved:refresh}));
