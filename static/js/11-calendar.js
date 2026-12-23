@@ -143,7 +143,7 @@
             const sp = addBtn.querySelector('span');
             if (sp) sp.innerText = isEs ? '+ Agendar' : '+ Schedule';
         }
-        if (agendaLink) agendaLink.innerText = isEs ? 'Ver agenda →' : 'View Agenda →';
+        if (agendaLink) agendaLink.innerText = isEs ? 'Ver agenda completa →' : 'View full calendar →';
 
         const items = _filterTodayEvents(calState.todayEvents);
         if (countEl) {
@@ -158,18 +158,26 @@
             return;
         }
 
-        listEl.innerHTML = items.map(ev => {
+        listEl.onclick = event => {
+            const button = event.target.closest('[data-appt-more], [data-outcome]');
+            if (!button) return;
+            const row = button.closest('[data-today-appt-row]');
+            const expand = button.hasAttribute('data-appt-more') && button.getAttribute('aria-expanded') !== 'true';
+            listEl.querySelectorAll('[data-appt-more]').forEach(toggle => {
+                const open = expand && toggle === button;
+                toggle.setAttribute('aria-expanded', String(open));
+                document.getElementById(toggle.getAttribute('aria-controls')).hidden = !open;
+            });
+            if (button.dataset.outcome) openCalendarDispositionModal(row.dataset.eventKey, button.dataset.outcome);
+            if (expand) row.querySelector('.appt-details').scrollIntoView({block:'nearest'});
+        };
+        listEl.innerHTML = items.map((ev, index) => {
             const isMeeting = ev.activity_type === 'MEETING';
             const isCustomer = (ev.contact_type === 'customer' || ev.entity_kind === 'CUSTOMER');
             const timeLabel = _formatTime12h(ev.time, isEs);
             const typeLabel = isMeeting
                 ? (isEs ? 'Cita en Persona' : 'In-Person')
                 : (isEs ? 'Llamada' : 'Call');
-            const typeCls = isMeeting
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
-                : 'bg-blue-50 text-blue-700 border-blue-200/80';
-            const contactLabel = isEs ? 'Cliente' : 'Customer';
-            const contactBadgeCls = 'bg-violet-50 text-violet-700 border border-violet-200/70';
             const notesClean = String(ev.notes || '').trim();
             const clickHandler = !isCustomer && ev.lead_id
                 ? `openCalendarEventTarget('LEAD', ${Number(ev.lead_id)})`
@@ -178,18 +186,27 @@
             const evKey = _registerCalEvent(ev);
             const canDisp = _canAccessCalendar();
 
+            const name = _esc(ev.person_name || '—');
+            const icon = isMeeting
+                ? '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>'
+                : '<path d="M3 3h5l2 5-3 2q2 5 7 7l2-3 5 2v5C11 22 2 13 3 3Z"/>';
             return `
-                <div data-today-appt-row="true" data-contact-type="${isCustomer ? 'customer' : 'lead'}" data-activity-type="${_esc(ev.activity_type || 'CALL')}" class="py-2.5 first:pt-1 last:pb-0.5 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 text-xs">
-                    <span class="font-semibold text-slate-900 tabular-nums min-w-[76px] shrink-0">${_esc(timeLabel)}</span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold shrink-0 ${typeCls}">${_esc(typeLabel)}</span>
-                    <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap sm:flex-nowrap">
-                        <button type="button" ${clickHandler ? `onclick="${clickHandler}"` : ''} class="font-semibold text-slate-900 hover:text-brand-600 transition truncate text-left">${_esc(ev.person_name || '')}</button>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${contactBadgeCls}">${_esc(contactLabel)}</span>
-                        ${notesClean ? `<span class="text-slate-300 hidden sm:inline shrink-0">·</span><span class="text-slate-500 truncate min-w-0" title="${_esc(notesClean)}">${_esc(notesClean)}</span>` : ''}
+                <div data-today-appt-row="true" data-contact-type="${isCustomer ? 'customer' : 'lead'}" data-activity-type="${_esc(ev.activity_type || 'CALL')}" data-event-key="${_esc(evKey)}">
+                    <span class="appt-time">${_esc(timeLabel)}</span>
+                    <button type="button" class="appt-person" ${clickHandler ? `onclick="${clickHandler}"` : 'disabled'}>
+                        <strong>${name}</strong>
+                        <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="${typeLabel}">${icon}</svg>${_esc(notesClean || typeLabel)}</span>
+                    </button>
+                    <div class="appt-actions">
+                        ${waUrl ? `<a href="${_esc(waUrl)}" target="_blank" rel="noopener noreferrer"><svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.03 2C6.5 2 2 6.49 2 12c0 1.77.46 3.49 1.34 5.01L2 22l5.13-1.34A9.97 9.97 0 0 0 12.03 22C17.56 22 22 17.51 22 12S17.56 2 12.03 2Zm5.82 14.18c-.25.7-1.45 1.33-2.01 1.42-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5-4.38-5.15-4.58-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.52.28-.3.61-.38.81-.38.2 0 .41 0 .59.01.19.01.44-.07.69.53.25.6.86 2.09.93 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.53-.15.15-.31.31-.13.61.18.3.79 1.3 1.7 2.1 1.17 1.04 2.15 1.37 2.45 1.52.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.41-.25.68-.15.28.1 1.77.83 2.07.98.3.15.5.23.58.35.07.13.07.73-.18 1.43Z"/></svg> WhatsApp</a>` : ''}
+                        ${canDisp ? `<button type="button" data-today-registrar-btn="true" data-outcome="attended">${isEs ? 'Registrar' : 'Record'}</button>` : ''}
+                        <button type="button" data-appt-more aria-expanded="false" aria-controls="appt-details-${index}" aria-label="${isEs ? 'Más opciones' : 'More options'} · ${name}">•••</button>
                     </div>
-                    <div class="ml-auto flex items-center gap-1.5 shrink-0">
-                        ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-[11px] font-semibold transition shrink-0" title="${isEs ? 'Enviar WhatsApp' : 'Send WhatsApp'}"><svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.03 2C6.5 2 2 6.49 2 12c0 1.77.46 3.49 1.34 5.01L2 22l5.13-1.34A9.97 9.97 0 0 0 12.03 22C17.56 22 22 17.51 22 12S17.56 2 12.03 2Zm5.82 14.18c-.25.7-1.45 1.33-2.01 1.42-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5-4.38-5.15-4.58-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.52.28-.3.61-.38.81-.38.2 0 .41 0 .59.01.19.01.44-.07.69.53.25.6.86 2.09.93 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.53-.15.15-.31.31-.13.61.18.3.79 1.3 1.7 2.1 1.17 1.04 2.15 1.37 2.45 1.52.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.41-.25.68-.15.28.1 1.77.83 2.07.98.3.15.5.23.58.35.07.13.07.73-.18 1.43Z"/></svg><span>WhatsApp</span></a>` : ''}
-                        ${canDisp ? `<button type="button" data-today-registrar-btn="true" onclick="openCalendarDispositionModal('${_esc(evKey)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200/80 text-[11px] font-semibold transition shrink-0" title="${isEs ? 'Registrar resultado de cita' : 'Record appointment outcome'}"><span>✓</span><span>${isEs ? 'Registrar' : 'Record'}</span></button>` : ''}
+                    <div class="appt-details" id="appt-details-${index}" hidden>
+                        <strong>${name} · ${typeLabel}</strong>
+                        ${notesClean ? `<p>${_esc(notesClean)}</p>` : ''}
+                        ${canDisp ? `<button type="button" data-outcome="rescheduled">${isEs ? 'Reprogramar' : 'Reschedule'}</button>
+                            <button type="button" data-outcome="cancelled">${isEs ? 'Cancelar cita' : 'Cancel appointment'}</button>` : ''}
                     </div>
                 </div>
             `;
@@ -754,7 +771,7 @@
         }
     }
 
-    function openCalendarDispositionModal(eventKey) {
+    function openCalendarDispositionModal(eventKey, initialOutcome = 'attended') {
         const ev = calState.eventsByKey.get(eventKey);
         const modal = document.getElementById('calendar-disposition-modal');
         if (!ev || !modal) return;
@@ -805,7 +822,7 @@
         document.getElementById('cdm-form-view')?.classList.remove('hidden');
         document.getElementById('cdm-post-view')?.classList.add('hidden');
 
-        selectCalendarDispositionOutcome('attended');
+        selectCalendarDispositionOutcome(initialOutcome);
         modal.classList.remove('hidden');
     }
 

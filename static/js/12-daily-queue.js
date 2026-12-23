@@ -150,11 +150,45 @@
         };
     }
 
+    const descriptions = {
+        meeting_soon:['Cita en la próxima hora','Appointment within the hour'],
+        attended:['Asistió a la cita vinculada y falta registrar la venta','Attended the linked appointment. Sale pending'],
+        accepted:['Cotización aceptada sin venta registrada','Accepted quote without a sale'],
+        overdue:['Seguimiento o cita pendiente de resolver','Past appointment or follow-up needs review'],
+        payment_late:['Hay cuotas vencidas','Overdue installments'],
+        payment_today:['Hay un pago programado para hoy','Payment due today'],
+        upcoming:['Próximo vencimiento','Upcoming installment'],
+        meeting:['Cita de hoy','Appointment today'],
+        follow_up:['Seguimiento programado','Scheduled follow-up'],
+        missed:['No asistió y no hay otra cita programada','Missed appointment with no rebooking'],
+        idle:['Más de 72 horas sin contacto','No contact in 72 hours'],
+        quote_idle:['Cotización sin avances en 72 horas','No quote activity in 72 hours']
+    };
+    window.priorityReason=code=>descriptions[code]?.[_isEs()?0:1] || '';
+    const deferred = new Set();
+    window.openPriorityQueue=()=>{
+        dqState.filter='all';
+        switchTab('daily-queue');
+    };
     function _renderCard(item, blockType) {
         const isEs = _isEs();
         const key = `${item.entity_type}:${item.entity_id}`;
         dqState.itemsByKey.set(key, item);
 
+        if (item.entity_type==='accepted' || item.entity_type==='missed') {
+            const accepted=item.entity_type==='accepted';
+            const kind=item.customer_id?'customer':'lead';
+            const cid=Number(item.customer_id||item.lead_id);
+            const canSell=accepted && hasModule('COMMERCE') && NuraSales.canCollect() &&
+                (item.customer_id || currentUser.role!=='OPERATIONS_OFFICER');
+            return `<article class="fintech-card dq-task">
+              <div class="dq-name"><h4><button type="button" onclick="Directory.open('${kind}',${cid})">${_esc(item.client_name)}</button></h4>
+              ${accepted?`<strong>${_esc(_fmtAmount(item.amount_cents,'MXN'))}</strong>`:''}</div>
+              <p class="dq-time">${_esc(accepted?item.reference_code:_fmtDateShort(item.at))}</p>
+              <div class="dq-actions"><button type="button" onclick="Directory.open('${kind}',${cid},${accepted?3:0})">${accepted?(isEs?'Ver cotizaciones':'Review quotes'):(isEs?'Abrir perfil':'Open profile')}</button>
+              ${canSell?`<button type="button" onclick="NuraSales.start(${Number(item.entity_id)})">${isEs?'Registrar venta':'Register sale'}</button>`:''}</div>
+            </article>`;
+        }
         if (item.entity_type === 'sale') {
             if (!hasModule('COMMERCE')) return '';
             const id=Number(item.entity_id), cid=Number(item.customer_id);
@@ -306,6 +340,60 @@
             group(items.filter(i => !late(i)), _isEs() ? 'Para hoy' : 'For today');
     }
 
+    function renderPriorities(data, groups) {
+        const filters=document.getElementById('dq-filters');
+        const grid=document.getElementById('dq-blocks-grid');
+        const list=document.getElementById('dq-ranked');
+        const lookup=new Map();
+        for (const [group,items] of Object.entries(groups)) {
+            for (const item of items) lookup.set(item.entity_type+':'+item.entity_id,{group,item});
+        }
+        const rows=data.priorities.filter(p=>lookup.has(p.key)).map(p=>({...p,...lookup.get(p.key)}));
+        if (!rows.length) return false;
+        grid.hidden=true;
+        list.hidden=false;
+        for (const id of ['dq-due-today-list','dq-cooling-down-list','dq-collections-due-list'])
+            document.getElementById(id).replaceChildren();
+        const labels=_isEs()?{all:'Prioridades',due:'Citas y seguimientos',suggestion:'Por revisar',collections:'Cobranza',cooling:'Sin contacto'}:
+            {all:'Priorities',due:'Follow-ups',suggestion:'Review',collections:'Collections',cooling:'Inactive'};
+        const id=r=>r.key+'@'+r.at;
+        if (!rows.some(r=>r.group===dqState.filter)) dqState.filter='all';
+        const draw=()=>{
+            for (const b of filters.children) b.setAttribute('aria-pressed',String(b.dataset.filter===dqState.filter));
+            const shown=rows.filter(r=>dqState.filter==='all'||dqState.filter===r.group)
+                .sort((a,b)=>Number(deferred.has(id(a)))-Number(deferred.has(id(b))));
+            list.innerHTML=shown.map((r,i)=>{
+                const delayed=deferred.has(id(r));
+                const label=delayed?(_isEs()?'Restaurar':'Restore'):(_isEs()?'Dejar para después':'Move to end');
+                return `<section class="dq-ranked-row">
+                    <div class="dq-why"><span>${_esc(priorityReason(r.reason))}</span>
+                    <button type="button" data-defer="${i}" aria-pressed="${delayed}">${label}</button></div>
+                    ${_renderCard(r.item,r.group)}</section>`;
+            }).join('');
+            list.onclick=e=>{
+                const btn=e.target.closest('[data-defer]');
+                if (!btn) return;
+                const key=id(shown[Number(btn.dataset.defer)]);
+                if (deferred.has(key)) deferred.delete(key); else deferred.add(key);
+                draw();
+                list.querySelector('[data-defer]')?.focus({preventScroll:true});
+            };
+        };
+        filters.replaceChildren();
+        for (const [key,label] of Object.entries(labels)) {
+            const count=key==='all'?rows.length:rows.filter(r=>r.group===key).length;
+            if (!count) continue;
+            const b=document.createElement('button');
+            b.type='button';
+            b.dataset.filter=key;
+            b.textContent=label+' · '+count;
+            b.onclick=()=>{dqState.filter=key;draw();};
+            filters.append(b);
+        }
+        draw();
+        return true;
+    }
+
     function renderDailyQueue(data) {
         if (!data || typeof data !== 'object') return;
         const isEs = _isEs();
@@ -341,13 +429,23 @@
         setCount('dq-badge-cooling', coolingDown.length);
         setCount('dq-badge-collections', collectionsDue.length);
 
-        const totalActionable = dueToday.length + coolingDown.length + (hasLending || hasCommerce ? collectionsDue.length : 0);
+        const suggestions=(data.suggestions||[]).filter(r=>r.entity_type==='missed'||hasCommerce);
+        const totalActionable = suggestions.length + dueToday.length + coolingDown.length + (hasLending || hasCommerce ? collectionsDue.length : 0);
         const sideBadge = document.getElementById('side-badge-daily-queue');
         if (sideBadge) {
             sideBadge.innerText = String(totalActionable);
             sideBadge.classList.toggle('hidden', totalActionable === 0);
         }
 
+        const ranked=document.getElementById('dq-ranked');
+        ranked.replaceChildren();
+        ranked.onclick=null;
+        ranked.hidden=true;
+        document.getElementById('dq-blocks-grid').hidden=false;
+        if (data.brief) window.NuraHome?.showBrief?.(data.brief);
+        if (data.priorities?.length && renderPriorities(data,{
+            due:dueToday,collections:collectionsDue,cooling:coolingDown,suggestion:suggestions
+        })) return;
         const filters = document.getElementById('dq-filters');
         const sections = [
             ['due','dq-due-today-list',dueToday.length,isEs?'Seguimientos y citas':'Follow-ups and appointments'],
@@ -402,6 +500,11 @@
     let queueSession = 0;
     window.resetDailyQueue = () => {
         queueSession++;
+        deferred.clear();
+        const ranked=document.getElementById('dq-ranked');
+        ranked.onclick=null;
+        ranked.replaceChildren();
+        ranked.hidden=true;
         dqState.requestId++;
         dqState.lastPayload = null;
         dqState.filter='all';

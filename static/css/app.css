@@ -413,8 +413,6 @@
     .sales-home #dash-today-appts-title { font-size: clamp(20px,1.6vw,26px); line-height: 1.3; }
     #dash-today-appts-list { max-height: 345px; overflow: auto; }
     #dash-today-appts-list > p { font-size: 15px; }
-    #dash-today-appts-list [data-today-appt-row] { font-size: 14px; flex-wrap: wrap; row-gap: 8px; }
-    #dash-today-appts-list [data-today-appt-row] > div:first-of-type { min-width: min(210px,100%); }
     #home-day :is(a,button) { min-height: 38px; font-size: 14px; }
     .home-line { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
     .home-line h2 { font-size: clamp(18px,1.4vw,22px); font-weight: 750; letter-spacing: -.03em; }
@@ -466,7 +464,6 @@
 }
 @media screen and (max-width: 639px) {
     #dash-today-appts-list { max-height: 60vh; }
-    #dash-today-appts-list [data-today-appt-row] > div:first-of-type { min-width: min(160px,100%); }
 }
 
 /* Guided setup and reporting use the shared workspace controls. */
@@ -642,4 +639,79 @@
     #cc-new {font-size:13px;padding-inline:10px}
     #cc-items-list {gap:14px}
     #cc-form input:not([type=file]),#cc-form select {font-size:16px}
+}
+
+/* Read-only daily guidance */
+#dq-ranked[hidden],#dq-blocks-grid[hidden],#home-brief[hidden],.nura-next[hidden] {display:none!important}
+#home-brief,.nura-next {display:flex;align-items:center;gap:10px 18px;justify-content:space-between;flex-wrap:wrap;background:#edf6ff;color:#113961;padding:15px 19px;border:1px solid #d7e9fa;border-radius:15px;line-height:1.45}
+#home-brief>div,.nura-next>div {min-width:0;flex:1 1 260px;overflow-wrap:anywhere}
+#home-brief strong,.nura-next strong {font-size:15px}
+#home-brief p,.nura-next p {color:#385777;font-size:14px;margin-top:3px}
+#home-brief button,.nura-next button {min-height:44px;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:600}
+#home-brief button {color:#055da5;background:white}
+.nura-next {margin:14px 0}
+#dq-ranked {max-width:920px;margin-inline:auto;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.dq-ranked-row {border:1px solid #dfe6ef;border-radius:16px;background:white;min-width:0}
+.dq-ranked-row:first-child {border-color:#97c7ed}
+.dq-ranked-row article.fintech-card {border:none;box-shadow:none;padding:12px 17px;border-radius:16px}
+.dq-ranked-row .dq-actions {max-width:450px}
+.dq-why {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 17px;border-bottom:1px solid #edf1f7;line-height:1.4}
+.dq-why span {font-size:13px;color:#125e9d;font-weight:600;padding-block:8px}
+.dq-why button {font-size:13px;min-height:44px;color:#52667c;flex-shrink:0;max-width:40%}
+.dq-why button:hover {text-decoration:underline}
+.dq-why button[aria-pressed=true] {color:#085baf;font-weight:600}
+
+/* Today's appointments adapt to the card width, including split dashboards. */
+@media screen {
+    #dash-today-appointments-card { container: appointments / inline-size; }
+    #dash-today-appointments-card > div:first-child {
+        display:flex; align-items:center; justify-content:space-between; gap:6px; padding-bottom:6px;
+    }
+    #dash-today-appointments-card > div:first-child > div:first-child {display:flex; align-items:center; gap:6px}
+    #dash-today-appointments-card > div:first-child svg {width:16px; height:16px}
+    #dash-today-appts-list {margin-top:0}
+    #dash-link-view-agenda {display:block; margin:0 0 0 auto; color:var(--nura-brand); font-weight:600}
+    [data-today-appt-row] {
+        display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:start;
+        gap:4px 12px; padding:9px 0; color:#12223b; font-size:14px; line-height:20px;
+    }
+    .appt-time {font-variant-numeric:tabular-nums; font-weight:650; padding-top:2px}
+    .appt-person {min-width:0; text-align:left; padding:2px 0}
+    .appt-person strong,.appt-person span {display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+    .appt-person:enabled:hover strong {color:var(--nura-brand)}
+    .appt-person span {color:#526581; font-size:13px}
+    .appt-person svg {display:inline-block; vertical-align:-3px; margin-right:4px}
+    .appt-actions {grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px}
+    .appt-actions > *, .appt-details button {
+        display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0 10px;
+        font-weight:600; border-radius:10px; color:#174477; background:#eff5fc;
+    }
+    .appt-actions a {color:#047553; background:#ecfaf4; text-decoration:none}
+    .appt-actions svg {width:15px; height:15px}
+    .appt-actions [data-appt-more] {min-width:44px; color:#42536b; background:transparent}
+    .appt-actions [aria-expanded=true],.appt-actions > *:hover,.appt-details button:hover {background:#e1ecf7}
+    .appt-details {grid-column:1/-1; padding:10px; background:#f7f9fc; border-radius:10px; overflow-wrap:anywhere}
+    .appt-details strong {display:block}
+    .appt-details p {white-space:pre-line}
+    .appt-details [data-outcome=cancelled] {color:#ad2929; background:transparent}
+}
+@container appointments (min-width:580px) {
+    [data-today-appt-row] {grid-template-columns:max-content minmax(0,1fr) max-content; padding:12px 0}
+    .appt-actions {grid-column:3; align-self:center}
+}
+@container appointments (max-width:340px) {
+    #dash-today-appointments-card > div:first-child svg {display:none}
+    .sales-home #dash-today-appts-title {font-size:17px}
+    #home-day #dash-btn-schedule-appt {padding-inline:6px; font-size:13px}
+    .appt-actions > * {padding-inline:6px}
+}
+@media screen and (max-width:639px) {
+    #app-view:has(#tab-home.active) #user-email-display {display:none!important}
+    .sales-home #home-heading > div:last-child:has(#home-sale:not(.module-hidden)) {
+        flex-wrap:nowrap; align-items:stretch; gap:8px;
+    }
+    .sales-home #home-heading :is(#home-sale,#dash-new-quote) {
+        box-sizing:border-box; border-width:1px; border-style:solid; flex:1 1 50%; min-width:0; min-height:44px; padding:8px 4px; line-height:1.3;
+        font-size:clamp(13px,3.6vw,14px); white-space:normal;
+    }
 }

@@ -11,6 +11,7 @@ from dependencies.auth import request_module_codes, require_module, require_role
 from dependencies.db import get_db
 from models import CommerceQuoteModel, CustomerModel, InteractionModel, LeadModel, UserModel
 from services.sales import list_sales
+from services.intelligence import next_action
 
 router = APIRouter(prefix="/api/directory", dependencies=[Depends(require_module("CORE"))])
 read = require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")
@@ -115,19 +116,23 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
         email=person.email, address=person.address_full if cid else None,
         company=person.trade_name, next_action=None if cid else person.next_action_at,
         activity=[dict(interaction_id=item.id, lead_id=item.lead_id, customer_id=item.customer_id,
+                       estate=(item.calendar_ref or "").startswith("re/"),
                        at=item.created_at, outcome=item.outcome, appointment_at=item.appointment_at, author=author, text=item.content, type=item.interaction_type,
                        follow=item.next_follow_up_at, follow_type=item.next_follow_up_type)
                   for item, author in activities],
     )
     if not cid and person.stage not in ("LOST", "CONVERTED") and person.next_follow_up_type == "MEETING":
         data["meeting"] = person.next_follow_up_at
+    sales = []
     if "COMMERCE" in modules:
         q = CommerceQuoteModel
         quotes = db.query(q).filter(q.tenant_id == tenant, related(q)).order_by(q.created_at.desc())
         data["quotes"] = [dict(id=x.id, code=x.quote_number, status=x.status, at=x.created_at,
+                               updated=x.updated_at or x.created_at, follow=x.next_action_at,
                                cents=int(x.total_amount * 100)) for x in quotes]
         if cid:
             sales = list_sales(db, tenant, customer_id=cid)
             data["sales"] = [{k: sale[k] for k in ("id", "number", "at", "total", "balance", "quote", "quote_id", "lines")}
                              for sale in sales]
+    data["recommendation"] = next_action(db, tenant, data, sales)
     return data

@@ -258,6 +258,11 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None, enabled_modules
             }
         else:
             bucket["count"] += 1
+            # Preserve one customer card while giving an imminent visit precedence over an older call.
+            def soon(row, when):
+                return row.next_follow_up_type == "MEETING" and now_utc <= when <= now_utc + timedelta(hours=1)
+            if soon(inter, inter_utc) and not soon(bucket["earliest"], bucket["earliest_utc"]):
+                bucket.update(earliest=inter, earliest_utc=inter_utc)
 
     for _, entry in grouped_cust_appts.items():
         customer: CustomerModel = entry["customer"]
@@ -494,7 +499,8 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None, enabled_modules
     due_today = [item for _, item in due_today_entries]
     cooling_down = [item for _, item in cooling_entries]
 
-    return {
+    from services.intelligence import queue_priorities
+    data = {
         "generated_at": now_utc.isoformat(),
         "enabled_modules": enabled_modules,
         "counts": {
@@ -506,6 +512,7 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None, enabled_modules
         "cooling_down": cooling_down,
         "collections_due": collections_due,
     }
+    return queue_priorities(db, tenant_id, data, now_utc, today_local)
 
 
 def _validate_entity_type_and_module(db: Session, tenant_id: int, entity_type: str) -> str:

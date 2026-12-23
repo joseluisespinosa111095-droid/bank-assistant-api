@@ -53,12 +53,14 @@ def _raise_queue_http_error(
 
 @router.get("/api/daily-queue", dependencies=[Depends(require_core_module)])
 def fetch_daily_queue(
+    brief: bool = False,
     current_user: UserModel = Depends(require_commercial_tenant),
     db: Session = Depends(get_db),
     enabled: list[str] = Depends(request_module_codes),
 ):
-    return get_daily_queue(db, tenant_id=current_user.tenant_id, viewer=current_user,
+    data = get_daily_queue(db, tenant_id=current_user.tenant_id, viewer=current_user,
                            enabled_modules=enabled)
+    return data["brief"] if brief else data
 
 
 @router.post(
