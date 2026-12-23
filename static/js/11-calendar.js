@@ -117,7 +117,7 @@
     function _filterTodayEvents(events) {
         const todayIso = _todayLocalIso();
         return (Array.isArray(events) ? events : [])
-            .filter(ev => ev && ev.date === todayIso)
+            .filter(ev => ev && !ev.outcome && ev.date === todayIso)
             .sort((a, b) => {
                 const ta = String(a.time || '99:99');
                 const tb = String(b.time || '99:99');
@@ -243,15 +243,21 @@
         renderAllMountedCalendars();
 
         try {
-            const res = await fetch(`/api/leads/calendar?year=${calState.year}&month=${calState.month}`);
+            const res = await fetch(`/api/leads/calendar?year=${calState.year}&month=${calState.month}&include_history=true`);
             if (res.status === 401) {
                 if (typeof mostrarAuthView === 'function') mostrarAuthView();
                 return;
             }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            calState.events = Array.isArray(data.events) ? data.events : [];
-            calState.counts = data.counts || { total: calState.events.length, calls: 0, meetings: 0 };
+            const past = Array.isArray(data.history) ? data.history : [];
+            const scheduled = Array.isArray(data.events) ? data.events : [];
+            calState.events = [...scheduled, ...past].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+            calState.counts = {
+                total:calState.events.length,
+                calls:scheduled.filter(e=>e.activity_type==='CALL').length,
+                meetings:calState.events.filter(e=>e.activity_type==='MEETING').length
+            };
             const nowToday = new Date();
             if (calState.year === nowToday.getFullYear() && calState.month === nowToday.getMonth() + 1) {
                 calState.todayEvents = _filterTodayEvents(calState.events);
@@ -331,6 +337,14 @@
                 const clickHandler = !isCustomer && ev.lead_id
                     ? `openCalendarEventTarget('LEAD', ${Number(ev.lead_id)})`
                     : (ev.customer_id ? `openCalendarEventTarget('CUSTOMER', ${Number(ev.customer_id)})` : '');
+                if (ev.outcome) {
+                    const status = Directory.outcomeLabel(ev.outcome);
+                    return `<button type="button" data-cal-history="true" onclick="${clickHandler}"
+                        class="w-full text-left p-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                        <span class="block truncate">${_esc(ev.time)} · ${_esc(ev.person_name)}</span>
+                        <strong class="${ev.outcome==='ATTENDED'?'text-emerald-700':'text-slate-600'}">${_esc(status)}</strong>
+                    </button>`;
+                }
                 const evKey = _registerCalEvent(ev);
                 const canDisp = _canAccessCalendar();
                 return `
@@ -875,7 +889,7 @@
                     _showDispositionPostActions({
                         tone: 'emerald',
                         title: 'Resultado registrado: Asistió',
-                        subtitle: `La actividad de ${target.person_name} se guardó en el historial. ¿Deseas crearle una cotización ahora?`,
+                        subtitle: `La actividad de ${target.person_name} se guardó en el historial. Puedes continuar desde su perfil.`,
                         showCreateQuote: true,
                         waUrl: null,
                         waPreview: null,
@@ -942,6 +956,14 @@
                 waBox.classList.add('hidden');
             }
         }
+        const pay = document.getElementById('cdm-post-pay');
+        const target = calState.dispositionTarget;
+        pay.hidden = !(showCreateQuote && target && NuraSales.canCollect());
+        pay.textContent = _isEs() ? 'Registrar pago' : 'Record payment';
+        pay.onclick = pay.hidden ? null : () => {
+            closeCalendarDispositionModal();
+            Directory.open(target.contact_type,target.contact_id,'payment');
+        };
         if (quoteBtn) quoteBtn.classList.toggle('hidden', !showCreateQuote);
         if (waLink) {
             if (waUrl) {

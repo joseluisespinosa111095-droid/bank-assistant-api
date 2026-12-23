@@ -72,8 +72,10 @@ def pay(sale_id: int, payload: Abono, user: UserModel = Depends(cashier), db: Se
 
 
 @router.get("/sales")
-def sales(user: UserModel = Depends(read), db: Session = Depends(get_db)):
-    return {"items":list_sales(db, user.tenant_id), "today":local_day()}
+def sales(user: UserModel = Depends(read), db: Session = Depends(get_db),
+          customer_id: int | None = None, sale_id: int | None = None):
+    return {"items": list_sales(db, user.tenant_id, customer_id=customer_id, sale_id=sale_id),
+            "today": local_day()}
 
 
 @router.get("/customers/{customer_id}/history")

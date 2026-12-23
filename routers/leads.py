@@ -473,6 +473,7 @@ def _create_lead(payload: LeadCreateRequest, request: Request, current_user: Use
 def get_leads_calendar(
     year: int = Query(..., ge=2020, le=2100),
     month: int = Query(..., ge=1, le=12),
+    include_history: bool = False,
     current_user: UserModel = Depends(
         require_roles("OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER")
     ),
@@ -584,7 +585,7 @@ def get_leads_calendar(
             if inter.lead_id and inter.lead_id in leads_map:
                 l = leads_map[inter.lead_id]
                 if ("LEAD", l.id, day_iso, time_hm) in seen_keys:
-                    if (inter.calendar_ref or "").startswith("re/"):
+                    if inter.next_follow_up_at == l.next_follow_up_at or (inter.calendar_ref or "").startswith("re/"):
                         for event in events:
                             if event["lead_id"] == l.id and event["date"] == day_iso and event["time"] == time_hm:
                                 event.update(interaction_id=inter.id, notes=inter.content)
@@ -633,6 +634,26 @@ def get_leads_calendar(
                     "notes": inter.content,
                 })
 
+    # History never participates in the pending queue or the dashboard counts.
+    history = []
+    if include_history:
+        m, l, c = InteractionModel, LeadModel, CustomerModel
+        rows = (db.query(m, l, c)
+                .outerjoin(l, (l.tenant_id == m.tenant_id) & (l.id == m.lead_id))
+                .outerjoin(c, (c.tenant_id == m.tenant_id) & (c.id == m.customer_id))
+                .filter(m.tenant_id == current_user.tenant_id, m.interaction_type == "MEETING",
+                        m.appointment_at.between(month_start_utc, month_end_utc))
+                .order_by(m.appointment_at, m.id))
+        for item, prospect, client in rows:
+            if not client and not prospect:
+                continue
+            local = _to_local_dt(item.appointment_at)
+            history.append(dict(id=f"result-{item.id}", outcome=item.outcome,
+                                date=local.date().isoformat(), time=local.strftime("%H:%M"),
+                                activity_type="MEETING", contact_type="customer" if client else "lead",
+                                customer_id=item.customer_id, lead_id=item.lead_id,
+                                person_name=client.full_legal_name if client else prospect.full_name))
+
     events.sort(key=lambda e: (e["date"], e["time"], e["person_name"]))
     calls_count = sum(1 for e in events if e["activity_type"] == "CALL")
     meetings_count = sum(1 for e in events if e["activity_type"] == "MEETING")
@@ -646,6 +667,7 @@ def get_leads_calendar(
             "meetings": meetings_count,
         },
         "events": events,
+        **({"history": history} if include_history else {}),
     }
 
 
@@ -1097,6 +1119,12 @@ def record_calendar_activity_disposition(
                     if earliest:
                         target_interactions = [earliest]
 
+        if payload.interaction_id is not None and not target_interactions[0].next_follow_up_at:
+            raise HTTPException(409, "Esta actividad ya tiene resultado. Actualiza la agenda.")
+        if len(target_interactions) > 1:
+            raise HTTPException(409, "Selecciona una sola actividad en la agenda.")
+        original_slot = (target_interactions[0].next_follow_up_at if target_interactions
+                         else lead.next_follow_up_at if lead else None)
         estate_targets = [x for x in target_interactions if (x.calendar_ref or "").startswith("re/")]
         if estate_targets:
             if len(target_interactions) != 1 or not estate_targets[0].next_follow_up_at:
@@ -1154,6 +1182,7 @@ def record_calendar_activity_disposition(
             direction="OUTBOUND",
             visibility="INTERNAL",
             outcome=interaction_outcome,
+            appointment_at=original_slot if is_meeting else None,
             content=history_content,
             next_follow_up_at=new_sched_utc if outcome == "rescheduled" else None,
             next_follow_up_type=resolved_type if outcome == "rescheduled" else None,

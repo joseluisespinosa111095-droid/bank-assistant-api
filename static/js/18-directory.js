@@ -301,6 +301,11 @@ const Directory = (() => {
         };
     }
 
+    const outcomeLabel = outcome => ({
+        ATTENDED:tr('Asistió','Attended'), NO_SHOW:tr('No asistió','No show'),
+        CANCELLED:tr('Cancelada','Cancelled'), RESCHEDULED:tr('Reprogramada','Rescheduled')
+    })[outcome] || '';
+
     async function profile(p, tab, logCall) {
         const lead = p.kind === 'lead';
         const lang = tr('es-MX','en-US');
@@ -319,6 +324,11 @@ const Directory = (() => {
                 meetings.set(date(a.follow),a);
         }
         const appointments = [...meetings.values()].sort((a,b)=>Date.parse(a.follow)-Date.parse(b.follow));
+        const past = p.activity.filter(a=>a.type==='MEETING' && outcomeLabel(a.outcome))
+            .sort((a,b)=>Date.parse(b.appointment_at||b.at)-Date.parse(a.appointment_at||a.at))
+            .map(a=>line(a.appointment_at ? date(a.appointment_at) :
+                tr('Resultado registrado el ','Outcome recorded on ')+date(a.at),
+                [a.text,a.author].filter(Boolean).join(' · '),outcomeLabel(a.outcome))).join('');
         const next = appointments.find(a=>Date.parse(a.follow)>=Date.now());
         const activity = p.activity.map(a=>line(a.text,[a.author,date(a.at)].filter(Boolean).join(' · ')));
         const contact = detail(tr('Teléfono','Phone'),p.phone)+detail(tr('Otro teléfono','Other phone'),p.secondary)+
@@ -344,7 +354,8 @@ const Directory = (() => {
                     button('result'+i,tr('Registrar resultado','Record outcome'))+
                     button('move'+i,tr('Reprogramar','Reschedule'))+
                     button('cancel'+i,tr('Cancelar cita','Cancel appointment'))+'</div>'
-                    : button('agenda',tr('Abrir agenda','Open calendar')))).join('')||empty)]
+                    : button('agenda',tr('Abrir agenda','Open calendar')))).join('')||empty)+
+                box(tr('Historial de citas','Appointment history'),past||empty)]
         ];
         const labels = {quoted:tr('Abierta','Open'),follow_up:tr('En seguimiento','Follow-up'),
             closed_won:tr('Aceptada','Accepted'),closed_lost:tr('Rechazada','Declined')};
@@ -380,6 +391,9 @@ const Directory = (() => {
             actions.push(button('schedule',tr('Agendar cita','Schedule appointment'),'d-primary'));
         if (available && writable() && p.quotes && hasModule('COMMERCE',viewer))
             actions.push(button('quote',tr('Cotizar','New quote')));
+        const canPay = available && !!p.quotes && hasModule('COMMERCE',viewer) && NuraSales.canCollect();
+        const payLabel = tr('Registrar pago','Record payment');
+        if (canPay) actions.push(button('payment',payLabel,'d-primary'));
         if (writable() || (!lead && viewer.role==='OPERATIONS_OFFICER'))
             actions.push(button('log',tr('Registrar interacción','Log interaction')));
         if (writable()) actions.push(button('edit',tr('Editar','Edit')));
@@ -493,6 +507,51 @@ const Directory = (() => {
             const control = root.querySelector('[data-do='+name+']');
             if (control) control.onclick = fn;
         };
+        function paymentOptions() {
+            if (!canPay || version!==ticket) return;
+            const sales = p.sales || [];
+            const balances = sales.filter(s=>s.balance>0);
+            const unpaid = quotes.filter(q=>!sales.some(s=>s.quote_id===q.id || s.quote===q.code) &&
+                (q.status==='closed_won' && (!lead || writable()) ||
+                    writable() && ['quoted','follow_up'].includes(q.status)));
+            dialog(payLabel,'<h3>'+esc(p.name)+'</h3>'+
+                (balances.length ? box(tr('Saldos pendientes','Outstanding balances'),balances.map((s,i)=>
+                    line(s.number+' · '+s.quote,date(s.at,false),money(s.balance))+
+                    button('balance'+i,tr('Registrar abono','Record installment'),'d-primary')).join('')) : '')+
+                (unpaid.length ? box(tr('Cotizaciones sin venta','Quotes without a sale'),unpaid.map((q,i)=>
+                    line(q.code,date(q.at,false)+' · '+labels[q.status],money(q.cents))+
+                    button('charge'+i,q.status==='closed_won'?tr('Cobrar','Collect'):
+                        tr('Confirmar aceptación y cobrar','Confirm acceptance and collect'),'d-primary')).join('')) : '')+
+                (!balances.length && !unpaid.length ? '<p>'+tr('No hay saldos ni cotizaciones disponibles para cobrar.',
+                    'No outstanding balances or eligible quotes.')+'</p>'+
+                    (writable()?button('newQuote',tr('Crear cotización','New quote')):'') : ''));
+            const on = (key,fn) => {
+                const el = modal.querySelector('[data-do="'+key+'"]');
+                if (el) el.onclick=()=>{
+                    if (version!==ticket || !NuraSales.canCollect()) return;
+                    modal.close();
+                    fn();
+                };
+            };
+            on('newQuote',()=>openCommerceQuoteModal(p.kind,p.id,{onSaved:refresh}));
+            balances.forEach((s,i)=>on('balance'+i,()=>NuraSales.collect(s.id,p.id)));
+            unpaid.forEach((q,i)=>on('charge'+i,async()=>{
+                if (q.status==='closed_won') return NuraSales.start(q.id);
+                try {
+                    const res=await fetch('/api/commerce/quotes/'+Number(q.id),{cache:'no-store'});
+                    if (!res.ok) throw Error();
+                    const data=await res.json();
+                    if (version!==ticket || !section.classList.contains('active') || modal.open) return;
+                    if (data.id!==q.id || data.quote_number!==q.code || data.status!==q.status || data.sale_id ||
+                        (lead ? data.lead_id : data.customer_id || data.converted_customer_id)!==p.id) {
+                        NuraUI.toast(tr('La cotización cambió. Revisa el perfil.','Quote changed. Review the profile.'),{type:'info'});
+                        return refresh();
+                    }
+                    profileQuoteAction(data,'sale');
+                } catch { NuraUI.toast(error(),{type:'error'}); }
+            }));
+        }
+        bind('payment',paymentOptions);
         bind('schedule',()=>openCalendarScheduleModal(null,p.kind,{directoryContact:p},refresh));
         bind('quote',()=>openCommerceQuoteModal(p.kind,p.id,{onSaved:refresh}));
         bind('log',()=>interaction(p,refresh));
@@ -517,6 +576,7 @@ const Directory = (() => {
         });
         const index = typeof tab === 'string' ? tabs.findIndex(t=>t[2]===tab) : tab;
         await select(tabs[index] ? index : 0);
+        if (tab==='payment') paymentOptions();
     }
 
     function handle(e) {
@@ -545,5 +605,5 @@ const Directory = (() => {
             }))
         };
     }
-    return {configure,navigate,search,create,open,activeContacts,refreshProfile};
+    return {configure,navigate,search,create,open,activeContacts,refreshProfile,outcomeLabel};
 })();

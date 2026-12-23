@@ -391,6 +391,7 @@ class InteractionModel(Base):
     __tablename__ = "interactions"
     __table_args__ = (
         Index("ix_interaction_calendar_ref", "tenant_id", "calendar_ref"),
+        Index("ix_interactions_appointment", "tenant_id", "appointment_at"),
         CheckConstraint("lead_id IS NOT NULL OR customer_id IS NOT NULL", name="ck_interactions_target_present"),
         ForeignKeyConstraint(
             ["tenant_id", "lead_id"],
@@ -420,6 +421,7 @@ class InteractionModel(Base):
     visibility = Column(String(20), default="INTERNAL", nullable=False)
     outcome = Column(String(40), nullable=True)
     content = Column(Text, nullable=False)
+    appointment_at = Column(DateTime(timezone=True), nullable=True)
     next_follow_up_at = Column(DateTime(timezone=True), nullable=True)
     next_follow_up_type = Column(String(20), nullable=True)
     created_by_user_id = Column(Integer, nullable=False)
