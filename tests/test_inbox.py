@@ -37,6 +37,20 @@ def test_manual_log_isolation_retry_and_status(d1_env):
     assert c.post(url,headers=h,json={**data,"channel":"email"}).status_code == 409
 
 
+def test_agent_can_use_but_cannot_edit_shared_templates(d1_env):
+    from models import UserModel
+    with d1_env["SessionLocal"]() as db:
+        db.get(UserModel, d1_env["u_a"]).role = "SALES_AGENT"
+        db.commit()
+    c,h = _login("ventas@tallernorte.mx")
+    url = ROOT+"/templates"
+    assert c.get(url).status_code == 200
+    data = dict(name="Saludo",body="Hola {{cliente}}",channel="both")
+    assert c.post(url,headers=h,json=data).status_code == 403
+    assert c.put(url+"/1",headers=h,json=data).status_code == 403
+    assert c.delete(url+"/1",headers=h).status_code == 403
+
+
 def test_templates(d1_env):
     c,h = _login("ventas@tallernorte.mx")
     other,oh = _login("ventas@clinicasur.mx")
