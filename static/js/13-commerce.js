@@ -43,19 +43,19 @@
 
     const STATUS_META = {
         quoted: {
-            label: 'Cotizado',
+            label: 'Abierta',
             badge: 'bg-blue-50 text-blue-700 border-blue-200',
         },
         follow_up: {
-            label: 'Seguimiento',
+            label: 'En seguimiento',
             badge: 'bg-amber-50 text-amber-800 border-amber-200',
         },
         closed_won: {
-            label: 'Ganado',
+            label: 'Aceptada',
             badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
         },
         closed_lost: {
-            label: 'Perdido',
+            label: 'Rechazada',
             badge: 'bg-slate-100 text-slate-600 border-slate-200',
         },
     };
@@ -145,7 +145,11 @@
         await loadCommerceQuotes();
     }
 
-    function setCommerceStatusFilter(statusVal) {
+    function setCommerceStatusFilter(statusVal,monthStart) {
+        if (statusVal==='won_month') {
+            commState.monthStart=Date.parse(monthStart);
+            if (!Number.isFinite(commState.monthStart)) statusVal='closed_won';
+        }
         commState.statusFilter = statusVal || 'all';
         _syncStatusFilterPills();
         if (commState.quotesPayload) {
@@ -168,6 +172,8 @@
 
     function _syncStatusFilterPills() {
         const statuses = ['all', 'open', 'closed_won', 'closed_lost'];
+        const monthly = document.getElementById('comm-month-filter');
+        if (monthly) monthly.hidden=commState.statusFilter!=='won_month';
         statuses.forEach(st => {
             const btn = document.getElementById(`comm-filter-${st}`);
             if (!btn) return;
@@ -212,7 +218,9 @@
         const searchDigits = searchRaw.replace(/\D/g, '');
 
         return allItems.filter(q => {
-            if (filter === 'open') {
+            if (filter === 'won_month') {
+                if (q.status!=='closed_won' || !(Date.parse(q.updated_at||q.created_at)>=commState.monthStart)) return false;
+            } else if (filter === 'open') {
                 if (q.status !== 'quoted' && q.status !== 'follow_up') return false;
             } else if (filter === 'closed_won' || filter === 'closed_lost') {
                 if (q.status !== filter) return false;
@@ -255,7 +263,7 @@
         const subEl = document.getElementById('comm-kpi-open-sub');
         if (subEl) {
             const qWord = openCount === 1 ? 'cotización abierta' : 'cotizaciones abiertas';
-            subEl.innerText = `${openCount} ${qWord} (Cotizado y Seguimiento)`;
+            subEl.innerText = `${openCount} ${qWord}`;
         }
 
         const setTxt = (id, val) => {
@@ -290,12 +298,7 @@
                     <td colspan="5" class="py-12 px-4 text-center">
                         <p class="text-sm font-semibold text-slate-700">${hasSearchOrFilter ? 'No se encontraron cotizaciones con este filtro' : 'Aún no tienes cotizaciones registradas'}</p>
                         <p class="text-xs text-slate-400 mt-1">${hasSearchOrFilter ? 'Prueba cambiando el filtro o limpiando la búsqueda.' : 'Crea tu primera cotización para enviarla por WhatsApp y dar seguimiento.'}</p>
-                        ${canWrite ? `
-                        <div class="mt-4">
-                            <button type="button" onclick="openCommerceQuoteModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nueva Cotización</button>
-                        </div>
-                        ` : ''}
-                    </td>
+                        </td>
                 </tr>
             `;
             return;
@@ -304,7 +307,7 @@
         const nowMs = Date.now();
 
         tbody.innerHTML = items.map(q => {
-            const meta = STATUS_META[q.status] || { label: q.status, badge: 'bg-slate-100 text-slate-600 border-slate-200' };
+            const meta = q.sale_id ? {...STATUS_META.closed_won,label:'Vendida'} : STATUS_META[q.status] || { label: q.status, badge: 'bg-slate-100 text-slate-600 border-slate-200' };
             const contactBadge = '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">Cliente</span>';
 
             const lineCount = Array.isArray(q.items) ? q.items.length : 0;

@@ -32,6 +32,13 @@ window.NuraHome = (() => {
         const commerce = !!user && hasModule('COMMERCE',user);
         el('app-view').classList.toggle('nura-work',!!user);
         el('app-view').classList.toggle('sales-home',commerce);
+        const activity = el('dash-recent-activity-toggle')?.parentElement;
+        const destination = el(commerce?'tab-results':'dash-core-funnel-card');
+        if (activity && destination && activity.parentElement !== destination) {
+            destination.append(activity);
+            activity.classList.toggle('fintech-card',commerce);
+            activity.classList.toggle('p-5',commerce);
+        }
         if (viewer !== user || !commerce) {
             cache = null;
             period = 'month';
@@ -85,13 +92,20 @@ window.NuraHome = (() => {
         panel.replaceChildren();
     }
 
+    function openQuotes(filter) {
+        el('comm-quote-search').value='';
+        switchTab('commerce');
+        setCommerceStatusFilter(filter,cache?.data.month_start);
+    }
     const actions = {
-        sales: () => NuraSales.list(),
+        sales: () => NuraSales.periodReport('sales',period),
+        receipts: () => NuraSales.periodReport('receipts',period),
+        todayReceipts: () => NuraSales.periodReport('receipts','today'),
         late: () => NuraSales.list(null,'overdue'),
         due: () => NuraSales.list(null,'pending'),
         calls: () => { switchTab('leads'); switchLeadsSubView('call-list'); },
-        wins: () => { switchTab('commerce'); setCommerceStatusFilter('closed_won'); },
-        commerce: () => switchTab('commerce'),
+        wins: () => openQuotes('won_month'),
+        commerce: () => openQuotes('open'),
         queue: () => switchTab('daily-queue'),
         leads: () => switchTab('leads'),
         customers: () => switchTab('directory')
@@ -117,14 +131,14 @@ window.NuraHome = (() => {
         const card = (type,key,label,value,sub) => `<button type="button" class="fintech-card" data-home="${key}"><span>${label}</span>${icon(type)}<strong>${value}</strong><small>${sub}</small></button>`;
         panel.innerHTML = `<div class="home-caption">${tr('Ventas comerciales · MXN · El saldo por cobrar incluye lo vencido','Commercial sales · MXN · Outstanding includes overdue')}</div>
             <div class="home-kpis">`+
-            card('cash','sales',tr('Cobrado hoy','Collected today'),amount(s.received_today),count(s.payments_today,tr('pago','payment'),tr('pagos','payments')))+
+            card('cash','todayReceipts',tr('Cobrado hoy','Collected today'),amount(s.received_today),count(s.payments_today,tr('pago','payment'),tr('pagos','payments')))+
             card('bill','due',tr('Por cobrar','Outstanding'),amount(s.balance),clients(s.customers))+
             card('late','late',tr('Vencido','Overdue'),amount(s.overdue),clients(s.overdue_customers))+
             card('quote','commerce',tr('Por cerrar','Open pipeline'),amount(Math.round(data.open_pipeline_amount*100)),count(data.open_quotes_count,tr('cotización','quote'),tr('cotizaciones','quotes')))+
             `</div><section class="fintech-card home-report"><div class="home-line"><h2>${tr('Resumen comercial','Sales overview')}</h2>
             <select class="fintech-input" aria-label="${tr('Periodo de ventas y cobros','Sales and receipts period')}">
             <option value="month">${tr('Este mes','This month')}</option><option value="today">${tr('Hoy','Today')}</option></select></div>
-            <div class="home-stats"></div><button data-home="wins">${tr('Cotizaciones ganadas este mes','Quotes won this month')} · ${amount(Math.round(data.won_month_amount*100))} →</button></section>`;
+            <div class="home-stats"></div><button data-home="wins">${tr('Cotizaciones aceptadas este mes','Quotes accepted this month')} · ${amount(Math.round(data.won_month_amount*100))} →</button></section>`;
         const selector = panel.querySelector('select');
         selector.value = period;
         const stat = (key,label,value) => `<button data-home="${key}"><span>${label}</span><strong>${escapeHtml(String(value ?? '—'))}</strong></button>`;
@@ -132,11 +146,11 @@ window.NuraHome = (() => {
             period = selector.value;
             const suffix = period === 'month' ? tr(' del mes',' this month') : tr(' de hoy',' today');
             panel.querySelector('.home-stats').innerHTML =
-                stat('customers',tr('Expedientes activos','Active records'),core.active_customers)+
+                stat('customers',tr('Clientes activos','Active customers'),core.active_customers)+
                 stat('leads',tr('Oportunidades abiertas','Open opportunities'),core.open_leads)+
-                stat('commerce',tr('Cotizaciones activas','Open quotes'),data.open_quotes_count)+
                 stat('sales',tr('Ventas','Sales')+suffix,amount(s['sold_'+period]))+
-                stat('sales',tr('Cobros','Receipts')+suffix,amount(s['received_'+period]));
+                (period==='month'?stat('receipts',tr('Cobros','Receipts')+suffix,amount(s.received_month)):'');
+            panel.querySelector('[data-home=wins]').hidden = period!=='month';
         };
         selector.onchange = update;
         update();

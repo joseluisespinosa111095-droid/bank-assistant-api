@@ -92,7 +92,15 @@ def direct(payload: DirectSale, user: UserModel = Depends(cashier), db: Session 
 
 @router.get("/sales")
 def sales(user: UserModel = Depends(read), db: Session = Depends(get_db),
-          customer_id: int | None = None, sale_id: int | None = None):
+          customer_id: int | None = None, sale_id: int | None = None,
+          period: Literal["today", "month"] | None = None, view: Literal["sales", "receipts"] = "sales"):
+    if period:
+        from services.sales import period_entries
+        now = datetime.now(get_crm_timezone())
+        return {"items": period_entries(db, user.tenant_id, period, view, now, customer_id, sale_id),
+                "today": now.date()}
+    if view == "receipts":
+        raise HTTPException(422, "Selecciona un periodo.")
     return {"items": list_sales(db, user.tenant_id, customer_id=customer_id, sale_id=sale_id),
             "today": local_day()}
 

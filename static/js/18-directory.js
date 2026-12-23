@@ -64,9 +64,9 @@ const Directory = (() => {
         if (tab !== 'directory' || !viewer) return;
         byId('topbar-section-title').textContent = customers();
         if (opening) return;
-        root.innerHTML = '<div class="d-head"><h1>'+customers()+'</h1>'+
+        root.innerHTML = '<div class="d-head"><h1>'+customers()+'</h1>'+ button('pipeline',tr('Oportunidades','Opportunities'))+
             (writable() ? button('add',add(),'d-primary') : '')+'</div><div class="d-box"></div>'+
-            '<div class="d-footer">'+button('pipeline',tr('Oportunidades','Opportunities'))+
+            '<div class="d-footer">'+
             button('records',tr('Expedientes y exportación','Records and export'))+'</div>';
         directory(root.querySelector('.d-box'),false);
     }
@@ -350,13 +350,16 @@ const Directory = (() => {
             detail(tr('Próximo seguimiento','Next follow-up'),p.next_action &&
                 !(next && Date.parse(p.next_action)===Date.parse(p.meeting) && Date.parse(next.follow)===Date.parse(p.meeting)) && date(p.next_action))+
             (p.quotes ? detail(tr('Cotizaciones abiertas','Open quotes'),String(pending.length)) : '')+
-            commercial;
+            (p.sales?.length ? detail(tr('Total en ventas','Total sales'),money(sold))+
+                detail(tr('Saldo de ventas','Sales balance'),money(owed))+
+                detail(tr('Última compra','Last purchase'),date(p.sales[0].at,false)) : '');
         const empty = '<p>'+tr('Sin registros por ahora.','No records yet.')+'</p>';
         const recent = tr('Actividad reciente','Recent activity');
         const tabs = [
-            [tr('Perfil','Profile'),'<div class="d-grid">'+box(tr('Datos de contacto','Contact details'),contact)+
+            [tr('Perfil','Profile'),'<div class="d-grid">'+box(tr('Datos de contacto','Contact details'),contact+
+                    (lead?'':button('record',tr('Datos del expediente','Customer record'),'d-back')))+
                 box(tr('Resumen','Summary'),summary)+'</div>'+box(recent,activity.slice(0,3).join('')||empty)],
-            [tr('Actividad','Activity'),box(tr('Interacciones del equipo','Team interactions'),activity.join('')||empty)],
+            [tr('Historial','History'),box(tr('Interacciones del equipo','Team interactions'),activity.join('')||empty)],
             [tr('Citas','Appointments'),box(tr('Citas programadas','Scheduled appointments'),appointments.map((a,i)=>
                 line(date(a.follow),a.text||'')+
                 (a.interaction_id ? '<div class="d-actions">'+
@@ -370,7 +373,7 @@ const Directory = (() => {
             closed_won:tr('Aceptada','Accepted'),closed_lost:tr('Rechazada','Declined')};
         if (p.quotes) tabs.push([tr('Cotizaciones','Quotes'),box(tr('Cotizaciones','Quotes'),quotes.map((q,i)=>
             '<details class="d-quote"><summary>'+line(q.code,date(q.at,false)+' · '+
-            (labels[q.status]||q.status),money(q.cents))+
+            (p.sales?.some(s=>s.quote_id===q.id)?tr('Vendida','Sold'):labels[q.status]||q.status),money(q.cents))+
             '<span>'+tr('Ver cotización','View quote')+'</span></summary><div></div></details>').join('')||empty)]);
         if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Resumen comercial','Sales summary'),'<div class="ds-summary">'+commercial+'</div>')+
             (p.sales.map((s,i)=>box(esc(s.number+' · '+s.quote),
@@ -381,8 +384,7 @@ const Directory = (() => {
                 line(tr('Pagado','Paid'),money(s.total-s.balance),tr('Saldo ','Balance ')+money(s.balance))+
                 '<div class="d-actions">'+button('sale'+i,tr('Ver venta y recibos','View sale and receipts'))+
                 (NuraSales.canCollect() && s.balance>0?button('pay'+i,tr('Registrar abono','Record installment')):'')+
-                (NuraSales.canCollect() && s.lines?.length?button('repeat'+i,tr('Repetir venta','Repeat sale')):'')+'</div>')).join('')||empty)+
-            button('history',tr('Ver historial y recibos','View history and receipts'),'d-back')]);
+                (NuraSales.canCollect() && s.lines?.length?button('repeat'+i,tr('Repetir venta','Repeat sale')):'')+'</div>')).join('')||empty)]);
         if (lead) {
             tabs.push([tr('Oportunidad','Opportunity'),null,'opportunity']);
         } else {
@@ -426,6 +428,13 @@ const Directory = (() => {
             '<div id="dir-panel"></div>';
         const controls = root.querySelectorAll('.d-tabs button');
         const picker = root.querySelector('.d-switch select');
+        const find = key=>tabs.findIndex(t=>t[2]===key);
+        for (const key of ['personal','summary']) {
+            const j=find(key);
+            if (j<0) continue;
+            controls[j].hidden=true;
+            picker.options[j].hidden=true;
+        }
         picker.onchange = () => select(Number(picker.value));
         let selection = 0;
         async function select(i) {
@@ -433,8 +442,10 @@ const Directory = (() => {
             const valid = () => ticket === version && request === selection;
             releaseTools();
             activeTab = i;
-            picker.value = String(i);
-            controls.forEach((node,j)=>node.setAttribute('aria-pressed',String(i===j)));
+            const current = tabs[i][2];
+            const parent = current==='personal'?0:current==='summary'?find('loans'):i;
+            picker.value = String(parent);
+            controls.forEach((node,j)=>node.setAttribute('aria-pressed',String(parent===j)));
             const panel = byId('dir-panel');
             const key = tabs[i][2];
             panel.hidden = false;
@@ -450,7 +461,12 @@ const Directory = (() => {
                     tools.append(node);
                     tools.hidden = false;
                     panel.replaceChildren();
-                    panel.hidden = true;
+                    if (!lead) {
+                        const target = key==='summary'?'loans':key==='loans'?'summary':null;
+                        const label = target?tabs[find(target)][0]:tr('Volver al perfil','Back to profile');
+                        panel.innerHTML=button('return',label,'d-back');
+                        panel.firstElementChild.onclick=()=>select(target?find(target):0);
+                    } else panel.hidden = true;
                     if (logCall && lead && writable()) openLeadInteractionModal();
                     logCall = false;
                 } catch {
@@ -520,8 +536,32 @@ const Directory = (() => {
                 const repeat=panel.querySelector('[data-do=repeat'+j+']');
                 if (repeat) repeat.onclick=()=>NuraSales.repeat({...s,customer:p.name,customer_id:p.id});
             });
-            const history = root.querySelector('[data-do=history]');
-            if (history) history.onclick = () => window.NuraSales.history(p.id);
+            const record = panel.querySelector('[data-do=record]');
+            if (record) record.onclick=()=>select(find('personal'));
+            if (i===1 && p.sales && !lead) {
+                const authors = new Map(p.activity.map(a=>[a.interaction_id,a.author]));
+                try {
+                    const events = await NuraSales.events(p.id);
+                    if (!valid() || !events.length) return;
+                    const entries = events.map(e=>{
+                        const kind = e.payment_id?'payments':e.quote_id?'quotes':null;
+                        const id = Number(e.payment_id || e.quote_id);
+                        return line(e.title,[date(e.at),authors.get(e.interaction_id),e.detail].filter(Boolean).join(' · '),
+                            e.amount!=null?money(e.amount):'')+(kind?
+                            '<div class="d-actions"><a download href="/api/commerce/'+kind+'/'+id+'/pdf">'+
+                            tr('Descargar PDF','Download PDF')+'</a>'+button('share',tr('Compartir PDF','Share PDF'))+'</div>':'');
+                    });
+                    panel.innerHTML=box(tr('Historial del cliente','Customer history'),entries.join(''));
+                    const docs=events.filter(e=>e.payment_id||e.quote_id);
+                    panel.querySelectorAll('[data-do=share]').forEach((b,j)=>{
+                        const e=docs[j];
+                        b.onclick=()=>NuraSales.pdf(e.payment_id?'payments':'quotes',e.payment_id||e.quote_id);
+                    });
+                } catch {
+                    if (valid()) panel.insertAdjacentHTML('afterbegin','<p role="alert">'+
+                        tr('Solo se pudieron cargar las interacciones.','Only interactions could be loaded.')+'</p>');
+                }
+            }
         }
         controls.forEach((node,i)=>node.onclick=()=>select(i));
         const bind = (name,fn) => {

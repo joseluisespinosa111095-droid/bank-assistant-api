@@ -541,6 +541,7 @@ def get_commerce_summary(
     return {
         "sales": sales_summary(db, tenant_id, now_local),
         "local_time": now_local.isoformat(),
+        "month_start": month_start_utc.isoformat(),
         "follow_ups_due": sum(1 for q in all_quotes if q.status in OPEN_COMMERCE_QUOTE_STATUSES
                               and q.next_action_at and _as_utc(q.next_action_at).astimezone(crm_tz).date() <= now_local.date()),
         "open_pipeline_amount": float(open_pipeline),

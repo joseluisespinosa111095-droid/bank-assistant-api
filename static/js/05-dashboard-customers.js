@@ -67,7 +67,10 @@ function syncHybridLendingSectionUI(forceHybrid = null, forceHasLending = null) 
     }
 
     if (stdHeader) stdHeader.classList.add('hidden');
-    if (hybridBar) hybridBar.classList.remove('hidden', 'module-hidden');
+    if (hybridBar) {
+        hybridBar.classList.remove('module-hidden');
+        hybridBar.classList.toggle('hidden',hybridLendingActiveLoans===0);
+    }
     if (titleEl && typeof t === 'function') {
         titleEl.innerText = t('hybrid.dash.lending_section');
     }
@@ -225,10 +228,10 @@ async function loadDashboardSummary() {
             const isEsDash = (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang === 'es');
 
             const quoteStatusLabels = {
-                quoted: isEsDash ? 'Cotizado' : 'Quoted',
-                follow_up: isEsDash ? 'Seguimiento' : 'Follow-up',
-                closed_won: isEsDash ? 'Ganado' : 'Won',
-                closed_lost: isEsDash ? 'Perdido' : 'Lost',
+                quoted: isEsDash ? 'Abierta' : 'Open',
+                follow_up: isEsDash ? 'En seguimiento' : 'Follow-up',
+                closed_won: isEsDash ? 'Aceptada' : 'Accepted',
+                closed_lost: isEsDash ? 'Rechazada' : 'Declined',
             };
 
             const combined = [];

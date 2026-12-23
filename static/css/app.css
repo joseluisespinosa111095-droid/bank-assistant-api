@@ -585,3 +585,23 @@
     #sales-dialog .ds-fields label:last-child {grid-column:1/-1}
     #home-sale {flex:1 1 auto}
 }
+
+@media screen {
+    .sales-home #dash-core-funnel-card, .sales-home:has(#tab-commerce.active) #top-btn-new-commerce-quote,
+    .sales-home #side-btn-commerce-catalog, .sales-home #side-btn-simulator,
+    .sales-home.directory-ready #side-btn-leads, #app-view:not(.sales-home) #finance-simulator,
+    #dq-summary-grid, #dq-blocks-grid > div[hidden], #dq-blocks-grid > div:first-child > div:first-child, #dq-blocks-grid [id^=dq-badge-],
+    .d-tabs button[hidden], .home-report button[hidden] {display:none!important}
+    #dq-blocks-grid {grid-template-columns:minmax(0,1fr);max-width:920px;margin-inline:auto}
+    #dq-collections-section {order:1}
+    #dq-blocks-grid > div:nth-child(2) {order:2}
+    #dq-filters {display:flex;gap:8px;flex-wrap:wrap;max-width:920px;margin-inline:auto}
+    #dq-filters button {padding:10px 14px;background:white;color:#425570;border:1px solid #dbe4ef;border-radius:20px;font-size:14px}
+    #dq-filters button[aria-pressed=true] {background:#084f97;color:white}
+    .dq-group {border-left:3px solid #9abada;padding-left:10px;display:grid;gap:4px}
+    #dq-blocks-grid .dq-actions {max-width:450px}
+    #dq-blocks-grid .dq-task {padding-bottom:12px}
+}
+@media screen and (min-width:900px) {
+    .home-stats {grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+}
