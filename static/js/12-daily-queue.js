@@ -155,6 +155,19 @@
         const key = `${item.entity_type}:${item.entity_id}`;
         dqState.itemsByKey.set(key, item);
 
+        if (item.entity_type === 'sale') {
+            if (!hasModule('COMMERCE')) return '';
+            const id=Number(item.entity_id), cid=Number(item.customer_id);
+            const amount=(item.amount_cents/100).toLocaleString(isEs?'es-MX':'en-US',{style:'currency',currency:'MXN'});
+            return `<article class="fintech-card dq-task">
+                <div class="dq-name"><button type="button" onclick="Directory.open('customer',${cid})">${_esc(item.client_name)}</button>
+                <strong>${_esc(amount)} MXN</strong></div>
+                <p>${isEs?'Venta':'Sale'} · ${_esc(item.reference_code)} · ${Number(item.installment_count)} ${isEs?'cuota(s)':'installment(s)'}</p>
+                <p class="dq-time">${isEs?'Primer vencimiento pendiente':'First outstanding due date'} · ${_esc(item.due_date.split('-').reverse().join('/'))}</p>
+                <div class="dq-actions"><button type="button" onclick="NuraSales.list(${id})">${isEs?'Ver venta':'View sale'}</button>
+                ${NuraSales.canCollect()?`<button type="button" onclick="NuraSales.collect(${id},${cid})">${isEs?'Registrar abono':'Record payment'}</button>`:''}</div>
+            </article>`;
+        }
         if (item.entity_type === 'estate') {
             const status = item.inactive_owner ? (isEs?'Reasignar':'Reassign') :
                 item.overdue ? (isEs?'Atrasado':'Overdue') : item.next_action_at ?
@@ -217,7 +230,7 @@
                     ${amountStr ? `<strong>${_esc(amountStr)}</strong>` : ''}
                 </div>
                 <p>${_esc(task)}</p>
-                <p class="dq-time${overdue ? ' dq-late' : ''}">${urgency && blockType !== 'cooling' ? _esc(urgency) + ' · ' : ''}${dateLabel}</p>
+                <p class="dq-time${overdue ? ' dq-late' : ''}">${urgency && blockType === 'collections' ? _esc(urgency) + ' · ' : ''}${dateLabel}</p>
                     ${item.entity_type === 'loan' && item.installment_count > 1 ? `
                         <p class="text-xs text-slate-600">${isEs
                             ? 'El total agrupa varias cuotas. WhatsApp recuerda la primera pendiente por'
@@ -245,10 +258,10 @@
                             ${isEs ? 'Reagendar +3d' : '+3d Follow-up'}
                         </button>
                         <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_won', this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap transition">
-                            ${isEs ? '✓ Ganada' : '✓ Won'}
+                            ${isEs ? '✓ Aceptada' : '✓ Accepted'}
                         </button>
                         <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_lost', this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-red-50/70 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold whitespace-nowrap transition">
-                            ${isEs ? '✕ Perdida' : '✕ Lost'}
+                            ${isEs ? '✕ Rechazada' : '✕ Declined'}
                         </button>
                     </div>` : ''}
                     </details>
@@ -272,7 +285,19 @@
             `;
             return;
         }
-        const cards = rows => rows.map(item => _renderCard(item, blockType)).join('');
+        const cards = rows => {
+            const groups = new Map();
+            for (const item of rows) {
+                const key = item.customer_id ? 'customer:'+item.customer_id : item.lead_id ?
+                    'lead:'+item.lead_id : item.entity_type+':'+item.entity_id;
+                if (!groups.has(key)) groups.set(key,[]);
+                groups.get(key).push(item);
+            }
+            return [...groups.values()].map(group=>{
+                const html = group.map(item=>_renderCard(item,blockType)).join('');
+                return group.length===1 ? html : '<div class="dq-group">'+html+'</div>';
+            }).join('');
+        };
         if (blockType !== 'due') { el.innerHTML = cards(items); return; }
         const late = i => i.urgency_label === 'Atrasado' || i.overdue;
         const group = (rows, title) => rows.length
@@ -315,23 +340,39 @@
         setCount('dq-badge-cooling', coolingDown.length);
         setCount('dq-badge-collections', collectionsDue.length);
 
-        const totalActionable = dueToday.length + coolingDown.length + (hasLending ? collectionsDue.length : 0);
+        const totalActionable = dueToday.length + coolingDown.length + (hasLending || hasCommerce ? collectionsDue.length : 0);
         const sideBadge = document.getElementById('side-badge-daily-queue');
         if (sideBadge) {
             sideBadge.innerText = String(totalActionable);
             sideBadge.classList.toggle('hidden', totalActionable === 0);
         }
 
-        const gridWrap = document.getElementById('dq-blocks-grid');
-        if (gridWrap) {
-            gridWrap.classList.toggle('lg:grid-cols-3', hasLending);
-            gridWrap.classList.toggle('lg:grid-cols-2', !hasLending);
+        const filters = document.getElementById('dq-filters');
+        const sections = [
+            ['due','dq-due-today-list',dueToday.length,isEs?'Seguimientos y citas':'Follow-ups and appointments'],
+            ['collections','dq-collections-due-list',collectionsDue.length,isEs?'Cobranza':'Collections'],
+            ['cooling','dq-cooling-down-list',coolingDown.length,isEs?'Sin contacto en 72 h':'No contact in 72h']
+        ];
+        const apply = value => {
+            dqState.filter = value;
+            for (const [key,id,count] of sections) {
+                const section = document.getElementById(id).parentElement;
+                section.hidden = value==='all' ? !count && (totalActionable>0 || key!=='due') : key!==value;
+            }
+            for (const button of filters.children)
+                button.setAttribute('aria-pressed',String(button.dataset.filter===value));
+        };
+        filters.replaceChildren();
+        for (const [key,,count,label] of [['all',null,totalActionable,isEs?'Todos':'All'],...sections]) {
+            if (!count && key!=='all') continue;
+            const button = document.createElement('button');
+            button.type='button';
+            button.dataset.filter=key;
+            button.textContent=label+' · '+count;
+            button.onclick=()=>apply(key);
+            filters.append(button);
         }
-        const summaryGrid = document.getElementById('dq-summary-grid');
-        if (summaryGrid) {
-            summaryGrid.classList.toggle('sm:grid-cols-3', hasLending);
-            summaryGrid.classList.toggle('sm:grid-cols-2', !hasLending);
-        }
+        apply(sections.some(([key,,n])=>key===dqState.filter && n)?dqState.filter:'all');
 
         _renderList(
             'dq-due-today-list',
@@ -362,6 +403,8 @@
         queueSession++;
         dqState.requestId++;
         dqState.lastPayload = null;
+        dqState.filter='all';
+        document.getElementById('dq-filters')?.replaceChildren();
         dqState.itemsByKey.clear();
         for(const id of ['dq-due-today-list','dq-cooling-down-list','dq-collections-due-list'])
             document.getElementById(id)?.replaceChildren();
@@ -533,11 +576,11 @@
         if (isWon && !await confirmOutcome(true)) return;
         if (!isWon && typeof NuraUI !== 'undefined' && NuraUI.confirm) {
             const ok = await NuraUI.confirm({
-                title: isEs ? 'Marcar cotización como Perdida' : 'Mark Quote as Lost',
+                title: isEs ? 'Marcar cotización como Rechazada' : 'Mark Quote as Lost',
                 message: isEs
-                    ? `¿Confirmas marcar ${item?.reference_code || 'esta cotización'} (${item?.client_name || ''}) como Perdida? Saldrá de Tu Día en NURA.`
+                    ? `¿Confirmas marcar ${item?.reference_code || 'esta cotización'} (${item?.client_name || ''}) como Rechazada? Saldrá de Tu Día en NURA.`
                     : `Mark ${item?.reference_code || 'this quote'} (${item?.client_name || ''}) as Lost? It will leave My Day.`,
-                confirmText: isEs ? 'Marcar Perdida' : 'Mark Lost',
+                confirmText: isEs ? 'Marcar Rechazada' : 'Mark Lost',
                 cancelText: isEs ? 'Cancelar' : 'Cancel',
                 variant: 'danger',
             });
@@ -560,8 +603,8 @@
                 headers,
                 body: JSON.stringify({
                     note: isWon
-                        ? (isEs ? 'Cotización marcada como Ganada desde Tu Día' : 'Quote marked Won from My Day')
-                        : (isEs ? 'Cotización marcada como Perdida desde Tu Día' : 'Quote marked Lost from My Day'),
+                        ? (isEs ? 'Cotización marcada como Aceptada desde Tu Día' : 'Quote marked Won from My Day')
+                        : (isEs ? 'Cotización marcada como Rechazada desde Tu Día' : 'Quote marked Lost from My Day'),
                     channel: 'note',
                     stage: targetStatus,
                     next_action_at: null,
@@ -579,8 +622,8 @@
             if (typeof NuraUI !== 'undefined' && NuraUI.toast) {
                 NuraUI.toast(
                     isWon
-                        ? (isEs ? `Cotización ${data.quote_number || ''} marcada como Ganada.` : `Quote ${data.quote_number || ''} marked Won.`)
-                        : (isEs ? `Cotización ${data.quote_number || ''} marcada como Perdida.` : `Quote ${data.quote_number || ''} marked Lost.`),
+                        ? (isEs ? `Cotización ${data.quote_number || ''} marcada como Aceptada.` : `Quote ${data.quote_number || ''} marked Won.`)
+                        : (isEs ? `Cotización ${data.quote_number || ''} marcada como Rechazada.` : `Quote ${data.quote_number || ''} marked Lost.`),
                     { type: 'success' }
                 );
             }

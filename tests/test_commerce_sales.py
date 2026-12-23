@@ -116,7 +116,18 @@ def test_dashboard_cashflow_and_overdue_are_tenant_scoped(d1_env):
     assert summary() == dict(received_today=10000, payments_today=1, received_month=10000,
         sold_today=150001, sold_month=150001, balance=90001, customers=1,
         overdue=23334, overdue_customers=1, overdue_installments=1)
+    due = c.get('/api/daily-queue').json()['collections_due']
+    assert [(r['entity_id'], r['amount_cents']) for r in due if r['entity_type']=='sale'] == [(sale['id'],23334)]
+    assert c.get(BASE+'/sales?period=today').json()['items'][0]['amount'] == 150001
+    with d1_env['SessionLocal']() as db:
+        db.get(CommerceSale, sale['id']).created_at = datetime.now(timezone.utc)-timedelta(days=40)
+        db.commit()
+    assert not c.get(BASE+'/sales?period=month').json()['items']
+    receipts = BASE+'/sales?period=today&view=receipts'
+    assert [r['amount'] for r in c.get(receipts).json()['items']] == [10000]
     other, _ = _login('ventas@clinicasur.mx')
+    assert not other.get(receipts).json()['items']
+    assert not any(r['entity_type']=='sale' for r in other.get('/api/daily-queue').json()['collections_due'])
     assert not any(other.get(BASE+'/summary').json()['sales'].values())
 
 

@@ -26,7 +26,7 @@
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/directory.css?v=360-9">
-    <link rel="stylesheet" href="/static/css/app.css?v=360-14">
+    <link rel="stylesheet" href="/static/css/app.css?v=360-20">
     <link rel="stylesheet" href="/static/css/real-estate.css?v=re041">
 </head>
 <body class="min-h-screen overflow-x-hidden">
@@ -731,6 +731,7 @@
                             </div>
                         </div>
 
+                        <nav id="dq-filters" aria-label="Filtros de pendientes"></nav>
                         <div id="dq-blocks-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between px-1">
@@ -752,7 +753,7 @@
                                 </div>
                             </div>
 
-                            <div id="dq-collections-section" class="lending-only-ui space-y-3">
+                            <div id="dq-collections-section" class="space-y-3">
                                 <div class="flex items-center justify-between px-1">
                                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-red-700">Cobranza próxima</h2>
                                     <span id="dq-badge-collections" class="bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
@@ -1499,6 +1500,7 @@
                     <!-- ========================================================= -->
 
                     <section id="tab-loans" class="tab-content space-y-5">
+                        <button id="finance-simulator" type="button" class="nura-btn-secondary px-4 py-2 rounded-xl" onclick="switchTab('simulator')">Simulador</button>
                         <button type="button" onclick="NuraSales.list()" class="commerce-only-ui nura-btn-secondary w-full sm:w-auto px-4 py-3 rounded-xl text-sm font-semibold">Ver saldos de ventas y registrar abonos →</button>
                         <div id="loans-master-view" class="space-y-5">
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -2520,7 +2522,6 @@
                             </div>
                         </div>
 
-                        <button type="button" onclick="NuraSales.list()" class="nura-btn-secondary w-full sm:w-auto px-4 py-3 rounded-xl text-sm font-semibold">Ventas y abonos →</button>
                         <div id="comm-error-box" role="alert" class="hidden p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl"></div>
 
                         <!-- Single Prominent Minimalist KPI: Monto por cerrar -->
@@ -2528,23 +2529,23 @@
                             <div>
                                 <p class="text-xs font-medium text-slate-500">Monto por cerrar</p>
                                 <p id="comm-kpi-open-pipeline" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">$0.00 MXN</p>
-                                <p id="comm-kpi-open-sub" class="text-xs text-slate-500 mt-1">0 cotizaciones abiertas (Cotizado y Seguimiento)</p>
+                                <p id="comm-kpi-open-sub" class="text-xs text-slate-500 mt-1">0 cotizaciones abiertas (abiertas y en seguimiento)</p>
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-6">
                                 <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Cotizado</p>
+                                    <p class="text-[11px] font-medium text-slate-500">Abierta</p>
                                     <p id="comm-kpi-quoted" class="text-lg font-semibold text-slate-900 tabular-nums mt-0.5">0</p>
                                 </div>
                                 <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Seguimiento</p>
+                                    <p class="text-[11px] font-medium text-slate-500">En seguimiento</p>
                                     <p id="comm-kpi-followup" class="text-lg font-semibold text-slate-900 tabular-nums mt-0.5">0</p>
                                 </div>
                                 <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Ganado</p>
+                                    <p class="text-[11px] font-medium text-slate-500">Aceptada</p>
                                     <p id="comm-kpi-won" class="text-lg font-semibold text-emerald-700 tabular-nums mt-0.5">0</p>
                                 </div>
                                 <div>
-                                    <p class="text-[11px] font-medium text-slate-500">Perdido</p>
+                                    <p class="text-[11px] font-medium text-slate-500">Rechazada</p>
                                     <p id="comm-kpi-lost" class="text-lg font-semibold text-slate-500 tabular-nums mt-0.5">0</p>
                                 </div>
                             </div>
@@ -2555,8 +2556,8 @@
                             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar cotizaciones por estatus">
                                 <button type="button" id="comm-filter-all" onclick="setCommerceStatusFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition">Todas (<span id="comm-cnt-all">0</span>)</button>
                                 <button type="button" id="comm-filter-open" onclick="setCommerceStatusFilter('open')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Abiertas (<span id="comm-cnt-open">0</span>)</button>
-                                <button type="button" id="comm-filter-closed_won" onclick="setCommerceStatusFilter('closed_won')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Ganadas (<span id="comm-cnt-closed_won">0</span>)</button>
-                                <button type="button" id="comm-filter-closed_lost" onclick="setCommerceStatusFilter('closed_lost')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Perdidas (<span id="comm-cnt-closed_lost">0</span>)</button>
+                                <button type="button" id="comm-filter-closed_won" onclick="setCommerceStatusFilter('closed_won')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Aceptadas (<span id="comm-cnt-closed_won">0</span>)</button>
+                                <button type="button" id="comm-filter-closed_lost" onclick="setCommerceStatusFilter('closed_lost')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Rechazadas (<span id="comm-cnt-closed_lost">0</span>)</button>
                             </div>
                             <input type="text" id="comm-quote-search" oninput="debounceCommerceQuoteSearch()" placeholder="Buscar por contacto o folio (COT-XXXXX)..." class="w-full sm:w-72 fintech-input bg-white rounded-xl px-3.5 py-1.5 text-xs">
                         </div>
@@ -5294,12 +5295,12 @@
     <script src="/static/js/01-financial-engine.js?v=20261206-sim2"></script>
     <script src="/static/js/02-http-i18n.js?v=360-6"></script>
     <script src="/static/js/17-real-estate.js?v=360-6"></script>
-    <script src="/static/js/18-directory.js?v=360-14"></script>
+    <script src="/static/js/18-directory.js?v=360-20"></script>
     <script src="/static/js/03-core-auth.js?v=360-6"></script>
     <script src="/static/js/04-platform.js?v=360-6"></script>
     <script src="/static/js/16-activation.js?v=360-6"></script>
-                        <script src="/static/js/15-home.js?v=360-14"></script>
-    <script src="/static/js/05-dashboard-customers.js?v=360-6"></script>
+                        <script src="/static/js/15-home.js?v=360-20"></script>
+    <script src="/static/js/05-dashboard-customers.js?v=360-20"></script>
     <script src="/static/js/06-leads.js?v=360-6"></script>
     <script src="/static/js/07-loans-payments.js?v=360-6"></script>
     <script src="/static/js/08-team-assistant.js?v=20261215-mobile"></script>
@@ -5307,8 +5308,8 @@
     <script src="/static/js/09b-lending-extensions.js?v=20261128-uxd"></script>
     <script src="/static/js/10-broker.js?v=360-6"></script>
     <script src="/static/js/11-calendar.js?v=360-11"></script>
-    <script src="/static/js/12-daily-queue.js?v=360-10"></script>
-    <script src="/static/js/14-sales.js?v=360-14"></script>
-    <script src="/static/js/13-commerce.js?v=360-9"></script>
+    <script src="/static/js/12-daily-queue.js?v=360-20"></script>
+    <script src="/static/js/14-sales.js?v=360-20"></script>
+    <script src="/static/js/13-commerce.js?v=360-20"></script>
 </body>
 </html>

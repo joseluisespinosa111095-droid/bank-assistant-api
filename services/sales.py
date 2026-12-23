@@ -215,7 +215,7 @@ def history(db, tenant, cid):
         push(doc.created_at, "Documento · " + doc.document_type, doc.status)
     for item in db.query(InteractionModel).filter(InteractionModel.tenant_id == tenant,
             (InteractionModel.customer_id == cid) | InteractionModel.lead_id.in_(ids)):
-        push(item.created_at, item.outcome or item.interaction_type, item.content)
+        push(item.created_at, item.outcome or item.interaction_type, item.content, interaction_id=item.id)
         if item.next_follow_up_at:
             push(item.next_follow_up_at, "Cita" if item.next_follow_up_type == "MEETING" else "Llamada", item.content)
     quotes = db.query(CommerceQuoteModel).filter(CommerceQuoteModel.tenant_id == tenant,
@@ -281,3 +281,47 @@ def sales_summary(db, tenant, now):
     return dict(received_today=received, payments_today=count, received_month=received_month,
                 sold_today=sold, sold_month=sold_month, balance=balance, customers=len(customers),
                 overdue=late, overdue_customers=len(late_customers), overdue_installments=late_count)
+
+
+def upcoming_collections(db, tenant, cutoff):
+    from sqlalchemy import func
+    totals = db.query(
+        CommercePayment.sale_id, func.sum(CommercePayment.amount).label('paid')
+    ).filter_by(tenant_id=tenant).group_by(CommercePayment.sale_id).subquery()
+    paid = func.coalesce(totals.c.paid, 0)
+    query = db.query(CommerceSale, paid, CustomerModel.full_legal_name).join(
+        CustomerModel, (CustomerModel.id == CommerceSale.customer_id) & (CustomerModel.tenant_id == tenant)
+    ).outerjoin(totals, totals.c.sale_id == CommerceSale.id).filter(
+        CommerceSale.tenant_id == tenant, CommerceSale.total > paid,
+        CommerceSale.months > 0, CommerceSale.first_due <= cutoff)
+    for sale, amount, name in query:
+        due = [r for r in installments(sale, int(amount), {})
+               if r['pending'] > 0 and r['due'] <= cutoff.isoformat()]
+        if due:
+            yield dict(source_module='COMMERCE', entity_type='sale', entity_id=sale.id,
+                       customer_id=sale.customer_id, client_name=name, reference_code=sale.number,
+                       installment_count=len(due), first_installment_cents=due[0]['pending'],
+                       due_date=due[0]['due'], amount_cents=sum(r['pending'] for r in due), currency='MXN')
+
+
+def period_entries(db, tenant, period, view, now, customer_id=None, sale_id=None):
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if period == 'month':
+        start = start.replace(day=1)
+    model = CommercePayment if view == 'receipts' else CommerceSale
+    query = db.query(model, CustomerModel.full_legal_name, CommerceSale.number).select_from(model)
+    if model is CommercePayment:
+        query = query.join(CommerceSale, CommerceSale.id == CommercePayment.sale_id)
+    query = query.outerjoin(CustomerModel, (CustomerModel.id == CommerceSale.customer_id) &
+                            (CustomerModel.tenant_id == tenant)).filter(
+        model.tenant_id == tenant, CommerceSale.tenant_id == tenant,
+        model.created_at >= start.astimezone(timezone.utc), model.created_at <= now.astimezone(timezone.utc))
+    if customer_id is not None:
+        query = query.filter(CommerceSale.customer_id == customer_id)
+    if sale_id is not None:
+        query = query.filter(CommerceSale.id == sale_id)
+    return [dict(id=r.id, number=r.number, sale=number, customer=name or 'Público general',
+                 sale_id=r.sale_id if view == 'receipts' else r.id,
+                 amount=r.amount if view == 'receipts' else r.total,
+                 at=_as_utc(r.created_at).astimezone(now.tzinfo).strftime('%d/%m/%Y %H:%M'))
+            for r, name, number in query.order_by(model.created_at.desc(), model.id.desc())]

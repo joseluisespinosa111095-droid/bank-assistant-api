@@ -67,7 +67,10 @@ function syncHybridLendingSectionUI(forceHybrid = null, forceHasLending = null) 
     }
 
     if (stdHeader) stdHeader.classList.add('hidden');
-    if (hybridBar) hybridBar.classList.remove('hidden', 'module-hidden');
+    if (hybridBar) {
+        hybridBar.classList.remove('module-hidden');
+        hybridBar.classList.toggle('hidden',hybridLendingActiveLoans===0);
+    }
     if (titleEl && typeof t === 'function') {
         titleEl.innerText = t('hybrid.dash.lending_section');
     }

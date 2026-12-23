@@ -274,7 +274,18 @@ def test_home_search_and_daily_queue_layout():
         currentUser.role='OPERATIONS_OFFICER';
         await loadDailyQueue();
         const restricted=!get('.dq-actions') && !get('[data-dq-deal-quick-actions]');
-        return {search,dialog,single,...compact,details,restricted};
+        currentUser.role='OWNER_ADMIN';
+        currentUser.enabled_modules=payload.enabled_modules=['CORE','COMMERCE'];
+        payload.collections_due=[{entity_type:'sale',entity_id:5,customer_id:3,client_name:'Ana Sol',
+            reference_code:'V-5',amount_cents:32000,installment_count:1,due_date:'2026-12-23'}];
+        await loadDailyQueue();
+        get('#dq-filters [data-filter=collections]').click();
+        const collections=visible('#dq-collections-section .dq-task') &&
+            !visible('#dq-due-today-list article') && get('#dq-collections-section').textContent.includes('V-5');
+        currentUser.role='SALES_AGENT';
+        await loadDailyQueue();
+        const readOnly=!get('#dq-collections-section [onclick*="collect("]');
+        return {search,dialog,single,...compact,details,restricted,collections,readOnly};
     })()
     """)
     assert result and all(result.values()), [k for k,v in result.items() if not v]

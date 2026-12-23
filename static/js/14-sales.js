@@ -90,6 +90,18 @@ window.NuraSales = (() => {
             muted(s.number+' · '+s.quote)+
             (s.lines?.length?muted(s.lines.map(x=>x.description).join(' · ')):'')+`<strong>Saldo ${money(s.balance)}</strong>`+due);
     }
+    function periodReport(view, period) {
+        const payments = view === 'receipts';
+        const title = (payments?'Cobros':'Ventas')+(period==='today'?' de hoy':' del mes');
+        read(title,async()=>{
+            const {items} = await request('sales?view='+view+'&period='+period);
+            return ()=>show(title,card(row('Total',money(items.reduce((sum,r)=>sum+r.amount,0))))+
+                (items.map(r=>card(row(esc(r.customer),money(r.amount))+
+                    muted([r.at,r.number,payments?r.sale:''].filter(Boolean).join(' · '))+
+                    btn('sale','Ver venta',r.sale_id)+(payments?pdfActions('payments',r.id):''))).join('') ||
+                    muted('Sin movimientos en este periodo.')));
+        });
+    }
     function list(id=null, scope='all') {
         selected = null;
         closeMobileDrawer({restoreFocus:false});
@@ -104,6 +116,7 @@ window.NuraSales = (() => {
                 show(scope === 'overdue' ? 'Ventas con mensualidades vencidas' : scope === 'pending' ? 'Ventas con saldo' : 'Ventas y abonos',card(muted(scope === 'overdue' ? 'Saldo total de estas ventas, incluidas cuotas futuras' : 'Por cobrar en ventas comerciales')+
                     `<p class="sale-total">${money(items.reduce((sum,s)=>sum+s.balance,0))}</p>`)+
                     (canCollect()?btn('new-sale','+ Nueva venta','',true):'')+
+                    btn('catalog','Catálogo')+(scope==='all'?btn('pending','Por cobrar'):btn('list','Todas las ventas'))+
                     '<input type="search" id="sale-search" aria-label="Buscar venta" placeholder="Cliente, venta o cotización">'+
                     '<div class="sale-stack" id="sale-results"></div>');
                 const search = el('sale-search');
@@ -348,6 +361,7 @@ window.NuraSales = (() => {
             detail(sale, path.endsWith('appointment') ? 'Cita agendada. El saldo sigue igual.' :
                 path.endsWith('payments') ? 'Abono registrado.' : 'Venta registrada.');
             Directory.refreshProfile();
+            if (el('tab-daily-queue')?.classList.contains('active')) loadDailyQueue();
             if (!path.endsWith('appointment') && typeof loadDashboardSummary==='function' &&
                 el('tab-home')?.classList.contains('active')) loadDashboardSummary();
             if (path.endsWith('/sale')) loadCommerceQuotes();
@@ -426,23 +440,19 @@ window.NuraSales = (() => {
         };
     }
     const translate = text => ({
-        quoted:'Cotizada', follow_up:'Seguimiento', closed_won:'Ganada', closed_lost:'Perdida',
+        quoted:'Abierta', follow_up:'En seguimiento', closed_won:'Aceptada', closed_lost:'Rechazada',
         FOLLOW_UP_REQUIRED:'Seguimiento programado', ATTENDED:'Asistió', NO_SHOW:'No asistió',
         CANCELLED:'Cancelada', RESCHEDULED:'Reprogramada', whatsapp_prepared:'WhatsApp preparado',
         whatsapp_send_confirmed:'Envío confirmado', whatsapp_open_requested:'Apertura de WhatsApp',
         POSTED:'Registrado', REVERSED:'Revertido'
     })[text] || text;
     function history(id) {
-        selected = null;
-        read('Historial del cliente',async()=>{
-            const data=await request('customers/'+id+'/history');
-            return ()=>show('Historial del cliente',card(`<strong>${esc(data.customer)}</strong>`+
-                muted('Saldo de ventas '+money(data.sales.reduce((n,s)=>n+s.balance,0))))+
-                data.sales.map(salesCard).join('')+'<h3>Actividad · Solo para el equipo</h3>'+
-                data.events.map(e=>card(muted(when(e.at))+
-                    row(`<strong>${esc(translate(e.title))}</strong>`,e.amount!=null?`<strong>${money(e.amount)}</strong>`:'')+
-                    muted(translate(e.detail))+(e.payment_id?pdfActions('payments',e.payment_id):e.quote_id?pdfActions('quotes',e.quote_id):''))).join(''));
-        });
+        close();
+        return Directory.open('customer',id,1);
+    }
+    async function events(id) {
+        const data=await request('customers/'+Number(id)+'/history');
+        return data.events.map(e=>({...e,title:translate(e.title),detail:translate(e.detail)}));
     }
     function pdf(kind,id) {
         if (!id) return;
@@ -473,6 +483,8 @@ window.NuraSales = (() => {
         switch(button.dataset.action) {
         case 'new-sale': return direct();
         case 'repeat': return repeat(selected);
+        case 'catalog': close(); return openCommerceCatalogFromNav();
+        case 'pending': return list(null,'pending');
         case 'list': return list();
         case 'sale': return list(id);
         case 'history': return history(id);
@@ -491,5 +503,5 @@ window.NuraSales = (() => {
             catch(err) { if (err.name!=='AbortError') fail('No se pudo compartir. Descarga el PDF para adjuntarlo.'); }
         }
     });
-    return {list,start,history,pdf,canCollect,collect,direct,repeat,close,reset};
+    return {list,periodReport,start,events,history,pdf,canCollect,collect,direct,repeat,close,reset};
 })();

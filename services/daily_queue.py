@@ -461,7 +461,7 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None, enabled_modules
             item = {
                 "source_module": LENDING_MODULE_CODE,
                 "entity_type": "loan",
-                "entity_id": loan.id,
+                "entity_id": loan.id, "customer_id": customer.id,
                 "reference_code": loan.loan_number,
                 "client_name": customer.full_legal_name,
                 "phone": customer.phone_primary,
@@ -483,6 +483,13 @@ def get_daily_queue(db: Session, *, tenant_id: int, viewer=None, enabled_modules
 
         collection_entries.sort(key=lambda pair: pair[0])
         collections_due = [item for _, item in collection_entries]
+
+    if has_commerce and (viewer is None or viewer.role in (
+            "OWNER_ADMIN", "CREDIT_ADVISOR", "OPERATIONS_OFFICER", "SALES_AGENT")):
+        from services.sales import upcoming_collections
+        cutoff = today_local + timedelta(days=COLLECTIONS_LOOKAHEAD_DAYS)
+        collections_due.extend(upcoming_collections(db, tenant_id, cutoff))
+        collections_due.sort(key=lambda i: (i['due_date'], -i['amount_cents'], i['entity_id']))
 
     due_today = [item for _, item in due_today_entries]
     cooling_down = [item for _, item in cooling_entries]
