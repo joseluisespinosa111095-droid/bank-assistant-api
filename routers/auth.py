@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from core.utils import get_crm_timezone
 from typing import Optional
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -187,6 +187,7 @@ def get_password_recovery_mode():
 @router.post("/api/auth/password-reset/request")
 def request_password_reset(
     payload: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
     request: Request,
     db: Session = Depends(get_db)
 ):
@@ -235,6 +236,21 @@ def request_password_reset(
         )
         return {"message": GENERIC_PASSWORD_RESET_MESSAGE}
 
+    if EmailDeliveryService.is_email_delivery_configured():
+        # Schedule the same work for known and unknown addresses. The HTTP reply
+        # must not wait for provider latency or reveal whether an account exists.
+        background_tasks.add_task(_deliver_reset, db.get_bind().engine, email_clean, masked_email, ip)
+        return {"message": GENERIC_PASSWORD_RESET_MESSAGE}
+    return _issue_reset(db, email_clean, masked_email, ip, f"{request.url.scheme}://{request.url.netloc}")
+
+
+def _deliver_reset(engine, email_clean, masked_email, ip):
+    with Session(bind=engine) as db:
+        _issue_reset(db, email_clean, masked_email, ip, "")
+
+
+def _issue_reset(db, email_clean, masked_email, ip, fallback_base_url):
+    now_utc = datetime.now(timezone.utc)
     try:
         # Serialize token issuance per user by locking the UserModel row first
         user = (
@@ -283,7 +299,7 @@ def request_password_reset(
         delivered = EmailDeliveryService.send_password_reset_email(
             recipient_email=user.email,
             raw_token=raw_token,
-            fallback_base_url=f"{request.url.scheme}://{request.url.netloc}"
+            fallback_base_url=fallback_base_url
         )
         if not delivered:
             db.rollback()

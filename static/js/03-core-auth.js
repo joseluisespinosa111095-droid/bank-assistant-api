@@ -24,7 +24,7 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'inbox', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
         const COMMERCE_TABS = new Set(['commerce','commerce-catalog','results']);
@@ -45,6 +45,7 @@
         }
 
         const SECTION_TITLES = {
+            inbox: 'Inbox',
             get home() { return t('section.home'); },
             get 'daily-queue'() { return t('section.daily-queue'); },
             get calendar() { return t('section.calendar'); },
@@ -93,27 +94,33 @@
             if (typeof initializeSimulatorDates === 'function') initializeSimulatorDates();
             if (typeof runLoanSimulation === 'function') runLoanSimulation();
 
-            // Check if URL contains a password reset token parameter
+            if (!openResetFromLocation()) await checkAuthStatus();
+        });
+
+        function openResetFromLocation() {
             const urlParams = new URLSearchParams(window.location.search);
-            const tokenParam = urlParams.get('reset_token');
+            const fragment = new URLSearchParams(window.location.hash.slice(1));
+            const tokenParam = fragment.get('reset_token') || urlParams.get('reset_token');
             if (tokenParam && tokenParam.trim().length > 15) {
                 document.getElementById('auth-view').classList.remove('hidden');
                 document.getElementById('app-view').classList.add('hidden');
                 showAuthSubView('reset-confirm');
                 document.getElementById('reset-token-input').value = tokenParam.trim();
-                // Clean URL query parameter without reloading page
                 window.history.replaceState({}, document.title, window.location.pathname);
-            } else {
-                await checkAuthStatus();
+                return true;
             }
-        });
+            return false;
+        }
 
         async function syncPasswordRecoveryModeUI() {
             const adminNotice = document.getElementById('forgot-admin-notice');
             const forgotForm = document.getElementById('forgot-form');
             const subtitle = document.getElementById('forgot-subtitle');
+            forgotForm?.classList.add('hidden');
+            adminNotice?.classList.remove('hidden');
+            if (subtitle) subtitle.innerText = 'Puedes solicitar un enlace temporal a tu administrador.';
             try {
-                const res = await fetch('/api/auth/recovery-mode', { headers: { 'Accept': 'application/json' } });
+                const res = await fetch('/api/auth/recovery-mode', { cache:'no-store', headers: { 'Accept': 'application/json' } });
                 if (!res.ok) return;
                 const data = await res.json();
                 const emailEnabled = Boolean(data && data.email_delivery_enabled);
@@ -190,13 +197,13 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email })
                 });
-                await res.json().catch(() => ({}));
+                if (!res.ok) throw Error();
                 // Always displays identical generic message to prevent account enumeration
-                alertBox.innerText = "Si existe una cuenta activa asociada a ese correo, se enviaron las instrucciones de recuperación.";
+                alertBox.innerText = "Si tu cuenta está activa, revisa tu correo y la carpeta de spam. Si no llega el enlace, contacta a tu administrador.";
                 alertBox.classList.remove('hidden');
                 document.getElementById('forgot-form').reset();
             } catch (err) {
-                alertBox.innerText = "Si existe una cuenta activa asociada a ese correo, se enviaron las instrucciones de recuperación.";
+                alertBox.innerText = "No se pudo completar la solicitud. Inténtalo más tarde o contacta a tu administrador.";
                 alertBox.classList.remove('hidden');
             } finally {
                 restoreBtn();
@@ -318,6 +325,7 @@
         }
 
         function mostrarAuthView() {
+            Inbox.configure(null);
             Directory.configure(null);
             Activation.reset();
             NuraHome.configure(null);
@@ -430,6 +438,7 @@
         });
 
         function switchTab(tabId) {
+            if (tabId === "inbox" && !Inbox.allowed()) return;
             closeMobileDrawer({ restoreFocus: false });
             const platformMode = isPlatformSuperadmin(currentUser);
             if (platformMode && !PLATFORM_TABS.has(tabId)) {
@@ -460,6 +469,7 @@
             document.querySelectorAll('.side-nav-item').forEach(el => el.classList.remove('active'));
 
             targetTab.classList.add('active');
+            Inbox.navigate(tabId);
             Directory.navigate(tabId);
             Activation.navigate(tabId);
             if (returningHome && !platformMode && hasModule('COMMERCE')) loadDashboardSummary();
@@ -475,7 +485,7 @@
                 );
                 if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['inbox', 'daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + (['directory','customers'].includes(tabId) ? 'customers' : tabId))?.classList.add('active');

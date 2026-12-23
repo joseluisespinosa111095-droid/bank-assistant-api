@@ -410,6 +410,7 @@ const Directory = (() => {
             actions.push(button('schedule',tr('Agendar cita','Schedule appointment'),'d-primary'));
         if (available && writable() && p.quotes && hasModule('COMMERCE',viewer))
             actions.push(button('quote',tr('Cotizar','New quote')));
+        if (Inbox.allowed()) actions.push(button('inbox','Inbox'));
         const canPay = available && !!p.quotes && hasModule('COMMERCE',viewer) && NuraSales.canCollect();
         const suggestion=available?p.recommendation:null;
         const reason=suggestion && window.priorityReason?.(suggestion.reason);
@@ -654,6 +655,7 @@ const Directory = (() => {
             if (primary==='schedule') return root.querySelector('[data-do=schedule]')?.click();
             return select(primary==='appointments'?2:1);
         });
+        bind('inbox',()=>Inbox.contact(p));
         bind('payment',paymentOptions);
         bind('schedule',()=>openCalendarScheduleModal(null,p.kind,{directoryContact:p},refresh));
         bind('quote',()=>openCommerceQuoteModal(p.kind,p.id,{onSaved:refresh}));

@@ -186,6 +186,7 @@ from routers import (
     real_estate as real_estate_router,
     customers as customers_router,
     directory as directory_router,
+    inbox as inbox_router,
     daily_queue as daily_queue_router,
     dashboard as dashboard_router,
     activation as activation_router,
@@ -228,6 +229,7 @@ app.include_router(auth_router.router)
 app.include_router(admin_router.router)
 app.include_router(customers_router.router)
 app.include_router(directory_router.router)
+app.include_router(inbox_router.router)
 app.include_router(leads_router.router)
 app.include_router(loans_router.router)
 app.include_router(broker_router.router)

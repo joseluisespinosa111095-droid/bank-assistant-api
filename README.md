@@ -2,7 +2,7 @@
 
 NURA is a multi-tenant CRM for managing contacts, appointments and follow-ups, with optional workflows for direct credit, brokerage, sales and private real estate inventory. FastAPI serves a Tailwind CSS and vanilla JavaScript SPA. SQLAlchemy and Alembic manage the PostgreSQL data model.
 
-**Repository baseline** · 2026-12-23 · Alembic **030** · Customer 360 and visual catalog
+**Repository baseline** · 2026-12-23 · Alembic **031** · Customer 360 and visual catalog
 
 - [Six-step user journeys and mobile pilot acceptance (ES)](docs/HAPPY_PATHS.md)
 - [Private real estate operating rules (ES)](docs/REAL_ESTATE_PILOT.md)
@@ -29,7 +29,14 @@ PLATFORM is an administrative context outside the assignable module catalog. FIN
 - **Tu Día** groups follow-ups, upcoming collections and contacts inactive for 72 hours. Commercial installments and loan installments keep separate permissions and payment flows. WhatsApp opens an editable draft. Confirmation records a staff action and does not establish delivery.
 - **Clientes** provides global search and a unified directory. Profiles retain past appointments, team activity and, when enabled, quotes, purchases, receipts and balances. Recording attendance never posts a payment.
 - **Ventas** supports accepted quotes, direct purchases, repeat sales and partial payments. A walk-in purchase without a customer must be paid in full. Commercial payment plans require a customer.
-- **NURA IA** provides a conversational assistant. The task queue uses business rules. Automatic WhatsApp dispatch and an integrated WhatsApp inbox are outside this release.
+- **NURA IA** provides a conversational assistant. The task queue uses business rules. Automatic WhatsApp dispatch and provider synchronization are outside this release.
+
+### Inbox · INBOX-01, INBOX-02 and INT-04
+
+- CORE teams can log customer messages manually in Inbox or open the channel history from a profile. Search by name, filter by state or channel and use the existing profile, booking, quote and sale flows subject to their usual permissions. Converted leads retain their original threads, accessible from the customer. Never join contacts by phone.
+- An incoming entry requires a reply, a confirmed external send reopens the conversation, and an internal note preserves its state. Resolve and reopen explicitly. Notes are visible to the organization team. No polling, webhooks, delivery receipts, automatic import or scheduled sends. WhatsApp and email open external drafts only. Instagram and Messenger support manual records only.
+- Owners manage WhatsApp and email templates with `{{cliente}}`, `{{negocio}}`, `{{servicio}}`, `{{fecha}}` and `{{hora}}`. The first two use contact and organization data. Review the other fields manually. Drafts remain in memory during the session. Authentication emails are separate.
+- API under `/api/inbox`. Run `python -m pytest tests/test_inbox.py -q` and the regular PostgreSQL migration checks.
 
 ### NURA Intelligence · INT-01 through INT-03
 
@@ -64,10 +71,10 @@ Owners, sales agents and credit advisors can manage items. Operations officers h
 |---|---|
 | [main.py](main.py), [index.html](index.html) | Application assembly and router registration, SPA markup and authoritative script loading order |
 | [core](core), [dependencies](dependencies), [schemas](schemas) | Configuration, security, schema checks, session, permissions and request contracts |
-| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–030 |
+| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–031 |
 | [routers](routers) | HTTP endpoints. Calendar lives in leads, sales under /api/commerce |
 | [services](services), [services/external](services/external) | Domain rules, serializers, audit and provider adapters |
-| [static/css](static/css), [static/js](static/js) | app.css and real-estate.css, directory.css, scripts 00–18 including 09b |
+| [static/css](static/css), [static/js](static/js) | app.css and real-estate.css, directory.css, inbox.css, scripts 00–19 including 09b |
 | [tests](tests), [scripts](scripts), [.github/workflows](.github/workflows) | Regression tests, health and recovery checks, CI |
 
 ### Code index
@@ -86,7 +93,7 @@ Names below are file stems. A row groups related code for navigation. It does no
 
 ### Schema and documentation precedence
 
-The single expected head is **030**. Revision 030 adds a nullable, deferred JPEG column to commerce_items. Existing entries have no photo. Downgrading drops those images, so back up first. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
+The single expected head is **031**. Revision 031 creates inbox_threads, inbox_messages and inbox_templates. Downgrading 031 deletes their history and templates. Back up before rollback. Revision 030 adds a nullable, deferred JPEG column to commerce_items. Existing entries have no photo. Downgrading drops those images, so back up first. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
 
 The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal](docs/AI_AGENT_BLUEPRINT.md) describe an earlier baseline. Keep their historical values intact. For current behavior check the registered routes, module guards, migrations and tests. Update this index and the relevant acceptance guide when these contracts change.
 
@@ -102,8 +109,22 @@ The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal]
 | `GEMINI_API_KEY` | Optional | Google AI API key used by `services/external/gemini.py` (`google-genai`). |
 | `GEMINI_MODEL` | Optional | Gemini model identifier (default: `gemini-2.5-flash`). |
 | `CRM_TIMEZONE` | Optional | Local business timezone for call buckets, calendar dates, and collections (default: `America/Los_Angeles`). |
-| `EMAIL_PROVIDER` | Optional | Transactional email provider for password reset (`NONE` fails closed in production). |
-| `PASSWORD_RESET_BASE_URL` | Optional | Public base URL used to build password reset links. |
+| `EMAIL_PROVIDER` | Optional | Leave unset or use `NONE` for assisted reset. Set `RESEND` only after setup. |
+| `PASSWORD_RESET_BASE_URL` | With Resend | Trusted HTTPS origin of the app, e.g. `https://nura-crm-oregon.onrender.com`. No paths or query parameters. |
+| `RESEND_FROM_EMAIL` | With Resend | Single sender address on a verified domain, without a display name. |
+| `RESEND_API_KEY` | With Resend | Sending key stored only as a server-side secret. |
+
+### Activating password recovery by email
+
+1. Keep the provider disabled until the sending domain is ready. The application can stay on Render. The sender and app domains serve different purposes.
+2. Verify a sending subdomain in Resend using its DNS instructions. Disable open and click tracking for recovery messages. Create a sending-only key restricted to that domain.
+3. Configure the origin, sender and secret in Render, then enable the provider last. Never put a key or recovery link in source control or support logs.
+4. Check `GET /api/auth/recovery-mode` and use a controlled test account to verify receipt, opening the link, changing the password and rejection of a reused link. The capability check validates local settings only. API acceptance does not establish inbox delivery.
+5. To roll back, set `EMAIL_PROVIDER=NONE` and restart. Assisted reset remains available. No migration is required.
+
+Resend links use a URL fragment to keep the token out of the initial HTTP request. The login page also accepts existing administrator links. Links expire after 30 minutes. Delivery runs after the generic response in an in-process task with a separate database session. It is best effort, with bounded HTTP timeouts and no automatic retries. A process restart may interrupt a request. On failure, request another link or contact an administrator. The integration covers password recovery only.
+
+Run `python -m pytest tests/test_resend_recovery.py -q` for simulated delivery tests. These tests do not send email.
 
 ---
 
@@ -125,7 +146,7 @@ $env:MIGRATION_DATABASE_URL = $env:DATABASE_URL
 Render builds with `pip install -r requirements.txt` and starts with
 `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 10000`.
 The Render start command applies pending migrations before FastAPI runs the read-only
-schema guard. The expected Alembic revision is `030`. Merging into `main` triggers a deployment.
+schema guard. The expected Alembic revision is `031`. Merging into `main` triggers a deployment.
 Review the [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
 
 ## Tests
