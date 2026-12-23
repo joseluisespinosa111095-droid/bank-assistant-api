@@ -43,13 +43,6 @@
         return String(isoStr).slice(0, 16).replace('T', ' ');
     }
 
-    function _moduleBadgeClass(mod) {
-        if (mod === 'LENDING') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        if (mod === 'BROKER') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        if (mod === 'COMMERCE') return 'bg-amber-50 text-amber-800 border-amber-200';
-        return 'bg-blue-50 text-blue-700 border-blue-200';
-    }
-
     function _cadenceLabel(step, isEs) {
         const n = Math.min(Number(step), 3);
         return isEs ? `Intento ${n} de 3` : `Attempt ${n} of 3`;
@@ -183,7 +176,6 @@
         const overdue = item.urgency_label === 'Atrasado';
         const urgency = overdue ? (isEs ? 'Atrasado' : 'Overdue') :
             item.urgency_label === 'Vence hoy' ? (isEs ? 'Hoy' : 'Today') : item.urgency_label;
-        const modBadge = _moduleBadgeClass(item.source_module);
         const amountStr = _fmtAmount(item.amount_cents, item.currency);
         const noteText = (item.last_note && String(item.last_note).trim())
             ? String(item.last_note).trim()
@@ -195,12 +187,6 @@
                 ? `${isEs ? 'Seguimiento:' : 'Follow-up:'} ${_esc(_fmtDateShort(item.next_action_at))}`
                 : `${isEs ? 'Último contacto:' : 'Last contact:'} ${_esc(_fmtDateShort(item.last_contact_at))}`);
 
-        const urgencyClass = blockType === 'collections' || overdue
-            ? 'bg-red-50 text-red-700 border-red-200'
-            : (blockType === 'cooling'
-                ? 'bg-amber-50 text-amber-800 border-amber-200'
-                : 'bg-slate-100 text-slate-700 border-slate-200');
-
         const canAct = !(
             typeof currentUser !== 'undefined' &&
             currentUser &&
@@ -210,69 +196,50 @@
 
         const waBtnLabel = item.phone ? 'WhatsApp' : (isEs ? 'Preparar mensaje' : 'Prepare message');
         const resBtnLabel = isEs ? 'Registrar resultado' : 'Log Result';
-        const noPhoneHint = !item.phone
-            ? `<span class="text-[10px] text-amber-700 font-semibold">${isEs ? 'Sin teléfono registrado' : 'No phone on file'}</span>`
-            : '';
-        const phoneLinkHtml = item.phone
-            ? `<span class="inline-flex items-center gap-1 text-slate-600 font-medium">📞 ${typeof renderPhoneLink === 'function' ? renderPhoneLink(item.phone) : _esc(item.phone)}</span>`
-            : '';
-
-        const activityBadge = item.activity_type === 'MEETING'
-            ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">🤝 ${isEs ? 'Cita' : 'Meeting'}</span>`
-            : (item.activity_type === 'CALL'
-                ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-sky-50 text-sky-700 border-sky-200">📞 ${isEs ? 'Llamada' : 'Call'}</span>`
-                : '');
+        const activity = item.activity_type === 'MEETING' ? (isEs ? 'Cita' : 'Meeting')
+            : item.activity_type === 'CALL' ? (isEs ? 'Llamada' : 'Call') : '';
+        const title = String(item.entity_type === 'lead' && typeof tEnum === 'function'
+            ? tEnum(item.title || '') : item.title || '').trim();
+        const subject = title.replace(/^(cotización|quote)\s*·\s*/i, '');
+        const task = [activity || label, subject && !/^general$/i.test(subject) ? subject : '']
+            .filter(Boolean).join(' · ');
+        const phone = item.phone ? (typeof renderPhoneLink === 'function'
+            ? renderPhoneLink(item.phone) : _esc(item.phone)) : (isEs ? 'Sin teléfono registrado' : 'No phone on file');
+        const info = [item.reference_code, item.entity_type === 'lead' && item.cadence_step > 0
+            ? _cadenceLabel(item.cadence_step, isEs) : ''].filter(Boolean).join(' · ');
 
         return `
-            <article class="fintech-card p-4 bg-white flex flex-col justify-between gap-3 border border-slate-200/90 hover:border-brand-600/40 transition">
-                <div class="space-y-2">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${modBadge}">${label}</span>
-                                ${activityBadge}
-                                ${item.reference_code ? `<span class="font-mono text-[10px] font-bold text-slate-500">${_esc(item.reference_code)}</span>` : ''}
-                                ${item.urgency_label ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${urgencyClass}">${_esc(urgency)}</span>` : ''}
-                            </div>
-                            <h4 class="text-sm font-bold text-slate-900 mt-1.5 truncate">${['customer','lead'].includes(item.entity_type)
-                                ? `<button type="button" class="text-brand-700 underline" onclick="Directory.open('${item.entity_type}',${Number(item.entity_id)})">${_esc(item.client_name)}</button>`
-                                : _esc(item.client_name)}</h4>
-                            <p class="text-xs text-slate-600 truncate">${_esc(item.entity_type === 'lead' && typeof tEnum === 'function' ? tEnum(item.title) : (item.title || ''))}</p>
-                        </div>
-                        ${amountStr ? `<div class="text-right shrink-0"><p class="text-xs font-extrabold font-mono text-slate-900">${_esc(amountStr)}</p></div>` : ''}
-                    </div>
-
+            <article class="fintech-card dq-task">
+                <div class="dq-name">
+                    <h4>${['customer','lead'].includes(item.entity_type)
+                        ? `<button type="button" onclick="Directory.open('${item.entity_type}',${Number(item.entity_id)})">${_esc(item.client_name)}</button>`
+                        : _esc(item.client_name)}</h4>
+                    ${amountStr ? `<strong>${_esc(amountStr)}</strong>` : ''}
+                </div>
+                <p>${_esc(task)}</p>
+                <p class="dq-time${overdue ? ' dq-late' : ''}">${urgency && blockType !== 'cooling' ? _esc(urgency) + ' · ' : ''}${dateLabel}</p>
                     ${item.entity_type === 'loan' && item.installment_count > 1 ? `
                         <p class="text-xs text-slate-600">${isEs
                             ? 'El total agrupa varias cuotas. WhatsApp recuerda la primera pendiente por'
                             : 'Total includes multiple installments. WhatsApp reminds about the first outstanding payment of'}
                             <strong>${_esc(_fmtAmount(item.first_installment_cents, item.currency))}</strong>.
                         </p>` : ''}
-                    <div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
-                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${_esc(noteText)}</p>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
-                        <span>${dateLabel}</span>
-                        ${phoneLinkHtml}
-                        ${item.entity_type === 'lead' && item.cadence_step > 0 ? `<span class="font-semibold text-slate-600">${_esc(_cadenceLabel(item.cadence_step, isEs))}</span>` : ''}
-                        ${noPhoneHint}
-                    </div>
-                </div>
-
                 ${canAct ? `
-                <div class="space-y-2 pt-2 border-t border-slate-100">
-                    <div class="dq-actions">
-                        ${bookingButton(item)}
-                        <button type="button" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)" class="flex-1 min-w-0 min-h-[40px] py-2 px-2.5 sm:px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm">
-                            <span class="truncate">${waBtnLabel}</span>
-                        </button>
-                        <button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})" class="flex-1 min-w-0 min-h-[40px] py-2 px-2.5 sm:px-3 rounded-xl nura-btn-secondary text-xs flex items-center justify-center gap-1.5">
-                            <span class="truncate">${resBtnLabel}</span>
-                        </button>
-                    </div>
-                    ${item.entity_type === 'deal' ? `
-                    <details class="dq-more"><summary>${isEs ? 'Más opciones' : 'More actions'}</summary>
+                <div class="dq-actions">
+                    ${bookingButton(item)}
+                    <button type="button" class="dq-message" onclick="triggerDailyQueueNudge('${_esc(item.entity_type)}', ${Number(item.entity_id)}, this)">${waBtnLabel}</button>
+                </div>` : ''}
+                <div class="dq-footer">
+                    ${canAct ? `<button type="button" onclick="openDailyQueueResultModal('${_esc(item.entity_type)}', ${Number(item.entity_id)})">${resBtnLabel}</button>` : ''}
+                    <details class="dq-more">
+                        <summary>${isEs ? 'Detalles' : 'Details'}</summary>
+                        <div class="dq-info">
+                            <p>${phone}</p>
+                            ${info ? `<p>${_esc(info)}</p>` : ''}
+                            ${blockType === 'cooling' && urgency ? `<p>${_esc(urgency)}</p>` : ''}
+                            <p>${_esc(noteText)}</p>
+                        </div>
+                        ${canAct && item.entity_type === 'deal' ? `
                     <div class="grid grid-cols-3 gap-1.5" data-dq-deal-quick-actions="${Number(item.entity_id)}">
                         <button type="button" onclick="quickRescheduleDealDays(${Number(item.entity_id)}, 3, this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? 'Reagendar +3d' : '+3d Follow-up'}
@@ -283,10 +250,9 @@
                         <button type="button" onclick="quickCloseDeal(${Number(item.entity_id)}, 'closed_lost', this)" class="py-1.5 px-1.5 sm:px-2 rounded-lg bg-red-50/70 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold whitespace-nowrap transition">
                             ${isEs ? '✕ Perdida' : '✕ Lost'}
                         </button>
-                    </div></details>
-                    ` : ''}
+                    </div>` : ''}
+                    </details>
                 </div>
-                ` : ''}
             </article>
         `;
     }
@@ -332,10 +298,10 @@
             currentUser &&
             ['OWNER_ADMIN', 'SALES_AGENT', 'CREDIT_ADVISOR'].includes(currentUser.role)
         );
-        const dueEmptyAction = canWrite
-            ? (hasCommerce && typeof openCommerceQuoteModal === 'function'
-                ? `<button type="button" onclick="openCommerceQuoteModal()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nueva Cotización</button>`
-                : `<button type="button" onclick="Directory.create()" class="btn-primary py-2 px-4 rounded-xl text-xs shadow-sm">+ Nuevo cliente</button>`)
+        const create = document.getElementById('dq-mobile-create');
+        if (create) create.hidden = !canWrite;
+        const dueEmptyAction = canWrite && hasCommerce && typeof openCommerceQuoteModal === 'function'
+            ? `<button type="button" onclick="openCommerceQuoteModal()" class="btn-primary sm:hidden py-2 px-4 rounded-xl text-xs shadow-sm">+ ${isEs ? 'Nueva cotización' : 'New quote'}</button>`
             : '';
 
         const setCount = (id, val) => {

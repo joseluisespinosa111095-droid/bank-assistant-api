@@ -443,7 +443,7 @@
     [data-home]:hover { background: #f2f7ff; }
 }
 @media screen and (min-width: 1024px) {
-    .sales-home:has(#tab-home.active) header, .sales-home #dash-btn-schedule-appt { display: none !important; }
+    .sales-home #dash-btn-schedule-appt { display: none !important; }
     .sales-home #home-heading .home-shortcut:not(.module-hidden) { display: inline-flex !important; align-items: center; }
     .sales-home #home-day:has(#home-tasks:not(:empty)) { grid-template-columns: minmax(0,2fr) minmax(310px,1fr); }
     .sales-home #home-heading { margin-bottom: 23px; }
@@ -524,7 +524,6 @@
 .dq-actions > button, #dq-options button, .dq-more button, .dq-more summary {
     min-height:44px; padding:8px; border-radius:12px; font-size:13px; font-weight:600;
 }
-.dq-actions .dq-book ~ button:last-child { grid-column:1/-1; }
 .dq-more summary { cursor:pointer; color:#475569; text-align:center; }
 #dq-options[hidden] { display:none; }
 #dq-options button { flex:1; }
@@ -537,3 +536,34 @@
     #dq-result-form :has(> label[for$="-at"]) { flex-wrap:wrap; gap:6px; }
     #dq-result-form button { min-height:40px; }
 }
+
+/* Tu Día: keep the summary when columns stack, and one create action per viewport. */
+@media screen and (min-width:640px) {
+    #dq-mobile-create { display:none; }
+}
+@media screen and (min-width:1024px) {
+    #dq-summary-grid { display:none; }
+}
+#app-view:has(#top-btn-new-customer.module-hidden) #dq-mobile-create { display:none; }
+#dq-blocks-grid > div { min-width:0; }
+#dq-blocks-grid h2 { font-size:14px; text-transform:none; letter-spacing:normal; color:#334155; }
+.dq-task { padding:16px 18px 6px; color:#475569; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+.dq-name { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:2px 10px; color:#0f213c; margin-bottom:3px; }
+.dq-name h4 { font-size:16px; font-weight:700; }
+.dq-name button { text-align:left; color:#075da8; }
+.dq-name strong { font-variant-numeric:tabular-nums; }
+.dq-time { margin:4px 0 8px; color:#536379; font-size:13px; }
+.dq-late { color:#ac342b; }
+.dq-task .dq-actions { margin-top:12px; }
+.dq-task .dq-actions button { background:#edf5ff; color:#075da8; border-radius:9px; }
+.dq-task .dq-actions .dq-message { background:#f1f7f6; color:#08634f; }
+.dq-task .dq-actions button:only-child { grid-column:1/-1; }
+.dq-task .dq-actions button:hover { filter:brightness(.95); }
+.dq-footer { display:flow-root; }
+.dq-footer > button { float:left; min-height:44px; font-weight:600; font-size:13px; color:#075da8; }
+.dq-task .dq-more summary { margin-left:auto; width:fit-content; padding:12px 0; }
+.dq-name button:hover, .dq-footer > button:hover, .dq-more summary:hover { text-decoration:underline; }
+.dq-info { clear:both; padding:10px 0; border-top:1px solid #e2e8f0; font-size:13px; }
+.dq-info p + p { margin-top:5px; }
+.dq-info p:last-child { white-space:pre-wrap; }
+.dq-task .dq-more button { white-space:normal; min-width:0; padding:4px; }

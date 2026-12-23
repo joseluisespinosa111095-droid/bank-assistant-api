@@ -235,3 +235,41 @@ def test_record_actions_and_conversion_resume_without_payment():
     })()
     """)
     assert result == {"move": "true", "cancel": "true", "posts": ["/api/leads/5/convert"], "correct": True}
+
+
+def test_home_search_and_daily_queue_layout():
+    result = _run_cdp_eval("""
+    (async () => {
+        const get = s => document.querySelector(s);
+        const visible = s => !!get(s)?.getClientRects().length;
+        const payload = {enabled_modules:['CORE','COMMERCE','LENDING'],
+            due_today:[{entity_type:'deal', entity_id:7, client_name:'Ana Sol',
+                title:'Cotización · Limpieza', reference_code:'COT-7', phone:'5551234567',
+                last_note:'Nota interna <em>texto</em>', urgency_label:'Atrasado'}]};
+        window.fetch = async url => Response.json(url==='/api/daily-queue' ? payload : {items:[],total:0});
+        currentUser={role:'OWNER_ADMIN',enabled_modules:payload.enabled_modules};
+        NuraI18n.currentLang='es';
+        get('#app-view').classList.remove('hidden');
+        applyShellMode(false,currentUser);
+        NuraHome.configure(currentUser);
+        get('#tab-home').classList.add('active');
+        const search=visible('#directory-search') && !visible('#topbar-commercial-actions');
+        get('#directory-search').click();
+        const dialog=!!get('#directory-modal[open] input');
+        get('#directory-modal').close();
+        get('#tab-home').classList.remove('active');
+        get('#tab-daily-queue').classList.add('active');
+        await loadDailyQueue();
+        const single=visible('#top-btn-new-customer') && !visible('#dq-mobile-create');
+        const compact=!visible('#dq-summary-grid') && visible('.dq-book') &&
+            visible('.dq-message') && visible('.dq-footer button') && !visible('.dq-info');
+        get('.dq-more summary').click();
+        const details=visible('[data-dq-deal-quick-actions]') && visible('.dq-info') &&
+            get('.dq-info').textContent.includes('COT-7') && !get('.dq-info em');
+        currentUser.role='OPERATIONS_OFFICER';
+        await loadDailyQueue();
+        const restricted=!get('.dq-actions') && !get('[data-dq-deal-quick-actions]');
+        return {search,dialog,single,compact,details,restricted};
+    })()
+    """)
+    assert result and all(result.values()), result
