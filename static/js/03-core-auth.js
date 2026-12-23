@@ -24,10 +24,10 @@
         let activeCallListBucket = 'TODAY';
 
         const PLATFORM_TABS = new Set(['platform-orgs', 'platform-audit', 'perfil']);
-        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil', 'ia']);
+        const COMMERCIAL_TABS = new Set(['home', 'daily-queue', 'calendar', 'directory', 'leads', 'customers', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil', 'ia']);
         const LENDING_TABS = new Set(['loans', 'simulator']);
         const BROKER_TABS = new Set(['broker']);
-        const COMMERCE_TABS = new Set(['commerce','results']);
+        const COMMERCE_TABS = new Set(['commerce','commerce-catalog','results']);
 
         function isPlatformSuperadmin(user) {
             return Boolean(user && user.is_superadmin === true && user.tenant_slug === 'platform');
@@ -55,6 +55,7 @@
             get estate() { return NuraEstate.title(); },
             get broker() { return t('section.broker'); },
             get results() { return NuraI18n.currentLang === 'es' ? 'Resultados' : 'Results'; },
+            get 'commerce-catalog'() { return NuraI18n.currentLang==='es'?'Catálogo':'Catalog'; },
             get commerce() { return t('section.commerce'); },
             get perfil() { return isPlatformSuperadmin(currentUser) ? t('section.platform-account') : t('section.perfil'); },
             get ia() { return t('section.ia'); },
@@ -321,6 +322,7 @@
             Activation.reset();
             NuraHome.configure(null);
             window.NuraSales?.reset();
+            window.resetCatalogPage?.();
             currentUser = null;
             resetShellMode();
             if (typeof NuraI18n !== 'undefined' && NuraI18n.currentLang !== 'en') {
@@ -473,7 +475,7 @@
                 );
                 if (mobBtnVisible) {
                     mobBtn.classList.add('active');
-                } else if (!platformMode && ['daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'results', 'perfil'].includes(tabId)) {
+                } else if (!platformMode && ['daily-queue', 'calendar', 'leads', 'customers', 'ia', 'loans', 'simulator', 'estate', 'broker', 'commerce', 'commerce-catalog', 'results', 'perfil'].includes(tabId)) {
                     document.getElementById('btn-mobile-menu')?.classList.add('active');
                 }
                 document.getElementById('side-btn-' + (['directory','customers'].includes(tabId) ? 'customers' : tabId))?.classList.add('active');
@@ -500,6 +502,8 @@
                 loadCrmCalendar('main-calendar-root');
             } else if (!platformMode && tabId === 'broker' && hasModule('BROKER') && typeof loadBrokerWorkspace === 'function') {
                 loadBrokerWorkspace();
+            } else if (!platformMode && tabId === 'commerce-catalog') {
+                window.loadCatalogPage();
             } else if (!platformMode && tabId === 'commerce' && hasModule('COMMERCE') && typeof loadCommerceWorkspace === 'function') {
                 loadCommerceWorkspace();
             } else if (!platformMode && tabId === 'simulator' && typeof syncSimulatorForProfileMode === 'function') {

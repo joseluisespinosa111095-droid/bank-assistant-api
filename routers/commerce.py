@@ -1,13 +1,13 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from core.config import logger
 from core.security import get_client_ip
 from dependencies.auth import require_module, require_roles, verify_csrf
 from dependencies.db import get_db
-from models import UserModel
+from models import UserModel, CommerceItemModel
 from schemas.commerce import (
     CommerceItemCreateRequest,
     CommerceItemUpdateRequest,
@@ -63,6 +63,18 @@ def api_get_commerce_summary(
 # =========================================================================
 # CATALOGO LIGERO (/api/commerce/items)
 # =========================================================================
+@router.get("/api/commerce/items/{item_id}/photo", dependencies=[Depends(require_commerce_module)])
+def catalog_photo(item_id: int, db: Session = Depends(get_db),
+                  current_user: UserModel = Depends(require_roles(
+                      "OWNER_ADMIN", "SALES_AGENT", "CREDIT_ADVISOR", "OPERATIONS_OFFICER"))):
+    data = db.query(CommerceItemModel.photo).filter_by(
+        tenant_id=current_user.tenant_id, id=item_id, is_active=True).scalar()
+    if not data:
+        raise HTTPException(status_code=404, detail="Foto no disponible.")
+    return Response(content=bytes(data), media_type="image/jpeg", headers={
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
 @router.get("/api/commerce/items", dependencies=[Depends(require_commerce_module)])
 def api_list_commerce_items(
     include_inactive: bool = Query(default=False),
@@ -105,6 +117,7 @@ def api_create_commerce_item(
             item_type=payload.item_type,
             unit_price=payload.unit_price,
             description=payload.description,
+            photo_base64=payload.photo_base64,
             ip_address=get_client_ip(request),
         )
     except CommerceServiceError as exc:
@@ -140,6 +153,7 @@ def api_update_commerce_item(
             item_type=payload.item_type,
             unit_price=payload.unit_price,
             description=payload.description,
+            photo_base64=payload.photo_base64,
             is_active=payload.is_active,
             fields_set=payload.model_fields_set,
             ip_address=get_client_ip(request),

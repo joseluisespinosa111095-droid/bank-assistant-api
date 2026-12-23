@@ -9,6 +9,7 @@ class CommerceItemCreateRequest(BaseModel):
     item_type: str = Field(default="service", max_length=20)
     unit_price: Decimal = Field(..., ge=Decimal("0"))
     description: Optional[str] = Field(default=None, max_length=2000)
+    photo_base64: Optional[str] = Field(default=None, max_length=2_000_000)
 
 
 class CommerceItemUpdateRequest(BaseModel):
@@ -16,6 +17,7 @@ class CommerceItemUpdateRequest(BaseModel):
     item_type: Optional[str] = Field(default=None, max_length=20)
     unit_price: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     description: Optional[str] = Field(default=None, max_length=2000)
+    photo_base64: Optional[str] = Field(default=None, max_length=2_000_000)
     is_active: Optional[bool] = None
 
 

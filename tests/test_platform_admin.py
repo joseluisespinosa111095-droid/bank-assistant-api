@@ -436,6 +436,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             # Commerce (8)
             ("GET", "/api/commerce/summary", {}),
             ("GET", "/api/commerce/items", {}),
+            ("GET", "/api/commerce/items/1/photo", {}),
             ("POST", "/api/commerce/items", {"json": {"name": "Unauthorized Item", "item_type": "service", "unit_price": 100.0}}),
             ("PATCH", "/api/commerce/items/1", {"json": {"name": "Tampered"}}),
             ("DELETE", "/api/commerce/items/1", {}),
@@ -450,7 +451,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("DELETE", f"/api/conversations/{conv_id}", {}),
             ("POST", "/chat-ejecutivo", {"json": {"mensaje": "Hola"}}),
         ]
-        assert len(commercial_calls) == 71
+        assert len(commercial_calls) == 72
 
         for method, path, kwargs in commercial_calls:
             req_kwargs = dict(kwargs)
@@ -665,6 +666,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("PATCH", "/api/broker/commissions/{commission_id}"),
         ("GET", "/api/commerce/summary"),
         ("GET", "/api/commerce/items"),
+        ("GET", "/api/commerce/items/{item_id}/photo"),
         ("POST", "/api/commerce/items"),
         ("PATCH", "/api/commerce/items/{item_id}"),
         ("DELETE", "/api/commerce/items/{item_id}"),

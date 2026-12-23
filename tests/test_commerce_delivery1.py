@@ -669,9 +669,10 @@ def test_05_quote_terms_020_head_and_quote_pdf_print_rules():
     """Check the quote terms migration and quote PDF boundaries."""
     from core.config import EXPECTED_ALEMBIC_REVISION
 
-    assert EXPECTED_ALEMBIC_REVISION == "029"
+    assert EXPECTED_ALEMBIC_REVISION == "030"
     versions = sorted(p.name for p in (REPO_ROOT / "alembic" / "versions").glob("*.py"))
     assert "020_quote_customer_terms.py" in versions
+    assert "030_catalog_photos.py" in versions
     assert "029_direct_sales.py" in versions
     assert "028_appointment_history.py" in versions
 
@@ -914,3 +915,38 @@ def test_quote_terms_upgrade_keeps_legacy_notes_private(tmp_path):
     assert down.returncode == 0, down.stderr
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT notes FROM commerce_quotes").fetchall() == [("Llamar",)]
+
+
+def test_catalog_photo_scope_and_lifecycle(d1_env):
+    from base64 import b64encode
+    from io import BytesIO
+    from PIL import Image
+
+    owner, headers = _login('ventas@tallernorte.mx')
+    other, _ = _login('ventas@clinicasur.mx')
+    core, _ = _login('owner@despachocore.mx')
+    items = '/api/commerce/items'
+    raw = BytesIO()
+    Image.new('RGBA', (980, 420), 'blue').save(raw, 'PNG')
+    data = dict(name='Consulta', unit_price=990, photo_base64=b64encode(raw.getvalue()).decode())
+    created = owner.post(items, headers=headers, json=data)
+    assert created.status_code == 201, created.text[:200]
+    item = created.json()
+    assert item['has_photo'] and 'photo_base64' not in item
+    url = items + '/' + str(item['id'])
+    photo = url + '/photo'
+    assert other.get(photo).status_code == 404
+    assert core.get(photo).status_code == 403
+    assert owner.patch(url, headers=headers, json={'unit_price': 1200}).json()['has_photo']
+    image = owner.get(photo)
+    assert image.headers['content-type'] == 'image/jpeg'
+    assert 'no-store' in image.headers['cache-control']
+    with Image.open(BytesIO(image.content)) as thumb:
+        assert thumb.format == 'JPEG' and thumb.width == 760
+    assert owner.patch(url, headers=headers, json={'photo_base64':'not-image'}).status_code == 422
+    assert owner.get(photo).content == image.content
+    assert not owner.patch(url, headers=headers, json={'photo_base64':None}).json()['has_photo']
+    assert owner.get(photo).status_code == 404
+    assert owner.patch(url, headers=headers, json=data).json()['has_photo']
+    assert owner.delete(url, headers=headers).is_success
+    assert owner.get(photo).status_code == 404
