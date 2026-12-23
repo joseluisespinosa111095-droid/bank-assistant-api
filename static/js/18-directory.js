@@ -159,7 +159,7 @@ const Directory = (() => {
         load();
     }
 
-    function create() {
+    function create(onCreated=null) {
         if (!writable()) return;
         const field = (label,name,type,max,required=true) => '<label>'+label+'<input name="'+name+
             '" type="'+type+'" maxlength="'+max+'" '+(required?'required':'')+'></label>';
@@ -171,6 +171,7 @@ const Directory = (() => {
             tr('Agregar a seguimiento comercial','Add to sales follow-up')+'</label>'+
             '<div role="alert"></div><button class="d-primary" type="submit">'+tr('Guardar','Save')+'</button></form>');
         const form = modal.querySelector('form');
+        if (typeof onCreated==='function') form.elements.follow.closest('label').remove();
         const phone = form.elements.phone_primary;
         if (/^[+()\d -]{10,25}$/.test(term)) phone.value = term;
         const token = session;
@@ -184,7 +185,7 @@ const Directory = (() => {
             save.disabled = true;
             notice.replaceChildren();
             try {
-                const follow = form.elements.follow.checked;
+                const follow = !!form.elements.follow?.checked;
                 delete body.follow;
                 const res = await fetch(follow ? '/api/leads' : '/api/customers?check_directory=true',{method:'POST',body:JSON.stringify(body),
                     headers:{'Content-Type':'application/json','X-CSRF-Token':getCookie('csrf_token')}});
@@ -208,6 +209,8 @@ const Directory = (() => {
                 if (!res.ok || !data.id) throw Error();
                 modal.close();
                 term = ''; page = 1;
+                if (typeof onCreated==='function') return onCreated({kind:'customer',id:data.id,
+                    name:data.full_legal_name || body.first_name+' '+body.last_name});
                 open(follow?'lead':'customer',data.id);
             } catch {
                 notice.textContent = tr('No se guardó. Revisa nombre, teléfono y correo.',
@@ -336,12 +339,18 @@ const Directory = (() => {
             detail(tr('Dirección','Address'),p.address)+detail(tr('Registro','Created'),date(p.created_at,false));
         const quotes = p.quotes || [];
         const pending = quotes.filter(q=>['quoted','follow_up'].includes(q.status));
+        const sold=(p.sales||[]).reduce((sum,s)=>sum+s.total,0);
+        const owed=(p.sales||[]).reduce((sum,s)=>sum+s.balance,0);
+        const commercial=p.sales ? detail(tr('Total en ventas','Total sales'),money(sold))+
+            detail(tr('Total pagado','Total paid'),money(sold-owed))+
+            detail(tr('Saldo de ventas','Sales balance'),money(owed))+
+            detail(tr('Compras','Purchases'),String(p.sales.length))+
+            detail(tr('Última compra','Last purchase'),p.sales.length?date(p.sales[0].at,false):'—') : '';
         const summary = detail(tr('Próxima cita','Next appointment'),next ? date(next.follow) : tr('Sin programar','Not scheduled'))+
             detail(tr('Próximo seguimiento','Next follow-up'),p.next_action &&
                 !(next && Date.parse(p.next_action)===Date.parse(p.meeting) && Date.parse(next.follow)===Date.parse(p.meeting)) && date(p.next_action))+
             (p.quotes ? detail(tr('Cotizaciones abiertas','Open quotes'),String(pending.length)) : '')+
-            (p.sales ? detail(tr('Total en ventas','Total sales'),money(p.sales.reduce((sum,s)=>sum+s.total,0)))+
-                detail(tr('Saldo de ventas','Sales balance'),money(p.sales.reduce((sum,s)=>sum+s.balance,0))) : '');
+            commercial;
         const empty = '<p>'+tr('Sin registros por ahora.','No records yet.')+'</p>';
         const recent = tr('Actividad reciente','Recent activity');
         const tabs = [
@@ -363,9 +372,17 @@ const Directory = (() => {
             '<details class="d-quote"><summary>'+line(q.code,date(q.at,false)+' · '+
             (labels[q.status]||q.status),money(q.cents))+
             '<span>'+tr('Ver cotización','View quote')+'</span></summary><div></div></details>').join('')||empty)]);
-        if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Ventas y abonos','Sales and payments'),
-            (p.sales.map((s,i)=>line(s.number+' · '+s.quote,date(s.at,false),money(s.total))+button('sale'+i,tr('Ver venta y recibos','View sale and receipts'))).join('')||empty)+
-            button('history',tr('Ver historial y recibos','View history and receipts'),'d-back'))]);
+        if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Resumen comercial','Sales summary'),'<div class="ds-summary">'+commercial+'</div>')+
+            (p.sales.map((s,i)=>box(esc(s.number+' · '+s.quote),
+                line(date(s.at,false),s.balance===0?tr('Pagada','Paid'):s.balance===s.total?
+                    tr('Pendiente','Unpaid'):tr('Pago parcial','Partially paid'),money(s.total))+
+                (s.lines||[]).map(x=>line(x.description,(x.quantity100/100)+' × '+money(x.price)+
+                    (x.discount?tr(' · Descuento ',' · Discount ')+money(x.discount):''),money(x.subtotal))).join('')+
+                line(tr('Pagado','Paid'),money(s.total-s.balance),tr('Saldo ','Balance ')+money(s.balance))+
+                '<div class="d-actions">'+button('sale'+i,tr('Ver venta y recibos','View sale and receipts'))+
+                (NuraSales.canCollect() && s.balance>0?button('pay'+i,tr('Registrar abono','Record installment')):'')+
+                (NuraSales.canCollect() && s.lines?.length?button('repeat'+i,tr('Repetir venta','Repeat sale')):'')+'</div>')).join('')||empty)+
+            button('history',tr('Ver historial y recibos','View history and receipts'),'d-back')]);
         if (lead) {
             tabs.push([tr('Oportunidad','Opportunity'),null,'opportunity']);
         } else {
@@ -498,6 +515,10 @@ const Directory = (() => {
             (p.sales || []).forEach((s,j)=>{
                 const btn = panel.querySelector('[data-do=sale'+j+']');
                 if (btn) btn.onclick=()=>NuraSales.list(s.id);
+                const pay=panel.querySelector('[data-do=pay'+j+']');
+                if (pay) pay.onclick=()=>NuraSales.collect(s.id,p.id);
+                const repeat=panel.querySelector('[data-do=repeat'+j+']');
+                if (repeat) repeat.onclick=()=>NuraSales.repeat({...s,customer:p.name,customer_id:p.id});
             });
             const history = root.querySelector('[data-do=history]');
             if (history) history.onclick = () => window.NuraSales.history(p.id);
@@ -515,6 +536,7 @@ const Directory = (() => {
                 (q.status==='closed_won' && (!lead || writable()) ||
                     writable() && ['quoted','follow_up'].includes(q.status)));
             dialog(payLabel,'<h3>'+esc(p.name)+'</h3>'+
+                (!lead||writable()?button('direct',tr('+ Venta directa','+ Direct sale'),'d-primary'):'')+
                 (balances.length ? box(tr('Saldos pendientes','Outstanding balances'),balances.map((s,i)=>
                     line(s.number+' · '+s.quote,date(s.at,false),money(s.balance))+
                     button('balance'+i,tr('Registrar abono','Record installment'),'d-primary')).join('')) : '')+
@@ -533,6 +555,7 @@ const Directory = (() => {
                     fn();
                 };
             };
+            on('direct',()=>NuraSales.direct(p));
             on('newQuote',()=>openCommerceQuoteModal(p.kind,p.id,{onSaved:refresh}));
             balances.forEach((s,i)=>on('balance'+i,()=>NuraSales.collect(s.id,p.id)));
             unpaid.forEach((q,i)=>on('charge'+i,async()=>{

@@ -1515,8 +1515,10 @@ class CommerceSale(Base):
     __tablename__ = "commerce_sales"
     id = Column(Integer, primary_key=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
-    quote_id = Column(Integer, nullable=False)
-    customer_id = Column(Integer, nullable=False)
+    quote_id = Column(Integer)
+    customer_id = Column(Integer)
+    direct_key = Column(String(36))
+    lines = Column(JSON)
     number = Column(String(32), nullable=False)
     total = Column(BigInteger, nullable=False)
     deposit = Column(BigInteger, nullable=False)
@@ -1532,6 +1534,9 @@ class CommerceSale(Base):
         CheckConstraint("total > 0 AND deposit >= 0 AND deposit <= total"),
         CheckConstraint("(months = 0 AND deposit = total AND first_due IS NULL) OR "
                         "(months BETWEEN 1 AND 120 AND total - deposit >= months AND first_due IS NOT NULL)"),
+        UniqueConstraint("tenant_id", "direct_key", name="uq_sale_direct_key"),
+        CheckConstraint("(quote_id IS NULL) = (direct_key IS NOT NULL)", name="ck_sale_origin"),
+        CheckConstraint("customer_id IS NOT NULL OR (months = 0 AND quote_id IS NULL)", name="ck_sale_walk_in"),
         Index("ix_sale_customer", "tenant_id", "customer_id"),
     )
 

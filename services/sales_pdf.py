@@ -86,4 +86,7 @@ def receipt_pdf(tenant, sale, payment, quote_number):
     return document(tenant, "Recibo de pago", payment.number, _as_utc(payment.created_at),
         payment.customer_name, rows, [310,214], "Recibimos   " + money(payment.amount),
         [para(f"{sale.number}   /   {quote_number}   /   {METHODS[payment.method]}"),
+         *[para(f"{x['description']} · {x['quantity100']/100:g} × {money(x['price'])}"
+                + (f" · Descuento {money(x['discount'])}" if x['discount'] else "")
+                + f" · {money(x['subtotal'])}", 9) for x in (sale.lines or [])],
          Spacer(1,12), para("Comprobante de pago. No sustituye una factura fiscal.", 9)])

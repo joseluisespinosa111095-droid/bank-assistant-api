@@ -29,6 +29,7 @@ def test_cash_sale_receipt_history_and_isolation(d1_env):
     assert r.status_code == 200, r.text
     sale = r.json()
     assert sale['balance'] == 0 and not sale['schedule'] and len(sale['payments']) == 1
+    assert sale["lines"][0]["description"]=="Limpieza" and sale["lines"][0]["price"]==150001
     assert c.post(q+'/sale',headers=h,json=p).json() == sale
     assert c.post(q+'/sale',headers=h,json=dict(p,key=str(uuid4()))).status_code == 409
     assert c.patch(q,headers=h,json={"status":"quoted","next_action_at":"2030-01-01"}).status_code == 422
@@ -117,3 +118,107 @@ def test_dashboard_cashflow_and_overdue_are_tenant_scoped(d1_env):
         overdue=23334, overdue_customers=1, overdue_installments=1)
     other, _ = _login('ventas@clinicasur.mx')
     assert not any(other.get(BASE+'/summary').json()['sales'].values())
+
+
+def direct_data(cid=None):
+    return dict(key=str(uuid4()), customer_id=cid, amount=145000, expected_total=145000,
+                method='cash', months=0, lines=[dict(description='Limpieza dental', price=100000,
+                quantity100=150, discount=5000)])
+
+
+def test_walk_in_receipt_retry_and_no_phantom_quote(d1_env):
+    from models import CommerceQuoteModel, CustomerModel
+    c,h = _login("ventas@tallernorte.mx")
+    def counts():
+        with d1_env["SessionLocal"]() as db:
+            return db.query(CommerceQuoteModel).count(), db.query(CustomerModel).count()
+    before=counts()
+    url=BASE+'/sales'
+    data=direct_data()
+    r=c.post(url, headers=h, json=data)
+    assert r.status_code==200, r.text
+    sale=r.json()
+    assert sale['customer_id'] is None and sale['quote_id'] is None and sale['balance']==0
+    assert sale['lines'][0]['subtotal']==145000 and sale['customer']=='Público general'
+    assert c.post(url,headers=h,json=data).json()==sale
+    assert c.post(url,headers=h,json=dict(data,method='card')).status_code==409
+    assert counts()==before
+    assert len(c.get(url).json()['items'])==1
+    summary=c.get(BASE+'/summary').json()['sales']
+    assert summary['sold_today']==summary['received_today']==145000
+    pdf=BASE+f"/payments/{sale['payments'][0]['id']}/pdf"
+    assert c.get(pdf).content.startswith(b'%PDF')
+    other,_=_login('ventas@clinicasur.mx')
+    assert other.get(pdf).status_code==404 and other.get(url).json()['items']==[]
+
+
+def test_direct_plan_snapshots_discount_and_balance(d1_env):
+    from models import CommerceItemModel
+    from services.sales import local_day
+    c,h=_login('ventas@tallernorte.mx')
+    cid=d1_env['cust_a_id']
+    with d1_env['SessionLocal']() as db:
+        item=CommerceItemModel(tenant_id=d1_env['t_a'],name='Limpieza dental',unit_price=1000)
+        db.add(item)
+        db.commit()
+        item_id=item.id
+    data=direct_data(cid)
+    data['lines'][0]['item_id']=item_id
+    data.update(months=2,first_due=local_day().isoformat(),amount=45000)
+    r=c.post(BASE+'/sales',headers=h,json=data)
+    assert r.status_code==200,r.text
+    sale=r.json()
+    assert sale['balance']==100000 and len(sale['schedule'])==2
+    with d1_env['SessionLocal']() as db:
+        db.get(CommerceItemModel,item_id).unit_price=1800
+        db.commit()
+    profile=c.get(f'/api/directory/customer/{cid}').json()
+    assert profile['sales'][0]['lines'][0]['price']==100000
+    assert not profile['quotes']
+    pay=dict(key=str(uuid4()),method='card',amount=50000,expected_balance=100000)
+    assert c.post(BASE+f"/sales/{sale['id']}/payments",headers=h,json=pay).json()['balance']==50000
+    assert c.get(BASE+f'/customers/{cid}/history').json()['sales'][0]['balance']==50000
+    other,oh=_login('ventas@clinicasur.mx')
+    assert other.post(BASE+'/sales',headers=oh,json=data).status_code==422
+
+
+def test_direct_limits_roles_and_zero_deposit_retry(d1_env):
+    from services.sales import local_day
+    c,h=_login("ventas@tallernorte.mx")
+    def send(data):
+        return c.post(BASE+'/sales',headers=h,json=data)
+    cash=direct_data()
+    plan=dict(cash,months=2,first_due=local_day().isoformat(),amount=0)
+    assert send(plan).status_code==422
+    assert send(dict(cash,amount=1)).status_code==422
+    assert send(dict(cash,expected_total=1)).status_code==422
+    assert send(dict(cash,lines=[dict(cash['lines'][0],discount=150001)])).status_code==422
+    plan['customer_id']=d1_env['cust_a_id']
+    sale=send(plan).json()
+    assert not sale['payments'] and send(plan).json()['id']==sale['id']
+    with d1_env['SessionLocal']() as db:
+        db.get(UserModel,d1_env['u_a']).role='SALES_AGENT'
+        db.commit()
+    assert send(direct_data()).status_code==403
+
+
+def test_existing_sale_and_receipt_survive_upgrade(d1_env, tmp_path):
+    """Recreate the 028 storage layout with a paid order, then migrate it."""
+    import sqlite3
+    import json
+    from tests.test_commerce_delivery1 import _run_alembic
+    client, headers, quote, data = accepted(d1_env)
+    sale = client.post(quote+'/sale', json=data, headers=headers).json()
+    snapshot = tmp_path / 'previous.db'
+    with sqlite3.connect(tmp_path/'d1_case.db') as source, sqlite3.connect(snapshot) as target:
+        source.backup(target)
+    for command in (['downgrade','028'],['upgrade','head']):
+        result = _run_alembic(command, 'sqlite:///'+snapshot.as_posix())
+        assert result.returncode==0, result.stderr
+    with sqlite3.connect(snapshot) as target:
+        assert not target.execute('PRAGMA foreign_key_check').fetchall()
+        raw, total, amount = target.execute(
+            'SELECT s.lines, s.total, p.amount FROM commerce_sales s JOIN commerce_payments p '
+            'ON p.tenant_id=s.tenant_id AND p.sale_id=s.id WHERE s.id=?', (sale['id'],)).fetchone()
+        assert total == amount == 150001
+        assert json.loads(raw) == sale['lines']
