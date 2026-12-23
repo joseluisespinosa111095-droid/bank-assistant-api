@@ -111,3 +111,36 @@ def test_profile_intake_and_appointment_after_conversion(d1_env):
     assert outcome.status_code == 200
     assert outcome.json()["quote_customer_id"] == profile["id"]
     assert not any(x["follow"] for x in client.get(f"{BASE}/lead/{lead}").json()["activity"])
+    profile_data = client.get(f"{BASE}/customer/{profile['id']}").json()
+    history = [a for a in profile_data["activity"] if a["outcome"] == "ATTENDED"]
+    assert len(history) == 1 and history[0]["appointment_at"] == event["follow"]
+    url = "/api/leads/calendar?year=2031&month=5&include_history=true"
+    month = client.get(url).json()
+    past = [a for a in month["history"] if a["lead_id"] == lead]
+    assert len(past) == 1 and past[0]["outcome"] == "ATTENDED"
+    assert (past[0]["date"], past[0]["time"]) == ("2031-05-07", "11:30")
+    assert not any(a["lead_id"] == lead for a in month["events"])
+    assert client.post("/api/leads/calendar/disposition", headers=headers, json={
+        "contact_type": "lead", "contact_id": lead, "interaction_id": event["interaction_id"],
+        "outcome": "attended"}).status_code == 409
+    other, _ = _login("ventas@clinicasur.mx")
+    assert past[0] not in other.get(url).json()["history"]
+
+
+def test_rescheduled_customer_retains_both_slots(d1_env):
+    client, h = _login("ventas@tallernorte.mx")
+    cid = d1_env["cust_a_id"]
+    api = "/api/leads/calendar"
+    slot = client.post(api, headers=h, json=dict(customer_id=cid, activity_type="MEETING",
+                       scheduled_at="2031-05-12T10:00", notes="Control"))
+    assert slot.status_code == 201, slot.text
+    payload = dict(contact_id=cid, contact_type="customer", interaction_id=slot.json()["interaction_id"],
+                   outcome="rescheduled", next_action_at="2031-05-14T14:30")
+    assert client.post(api+"/disposition", headers=h, json=payload).status_code == 200
+    url = api+"?year=2031&month=5&include_history=true"
+    month = client.get(url).json()
+    moved = next(x for x in month["events"] if x["customer_id"] == cid and x["date"]=="2031-05-14")
+    assert any(x["outcome"]=="RESCHEDULED" and x["date"]=="2031-05-12" for x in month["history"])
+    payload.update(interaction_id=moved["interaction_id"], outcome="no_show", next_action_at=None)
+    assert client.post(api+"/disposition", headers=h, json=payload).status_code == 200
+    assert any(x["outcome"]=="NO_SHOW" and x["date"]=="2031-05-14" for x in client.get(url).json()["history"])

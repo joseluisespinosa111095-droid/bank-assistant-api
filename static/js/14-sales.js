@@ -243,6 +243,20 @@ window.NuraSales = (() => {
                 (r.appointment?muted('Cita · '+when(r.appointment)):r.pending?btn('book','Agendar cita',r.number):''))).join('')+
             btn('list','Todas las ventas'));
     }
+    function collect(id, customerId) {
+        if (!canCollect() || !hasModule('COMMERCE')) return;
+        read('Registrar pago',async()=>{
+            const data = await request('sales');
+            return () => {
+                const sale = data.items.find(x=>x.id===id && x.customer_id===customerId);
+                if (!sale || !canCollect()) throw Error('Actualiza el perfil antes de cobrar.');
+                if (!(sale.balance>0) || !sale.schedule.some(x=>x.pending>0)) return detail(sale);
+                selected = sale;
+                today = data.today;
+                payment();
+            };
+        });
+    }
     function payment() {
         const s=selected;
         show('Registrar abono',card(`<strong>${esc(s.customer)} · ${esc(s.number)}</strong>`+
@@ -333,5 +347,5 @@ window.NuraSales = (() => {
             catch(err) { if (err.name!=='AbortError') fail('No se pudo compartir. Descarga el PDF para adjuntarlo.'); }
         }
     });
-    return {list,start,history,pdf,canCollect,close,reset};
+    return {list,start,history,pdf,canCollect,collect,close,reset};
 })();

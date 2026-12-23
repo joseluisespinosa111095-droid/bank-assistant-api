@@ -115,7 +115,7 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
         email=person.email, address=person.address_full if cid else None,
         company=person.trade_name, next_action=None if cid else person.next_action_at,
         activity=[dict(interaction_id=item.id, lead_id=item.lead_id, customer_id=item.customer_id,
-                       at=item.created_at, author=author, text=item.content, type=item.interaction_type,
+                       at=item.created_at, outcome=item.outcome, appointment_at=item.appointment_at, author=author, text=item.content, type=item.interaction_type,
                        follow=item.next_follow_up_at, follow_type=item.next_follow_up_type)
                   for item, author in activities],
     )
@@ -128,6 +128,6 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
                                cents=int(x.total_amount * 100)) for x in quotes]
         if cid:
             sales = list_sales(db, tenant, customer_id=cid)
-            data["sales"] = [{k: sale[k] for k in ("id", "number", "at", "total", "balance", "quote")}
+            data["sales"] = [{k: sale[k] for k in ("id", "number", "at", "total", "balance", "quote", "quote_id")}
                              for sale in sales]
     return data

@@ -278,3 +278,54 @@ def test_home_search_and_daily_queue_layout():
     })()
     """)
     assert result and all(result.values()), [k for k,v in result.items() if not v]
+
+
+def test_visit_history_and_profile_payments_without_automatic_charge():
+    result = _run_cdp_eval("""
+    (async()=>{
+        const get = s=>document.querySelector(s);
+        const wait = async s=>{
+            for (let i=0;i<80;i++) {
+                if(get(s)) return get(s);
+                await new Promise(r=>setTimeout(r,25));
+            }
+            throw Error('Missing '+s);
+        };
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE'],crm_timezone:'America/Tijuana'};
+        NuraI18n.currentLang='es';
+        const sale={id:11,customer_id:3,customer:'Ana',number:'V-1',quote_id:17,quote:'COT-17',
+            balance:50000,total:150000,schedule:[{number:1,pending:25000}]};
+        const person={kind:'customer',id:3,name:'Ana',state:'ACTIVE',code:'CL-3',
+            activity:[{type:'MEETING',outcome:'ATTENDED',appointment_at:'2031-05-07T18:30:00Z',text:'Consulta'},
+                {type:'MEETING',outcome:'CANCELLED',at:'2030-01-04T12:00:00Z',text:'Anterior'}],
+            sales:[sale,{...sale,id:12,number:'V-2',quote_id:19,quote:'COT-19',balance:0}],
+            quotes:[17,18,19].map(id=>({id,code:'COT-'+id,status:'closed_won',cents:150000}))};
+        let posts=[];
+        window.fetch=async(url,opts={})=>{
+            if(opts.method==='POST') posts.push(url);
+            if(url==='/api/directory/customer/3') return Response.json(person);
+            if(url==='/api/commerce/sales') return Response.json({items:[sale]});
+            if(url==='/api/commerce/quotes/18') return Response.json({id:18,customer_id:3,contact_name:'Ana',
+                quote_number:'COT-18',status:'closed_won',total_amount_decimal:'1500.00',items:[]});
+            return Response.json({items:[],total:0,events:[]});
+        };
+        applyShellMode(false,currentUser);
+        await Directory.open('customer',3,2);
+        const panel=get('#dir-panel').textContent;
+        const past=panel.includes('Asistió') && panel.includes('Resultado registrado el') && !get('[data-do=result0]');
+        get('[data-do=payment]').click();
+        const unique=!!get('[data-do=charge0]') && !get('[data-do=charge1]') && !get('[data-do=balance1]');
+        get('[data-do=balance0]').click();
+        const amount=(await wait('#sale-form [name=amount]')).value;
+        NuraSales.close();
+        await Directory.open('customer',3,'payment');
+        get('[data-do=charge0]').click();
+        await wait('#sale-form');
+        const quote=get('#sales-body').textContent.includes('COT-18');
+        NuraSales.close();
+        currentUser.role='SALES_AGENT';
+        await Directory.open('customer',3);
+        return {past,unique,amount,quote,posts,restricted:!get('[data-do=payment]')};
+    })()
+    """)
+    assert result == dict(past=True, unique=True, amount='250.00', quote=True, posts=[], restricted=True)
