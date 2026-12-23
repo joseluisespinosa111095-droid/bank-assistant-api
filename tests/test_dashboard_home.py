@@ -49,6 +49,7 @@ def test_mobile_home_compact_appointments_and_confirmed_actions():
         const get = s => document.querySelector(s);
         get('#auth-view').classList.add('hidden');
         get('#app-view').classList.remove('hidden');
+        get('#tab-home').classList.add('active');
         currentUser = {role:'OWNER_ADMIN',full_name:'Ana Prueba',enabled_modules:['CORE','COMMERCE','LENDING']};
         NuraI18n.currentLang = 'es';
         applyShellMode(false, currentUser);
@@ -70,7 +71,7 @@ def test_mobile_home_compact_appointments_and_confirmed_actions():
         const sale = get('#home-sale').getBoundingClientRect();
         const quote = get('#dash-new-quote').getBoundingClientRect();
         const checks = {
-            mobile: innerWidth === 390 && !get('#user-email-display').getClientRects().length,
+            mobile: document.documentElement.clientWidth === 390 && !get('#user-email-display').getClientRects().length,
             aligned: sale.width > 0 && Math.abs(sale.width-quote.width)<2 && sale.height===quote.height,
             compact: row.offsetHeight > 0 && row.offsetHeight < 125 && row.scrollWidth <= row.clientWidth,
             whatsapp: row.querySelector('a').href.startsWith('https://wa.me/525551234567?') && !call.querySelector('a'),
@@ -91,6 +92,7 @@ def test_mobile_home_compact_appointments_and_confirmed_actions():
                 && get('#cdm-next-action-at').required === (outcome === 'rescheduled');
             closeCalendarDispositionModal();
         }
+        if (!Object.values(checks).every(Boolean)) throw Error(JSON.stringify({checks, width:document.documentElement.clientWidth, sale, quote, row:row.getBoundingClientRect(), scroll:row.scrollWidth}));
         return {...checks, noWrites:writes===0};
     })()
     """, viewport_width=390)
