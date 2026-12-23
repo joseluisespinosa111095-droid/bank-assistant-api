@@ -28,7 +28,54 @@ window.NuraHome = (() => {
         el('dash-main-subtitle').classList.remove('hidden');
     }
 
+    let briefVersion=0;
+    function showBrief(data) {
+        ++briefVersion;
+        const root=el('home-brief');
+        root.hidden=true;
+        root.replaceChildren();
+        if (!viewer || !Number.isInteger(data?.total)) return;
+        const badge=el('side-badge-daily-queue');
+        badge.textContent=String(data.total);
+        badge.classList.toggle('hidden',!data.total);
+        const messages=[data.total===0?tr('Todo al día','All caught up'):
+            data.total===1?tr('1 pendiente','1 task'):data.total+tr(' pendientes',' tasks')];
+        if (data.overdue) messages.push(tr('Vencidos','Overdue')+' · '+data.overdue);
+        if (data.accepted && hasModule('COMMERCE',viewer)) {
+            const quotes=data.accepted===1?tr(' cotización aceptada sin venta',' accepted quote without a sale'):
+                tr(' cotizaciones aceptadas sin venta',' accepted quotes without a sale');
+            messages.push(data.accepted+quotes+' ('+amount(data.accepted_cents)+' MXN)');
+        }
+        const reason=window.priorityReason?.(data.first);
+        const body=document.createElement('div');
+        const heading=document.createElement('strong');
+        heading.textContent=reason?tr('Primero · ','First · ')+reason:tr('Resumen del día','Daily overview');
+        const line=document.createElement('p');
+        line.textContent=messages.join('  •  ');
+        body.append(heading,line);
+        root.append(body);
+        if (data.total) {
+            const button=document.createElement('button');
+            button.type='button';
+            button.textContent=tr('Ver prioridades →','View priorities →');
+            button.onclick=()=>window.openPriorityQueue();
+            root.append(button);
+        }
+        root.hidden=false;
+    }
+    async function refreshBrief() {
+        showBrief(null);
+        if (!viewer || !hasModule('CORE',viewer)) return;
+        const ticket=briefVersion;
+        try {
+            const res=await fetch('/api/daily-queue?brief=true',{cache:'no-store'});
+            if (!res.ok) return;
+            const data=await res.json();
+            if (ticket===briefVersion) showBrief(data);
+        } catch { /* Keep the rest of the dashboard usable on a failed read. */ }
+    }
     function configure(user) {
+        if (!user || user!==viewer) showBrief(null);
         const commerce = !!user && hasModule('COMMERCE',user);
         el('app-view').classList.toggle('nura-work',!!user);
         el('app-view').classList.toggle('sales-home',commerce);
@@ -86,6 +133,7 @@ window.NuraHome = (() => {
     }
 
     function loading() {
+        refreshBrief();
         if (!viewer || !hasModule('COMMERCE',viewer)) return;
         cache = null;
         tasks.replaceChildren();
@@ -155,5 +203,5 @@ window.NuraHome = (() => {
         selector.onchange = update;
         update();
     }
-    return {configure,loading,render};
+    return {configure,loading,render,showBrief};
 })();

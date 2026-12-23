@@ -643,3 +643,23 @@
     #cc-items-list {gap:14px}
     #cc-form input:not([type=file]),#cc-form select {font-size:16px}
 }
+
+/* Read-only daily guidance */
+#dq-ranked[hidden],#dq-blocks-grid[hidden],#home-brief[hidden],.nura-next[hidden] {display:none!important}
+#home-brief,.nura-next {display:flex;align-items:center;gap:10px 18px;justify-content:space-between;flex-wrap:wrap;background:#edf6ff;color:#113961;padding:15px 19px;border:1px solid #d7e9fa;border-radius:15px;line-height:1.45}
+#home-brief>div,.nura-next>div {min-width:0;flex:1 1 260px;overflow-wrap:anywhere}
+#home-brief strong,.nura-next strong {font-size:15px}
+#home-brief p,.nura-next p {color:#385777;font-size:14px;margin-top:3px}
+#home-brief button,.nura-next button {min-height:44px;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:600}
+#home-brief button {color:#055da5;background:white}
+.nura-next {margin:14px 0}
+#dq-ranked {max-width:920px;margin-inline:auto;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.dq-ranked-row {border:1px solid #dfe6ef;border-radius:16px;background:white;min-width:0}
+.dq-ranked-row:first-child {border-color:#97c7ed}
+.dq-ranked-row article.fintech-card {border:none;box-shadow:none;padding:12px 17px;border-radius:16px}
+.dq-ranked-row .dq-actions {max-width:450px}
+.dq-why {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 17px;border-bottom:1px solid #edf1f7;line-height:1.4}
+.dq-why span {font-size:13px;color:#125e9d;font-weight:600;padding-block:8px}
+.dq-why button {font-size:13px;min-height:44px;color:#52667c;flex-shrink:0;max-width:40%}
+.dq-why button:hover {text-decoration:underline}
+.dq-why button[aria-pressed=true] {color:#085baf;font-weight:600}
