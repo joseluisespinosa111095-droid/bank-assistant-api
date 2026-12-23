@@ -451,7 +451,7 @@ def test_a1_superadmin_receives_403_on_all_commercial_routes_without_mutations(p
             ("DELETE", f"/api/conversations/{conv_id}", {}),
             ("POST", "/chat-ejecutivo", {"json": {"mensaje": "Hola"}}),
         ]
-        assert len(commercial_calls) == 71
+        assert len(commercial_calls) == 72
 
         for method, path, kwargs in commercial_calls:
             req_kwargs = dict(kwargs)
