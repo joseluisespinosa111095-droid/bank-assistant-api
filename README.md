@@ -1,12 +1,28 @@
-# NURA CRM · Product and repository contract
+# NURA CRM
 
-NURA is a multi-tenant CRM for managing contacts, appointments and follow-ups, with optional workflows for direct credit, brokerage, sales and private real estate inventory. FastAPI serves a Tailwind CSS and vanilla JavaScript SPA. SQLAlchemy and Alembic manage the PostgreSQL data model.
+NURA helps teams capture inquiries, turn quotes into sales and follow up with customers after a visit or purchase. Each organization has its own contacts, records, permissions and enabled modules.
 
-**Repository baseline** · 2026-12-26 · Alembic **034** · Customer 360 and visual catalog
+**[Release #33](https://github.com/joseluisespinosa111095-droid/bank-assistant-api/pull/33) · 2026-12-26 · Alembic `034`**
 
-- [Six-step user journeys and mobile pilot acceptance (ES)](docs/HAPPY_PATHS.md)
+[Guía rápida](#guía-rápida) · [Modules](#what-is-available) · [Local setup](#local-development) · [Deployment](#deployment-and-schema-checks) · [Tests](#tests)
+
+## Guía rápida
+
+1. **Inicio → Tu Día.** Revisa la primera recomendación. El botón abre el grupo de pendientes correspondiente. Los contadores representan tareas y un cliente puede tener varias.
+2. **Clientes → Perfil.** Busca al cliente o crea su registro. En **Citas** puedes consultar visitas anteriores. Marcar una cita como atendida conserva el historial. El cobro se registra por separado.
+3. **Cotizaciones.** Agrega productos o servicios del catálogo. La fecha de seguimiento indica cuándo contactar al cliente. **Válida hasta** indica cuándo vence la propuesta y es opcional.
+4. **Ventas.** Registra una venta desde una cotización aceptada o usa **Nueva venta** para vender directamente. Si vendes sin identificar al cliente, cobra el importe completo. Para registrar un abono, abre **Registrar pago** desde el perfil.
+5. **Tu Día → Retomar contacto.** Revisa el motivo, prepara el mensaje y edítalo antes de copiarlo o abrir WhatsApp. El envío es manual.
+
+Para ajustar los avisos del equipo, abre **Tu Día → Ajustar seguimientos** con la cuenta del dueño. Para conciliar los cobros del negocio, abre **Ventas → Corte de caja**. Ambas funciones requieren el módulo comercial.
+
+## Technical overview
+
+FastAPI serves a Tailwind CSS and vanilla JavaScript SPA. SQLAlchemy and Alembic manage PostgreSQL in production. The sections below cover feature access, integration boundaries and operating procedures.
+
+- [Pilot acceptance journeys (ES, schema 026)](docs/HAPPY_PATHS.md)
 - [Private real estate operating rules (ES)](docs/REAL_ESTATE_PILOT.md)
-- [Release, backup and recovery](docs/OPERATIONS.md)
+- [Release, backup and recovery (schema 026)](docs/OPERATIONS.md)
 
 ## What is available
 
@@ -23,13 +39,43 @@ NURA is a multi-tenant CRM for managing contacts, appointments and follow-ups, w
 
 PLATFORM is an administrative context outside the assignable module catalog. FINANCING remains unassignable. COMMERCE installments belong to sales and work independently of LENDING. Enabling REAL_ESTATE is a per-organization decision. Server-side tenant, module and role checks determine access, even when an action is hidden in the UI.
 
-### Daily workflows
+### Commercial follow-up
 
-- **Inicio** shows appointments, tasks and commercial totals. Sales use the sale date. Receipts use each payment date in the CRM time zone, including payments on older sales. Recent CRM activity is under Resultados for commercial teams.
-- **Tu Día** groups follow-ups, upcoming collections and contacts inactive for 72 hours. Commercial installments and loan installments keep separate permissions and payment flows. WhatsApp opens an editable draft. Confirmation records a staff action and does not establish delivery.
-- **Clientes** provides global search and a unified directory. Profiles retain past appointments, team activity and, when enabled, quotes, purchases, receipts and balances. Recording attendance never posts a payment.
-- **Ventas** supports accepted quotes, direct purchases, repeat sales and partial payments. A walk-in purchase without a customer must be paid in full. Commercial payment plans require a customer.
-- **NURA IA** provides a conversational assistant. The task queue uses business rules. Automatic WhatsApp dispatch and provider synchronization are outside this release.
+**Inicio** shows appointments and a daily summary. **Tu Día** orders tasks by urgency, explains the recommendation and lets the team narrow the list to quotes, outreach, collections or scheduled work. Moving an item to the end affects the current session only. **Resultados** includes recent CRM activity.
+
+[Priority rules](services/intelligence.py) run when data loads. A meeting within an hour takes priority. An attended visit can raise the priority of an accepted quote without a sale when the contact, quote reference and organization match within seven days. A missed visit can prompt rebooking for up to seven days. These rules and editable profile drafts work without Gemini. **NURA IA** is the separate conversational assistant.
+
+#### Reminder settings
+
+Owners with CORE and COMMERCE can change these values for their entire organization. Businesses without saved settings use the defaults.
+
+| Setting in days | Default | Allowed | When the reminder appears |
+|---|---:|---:|---|
+| `expiry_days` | 3 | 0–30 | An open quote has an explicit `valid_until` date from today through the notice window. Zero means the expiry date only. Free-text terms are never parsed. |
+| `visit_days` | 14 | 1–30 | The latest attended visit falls within the lookback period and there is no pending follow-up or later sale. |
+| `return_days` | 90 | 30–365 | The last purchase reaches the inactivity threshold. The suggestion window lasts another 90 days. Recent receipts and later recorded interactions can suppress it. |
+
+For example, a threshold of 180 days gives a return window of 180–270 days after purchase. Existing tasks can take precedence. An open quote already in the queue keeps one card when it nears expiry. The separate 72-hour inactivity filter remains available. These rules never schedule messages, change appointments or post payments.
+
+| Endpoint | Contract |
+|---|---|
+| `GET /api/daily-queue` | Source queues, ordered priorities, reasons, suggestions and summary. Includes `reminders` for commercial teams. |
+| `GET /api/daily-queue?brief=true` | Counts, top reason and accepted quote value without linked sales in MXN cents. This value represents potential sales. |
+| `POST /api/daily-queue/reminders` | Owner only. Submit the three integer settings, current `revision` and CSRF header. Refresh after HTTP 409 to review another editor’s changes. |
+| `GET /api/directory/{kind}/{id}` | Contact profile with at most one recommended next action. Existing role checks apply to sales and collections. |
+
+### Sales and daily cash reconciliation
+
+A won quote still needs a sale record. Direct sales use `POST /api/commerce/sales` with integer MXN cents, quantities in hundredths, a per-line discount in cents and a retry key. Repeating a sale creates an editable draft with historical prices and no discounts. Payment plans require a customer.
+
+**Ventas → Corte de caja** covers commercial payments across the organization for the current day in `CRM_TIMEZONE`. Owners, credit advisors and operations officers can review and save closes. Sales agents cannot access them.
+
+- **Total cobrado** includes cash, cards, transfers and other receipts dated today, including payments on earlier sales. Loan collections are separate.
+- **Saldo pendiente** covers outstanding balances on sales made today. For example, a $500 payment on an older sale adds $500 to receipts and leaves this figure unchanged.
+- **Diferencia** equals counted cash excluding the opening float minus recorded cash receipts. Review the difference before confirming.
+- **Historial** preserves the operator, timestamp, amounts and revision. A later transaction permits another cumulative close. Use the latest revision for that day. Adding revisions together double-counts receipts.
+
+Read `GET /api/commerce/cash-close` before submitting `POST /api/commerce/cash-close` with `day`, `revision`, `counted`, `expected` (the returned amounts) and the CSRF header. Refresh on HTTP 409. Browse previous snapshots with `GET /api/commerce/cash-close/history` and the optional `before` ID. Saving a close leaves sales and payments unchanged.
 
 ### Inbox · INBOX-01, INBOX-02 and INT-04
 
@@ -51,25 +97,13 @@ Off by default. An owner can open Integrations from Settings or Inbox. The pilot
 
 Run `python -m pytest tests/test_wa_pilot.py -q` with mocked delivery and synthetic fixtures. The implementation follows [Meta verification](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint) and [delivery status events](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status).
 
-### NURA Intelligence · INT-01 through INT-03
+### Integration boundaries
 
-- [Priority rules](services/intelligence.py) rank existing tasks and read-only suggestions. An appointment within one hour leads, followed by a recent attended visit linked to an accepted quote without a sale, overdue tasks, overdue installments and other accepted quotes. A linked visit must match the quote reference and contact in the same organization within seven days. Amounts do not determine priority.
-- `GET /api/daily-queue` retains the source queues and returns ordered keys, reasons, suggestions and a summary. Due tasks take precedence over duplicate inactivity reminders. Moving a task to the end lasts for the current session and changes neither the appointment nor the underlying reminder. The default filter restores on reload.
-- `GET /api/daily-queue?brief=true` returns counts, the top reason and the total of accepted quotes without linked sales in MXN cents. This is potential business, not receivables or cash. Inicio refreshes this summary when dashboard data loads.
-- `GET /api/directory/{kind}/{id}` returns at most one recommendation. The profile can open appointments, rebooking, history, quotes, sale review or installment review. A missed visit suggests rebooking for up to seven days when no later interaction or replacement appointment is present. Financial actions keep existing role checks and confirmation flows.
-- No scheduled jobs, schema changes, automatic messages, changes to sales or calls to Gemini are involved. Run `python -m pytest tests/test_intelligence.py -q` for priority, tenant isolation, settlement and browser checks.
-
-### Follow-up and cash reconciliation · INT-05 / INT-06 / FIN-01
-
-- Review and edit a bilingual, rule-based draft from an active profile. Copy or open WhatsApp manually. No generation API, auto-send, internal notes or inferred delivery.
-- Tu Día flags open quotes expiring today through three days ahead (explicit optional date, never parsed from terms), attended visits in the last 14 days without a next step or later purchase, and return opportunities 90–180 days after the last sale. Suggestions are read-only. Existing follow-ups take precedence.
-- Ventas → Corte de caja uses the CRM day and MXN cents, across the business. Includes commercial receipts on older sales. Pending is the balance on today's sales only. Count cash net of opening float. Cashiers may save cumulative, audited snapshots and browse history. Later transactions permit a new revision. Never add revisions together. No automatic cash movement or loan collections.
-
-### Commercial follow-up · INT-07–09 / CRM-01–02 / ONB-01 / UX-01
-
-- Inicio displays a daily summary and opens the most relevant task group. Tu Día segments current tasks by action, including quotes and reconnecting. Counts are tasks, not unique clients or revenue forecasts. An expiring quote already listed keeps a single card.
-- Defaults above apply until an owner changes Tu Día → Ajustar seguimientos (CORE + COMMERCE). Set expiry notice (0–30 days), visit lookback (1–30 days) and inactivity before outreach (30–365 days, followed by a 90-day window). Revision checks protect against stale edits. Settings apply to the entire tenant. No messages are sent or scheduled, and no appointment changes automatically.
-- The setup guide shows progress and the next action. A suggested draft is always editable. Review the contact and consent before sharing.
+| Workflow | Behavior |
+|---|---|
+| Profile and Inbox drafts | Staff review and send externally. Opening WhatsApp or recording a manual confirmation does not verify delivery. |
+| WhatsApp Cloud API | Isolated test-number pilot only, disabled by default. A passing test suite does not establish live delivery. |
+| Resend | Optional password recovery only. See [email setup](#activating-password-recovery-by-email). |
 
 ### Visual catalog
 
@@ -109,16 +143,27 @@ Names below are file stems. A row groups related code for navigation. It does no
 | Area | Routers (.py) | Services (.py) | Browser scripts (.js) |
 |---|---|---|---|
 | Shell and administration | health, auth, admin, platform, assistant | modules, audit, external/email, external/gemini | 00-ui-kit, 02-http-i18n, 03-core-auth, 04-platform, 08-team-assistant, 09-extensions |
-| Contacts and daily work | dashboard, directory, customers, leads, daily_queue | customer_detail, serializers_core, daily_queue | 05-dashboard-customers, 06-leads, 11-calendar, 12-daily-queue, 15-home, 18-directory |
+| Contacts and daily work | dashboard, directory, customers, leads, daily_queue | customer_detail, serializers_core, daily_queue, intelligence | 05-dashboard-customers, 06-leads, 11-calendar, 12-daily-queue, 15-home, 18-directory |
 | Direct credit | loans | financial_engine, serializers_lending | 01-financial-engine, 07-loans-payments, 09b-lending-extensions |
 | Brokerage | broker | broker | 10-broker |
-| Quotations and sales | commerce, sales | commerce, whatsapp_helper, sales, sales_pdf | 13-commerce, 14-sales |
+| Quotations and sales | commerce, sales | commerce, whatsapp_helper, sales, sales_pdf, cash_close | 13-commerce, 14-sales |
+| Inbox and test messaging | inbox, wa_pilot | Channel logic in routers | 19-inbox, 20-integrations |
 | Setup and reporting | activation | activation | 16-activation |
 | Private property pilot | real_estate | real_estate, estate_media, estate_opportunities, estate_referrals, estate_followups | 17-real-estate |
 
 ### Schema and documentation precedence
 
-The single expected head is **034**. Revision 034 adds optional per-business reminder settings. Downgrade discards these preferences. Revision 033 adds optional quote validity and commercial cash closes. Downgrade removes both, including historical closes. Back up before rollback. Revision 032 adds wa_pilot_messages. Downgrading drops the isolated test transcript. Revision 031 creates inbox_threads, inbox_messages and inbox_templates. Downgrading 031 deletes their history and templates. Back up before rollback. Revision 030 adds a nullable, deferred JPEG column to commerce_items. Existing entries have no photo. Downgrading drops those images, so back up first. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
+The single expected head is **034**. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and [the migration chain](alembic/versions) together. Back up the database and verify restoration before a downgrade.
+
+| Revision | Change | Data removed on downgrade |
+|---|---|---|
+| [034](alembic/versions/034_follow_up_rules.py) | Per-business reminder settings | Saved preferences |
+| [033](alembic/versions/033_cash_closes.py) | Quote validity and commercial cash closes | Validity dates and close history |
+| [032](alembic/versions/032_wa_pilot.py) | Isolated test messaging | Test transcript |
+| [031](alembic/versions/031_inbox.py) | Inbox threads, messages and templates | Conversation history and templates |
+| [030](alembic/versions/030_catalog_photos.py) | Optional catalog JPEGs | Catalog photos |
+
+Earlier milestones include branding (019), customer terms (020), commercial sales (021), real estate inventory through follow-ups (022–026), waived loan interest (027), appointment history (028) and direct sales with line snapshots (029).
 
 The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal](docs/AI_AGENT_BLUEPRINT.md) describe an earlier baseline. Keep their historical values intact. For current behavior check the registered routes, module guards, migrations and tests. Update this index and the relevant acceptance guide when these contracts change.
 
@@ -169,10 +214,9 @@ $env:MIGRATION_DATABASE_URL = $env:DATABASE_URL
 ## Deployment and schema checks
 
 Render builds with `pip install -r requirements.txt` and starts with
-`alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 10000`.
-The Render start command applies pending migrations before FastAPI runs the read-only
-schema guard. The expected Alembic revision is `034`. Merging into `main` triggers a deployment.
-Review the [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
+`alembic upgrade head && python -m scripts.check_private_db && uvicorn main:app --host 0.0.0.0 --port 10000`.
+Render applies pending migrations and runs the private database check before FastAPI validates the schema at startup. After deployment, verify the commit in Render and check `GET /api/health` for HTTP 200. The expected Alembic revision is `034`. Merging into `main` triggers a deployment.
+Use the current schema and startup command above when consulting the older [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
 
 ## Tests
 
@@ -180,3 +224,12 @@ Use Python 3.12 with `requirements-test.txt` and a local Chrome or Chromium inst
 Run `python -m pytest -q` in a development shell with production variables removed.
 Tests use ephemeral SQLite databases. Leave `NURA_TEST_POSTGRES_URL` unset except for
 the isolated PostgreSQL test described in the operations guide. Use a fresh database per run.
+
+
+For focused regression checks on commercial follow-up, drafts, permissions and closes, run the following from the repository root.
+
+```sh
+python -m pytest -q tests/test_intelligence.py tests/test_follow_up_rules.py tests/test_recovery_and_close.py
+```
+
+The [release test run](https://github.com/joseluisespinosa111095-droid/bank-assistant-api/actions/runs/51985900103) passed 241 SQLite and browser tests plus 3 PostgreSQL checks. The workflow also verified a logical backup against a fresh database.
