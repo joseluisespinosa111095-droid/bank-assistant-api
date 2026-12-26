@@ -726,6 +726,7 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("POST", "/api/real-estate/developments"),
         ("PATCH", "/api/real-estate/developments/{key}"),
         ("GET", "/api/daily-queue"),
+        ("POST", "/api/daily-queue/reminders"),
         ("POST", "/api/daily-queue/{entity_type}/{entity_id}/nudge"),
         ("POST", "/api/daily-queue/{entity_type}/{entity_id}/whatsapp-event"),
         ("POST", "/api/daily-queue/{entity_type}/{entity_id}/result"),

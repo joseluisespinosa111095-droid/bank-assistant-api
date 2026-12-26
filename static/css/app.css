@@ -715,3 +715,26 @@
         font-size:clamp(13px,3.6vw,14px); white-space:normal;
     }
 }
+
+/* Follow-up settings stay collapsed during daily work. */
+#dq-rules {max-width:920px;margin:0 auto;color:#385777;font-size:14px}
+#dq-rules[hidden] {display:none}
+#dq-rules summary {cursor:pointer;width:fit-content;min-height:44px;padding:12px 0;color:#075da8;font-weight:600}
+#dq-rules form {background:#fff;border:1px solid #d9e3ef;border-radius:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px}
+#dq-rules label {display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+#dq-rules input {width:100%;min-height:44px;border:1px solid #bacbde;border-radius:9px;padding:8px;font-size:16px}
+#dq-rules p,#dq-rules [role=alert] {grid-column:1/-1}
+#dq-rules [role=alert] {color:#a52a23}
+#dq-rules [role=alert]:empty {display:none}
+#dq-rules button {min-height:44px;background:#075da8;color:white;border-radius:9px;font-weight:600}
+#dq-rules button:disabled {opacity:.6}
+#start-guide .act-next small {display:block;color:#415f7c;font-weight:600;margin-top:7px}
+#dq-filters button {min-height:44px}
+@media (max-width:640px) {
+    #dq-rules form {grid-template-columns:1fr}
+    #home-brief button {width:100%}
+    #dq-filters {gap:6px}
+    #dq-filters button {padding:8px 10px;font-size:13px}
+    #dq-ranked .dq-actions {flex-wrap:wrap}
+    #dq-ranked .dq-actions button {white-space:normal;overflow-wrap:anywhere}
+}

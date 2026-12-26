@@ -1831,3 +1831,12 @@ class CommerceCashClose(Base):
         UniqueConstraint("tenant_id", "day", "revision", name="uq_cash_day_revision"),
         CheckConstraint("counted >= 0", name="ck_close_counted"),
     )
+
+
+class CommercialReminder(Base):
+    __tablename__ = "commercial_reminders"
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), primary_key=True)
+    expiry_days = Column(Integer, nullable=False)
+    visit_days = Column(Integer, nullable=False)
+    return_days = Column(Integer, nullable=False)
+    revision = Column(Integer, nullable=False)

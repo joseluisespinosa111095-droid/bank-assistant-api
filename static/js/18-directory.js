@@ -740,6 +740,7 @@ const Directory = (() => {
         });
         const index = typeof tab === 'string' ? tabs.findIndex(t=>t[2]===tab) : tab;
         await select(tabs[index] ? index : 0);
+        if (tab==='draft' && ticket===version) root.querySelector('[data-do=draft]')?.click();
         if (tab==='payment') paymentOptions();
     }
 

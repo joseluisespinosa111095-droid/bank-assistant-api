@@ -46,6 +46,9 @@ window.NuraHome = (() => {
                 tr(' cotizaciones aceptadas sin venta',' accepted quotes without a sale');
             messages.push(data.accepted+quotes+' ('+amount(data.accepted_cents)+' MXN)');
         }
+        if (data.expiring) messages.push(data.expiring===1?tr('1 cotización próxima a vencer','1 quote expiring soon'):
+            data.expiring+tr(' cotizaciones próximas a vencer',' quotes expiring soon'));
+        if (data.recover) messages.push(tr('Retomar contacto','Reconnect')+' · '+data.recover);
         const reason=window.priorityReason?.(data.first);
         const body=document.createElement('div');
         const heading=document.createElement('strong');
@@ -57,8 +60,19 @@ window.NuraHome = (() => {
         if (data.total) {
             const button=document.createElement('button');
             button.type='button';
-            button.textContent=tr('Ver prioridades →','View priorities →');
-            button.onclick=()=>window.openPriorityQueue();
+            const target={
+                accepted:['quotes','Revisar ventas pendientes','Review pending sales'],
+                attended:['quotes','Revisar ventas pendientes','Review pending sales'],
+                expiry:['quotes','Revisar cotizaciones','Review quotes'],
+                quote_idle:['quotes','Retomar cotizaciones','Follow up on quotes'],
+                missed:['recover','Reagendar citas','Rebook appointments'],
+                after_visit:['recover','Dar seguimiento','Follow up'],
+                return:['recover','Retomar contacto','Reconnect'],
+                meeting_soon:['due','Revisar próxima cita','Review next appointment'],
+                payment_late:['collections','Revisar cobranza','Review collections']
+            }[data.first] || ['all','Ver prioridades','View priorities'];
+            button.textContent=tr(target[1],target[2])+' →';
+            button.onclick=()=>window.openPriorityQueue(target[0]);
             root.append(button);
         }
         root.hidden=false;
