@@ -34,7 +34,7 @@ def verify_database_schema_compatibility(db_engine):
         inspector = inspect(db_engine)
         tables = set(inspector.get_table_names())
         base_required_tables = {
-            "inbox_threads", "inbox_messages", "inbox_templates",
+            "wa_pilot_messages", "inbox_threads", "inbox_messages", "inbox_templates",
             "tenants", "tenant_sequences",
             "platform_modules", "platform_module_dependencies", "tenant_modules",
             "re_media",

@@ -1794,3 +1794,22 @@ class InboxTemplate(Base):
         UniqueConstraint("tenant_id","channel","name", name="uq_ipt_name"),
         CheckConstraint("channel in ('whatsapp','email','both')", name="ck_ipt_channel"),
     )
+
+
+class WhatsAppPilotMessage(Base):
+    """Isolated Meta test-number transcript. No relationship to customer records."""
+    __tablename__ = "wa_pilot_messages"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    binding = Column(String(64), nullable=False)
+    provider_id = Column(String(512))
+    correlation = Column(String(36), nullable=False, unique=True)
+    reply_to = Column(Integer)
+    body = Column(Text, nullable=False)
+    state = Column(String(16), nullable=False)
+    created = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "binding", "provider_id", name="uq_wa_provider"),
+        UniqueConstraint("tenant_id", "binding", "reply_to", name="uq_wa_reply"),
+        Index("ix_wa_history", "tenant_id", "binding", "created"),
+    )

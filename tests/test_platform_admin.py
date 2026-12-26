@@ -581,6 +581,8 @@ def test_b_commercial_owner_receives_403_on_all_platform_routes_and_audited(p3_e
 def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
     """Inspect EVERY route registered on main.app (including inherited/nested dependencies) + verify with TestClient."""
     PUBLIC_ROUTES = {
+        ("GET", "/api/wa-pilot/webhook"),
+        ("POST", "/api/wa-pilot/webhook"),
         ("GET", "/"),
         ("GET", "/api/health"),
     }
@@ -613,6 +615,8 @@ def test_c_fastapi_route_inventory_and_effective_dependency_coverage(p3_env):
         ("PATCH", "/api/admin/users/{target_user_id}"),
         ("POST", "/api/admin/users/{target_user_id}/reset-password"),
         ("GET", "/api/admin/audit-logs"),
+        ("GET", "/api/wa-pilot"),
+        ("POST", "/api/wa-pilot/reply"),
         ("GET", "/api/inbox/threads"),
         ("GET", "/api/inbox/threads/{key}"),
         ("GET", "/api/inbox/contacts/{kind}/{key}"),
