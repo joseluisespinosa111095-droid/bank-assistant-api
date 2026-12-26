@@ -669,12 +669,13 @@ def test_05_quote_terms_020_head_and_quote_pdf_print_rules():
     """Check the quote terms migration and quote PDF boundaries."""
     from core.config import EXPECTED_ALEMBIC_REVISION
 
-    assert EXPECTED_ALEMBIC_REVISION == "032"
+    assert EXPECTED_ALEMBIC_REVISION == "033"
     versions = sorted(p.name for p in (REPO_ROOT / "alembic" / "versions").glob("*.py"))
     assert "020_quote_customer_terms.py" in versions
     assert "030_catalog_photos.py" in versions
     assert "031_inbox.py" in versions
     assert "032_wa_pilot.py" in versions
+    assert "033_cash_closes.py" in versions
     assert "029_direct_sales.py" in versions
     assert "028_appointment_history.py" in versions
 

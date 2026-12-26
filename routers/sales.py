@@ -189,3 +189,43 @@ def pdf_payment(payment_id: int, user: UserModel = Depends(read), db: Session = 
     except SaleError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     return pdf_response(receipt_pdf(user.tenant, sale, pay, quote.quote_number if quote else "Venta directa"), pay.number)
+
+
+class CashCount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    day: date
+    revision: int = Field(ge=0, strict=True)
+    counted: int = Field(ge=0, le=999999999999, strict=True)
+    expected: dict[str, int]
+
+
+@router.get("/cash-close")
+def cash_today(response: Response, user: UserModel = Depends(cashier), db: Session = Depends(get_db)):
+    from services.cash_close import snapshot, history
+    response.headers['Cache-Control'] = 'no-store'
+    day = local_day()
+    prior = history(db, user.tenant_id, day=day)
+    return dict(day=day, amounts=snapshot(db, user.tenant_id, day), previous=prior[0] if prior else None)
+
+
+@router.get("/cash-close/history")
+def cash_history(response: Response, before: int | None = None,
+                 user: UserModel = Depends(cashier), db: Session = Depends(get_db)):
+    from services.cash_close import history
+    response.headers['Cache-Control'] = 'no-store'
+    return history(db, user.tenant_id, before=before)
+
+
+@router.post("/cash-close", dependencies=[Depends(verify_csrf)])
+def close_register(payload: CashCount, user: UserModel = Depends(cashier), db: Session = Depends(get_db)):
+    from services.cash_close import save_close
+    try:
+        result = save_close(db, user, payload)
+        db.commit()
+        return result
+    except SaleError as exc:
+        db.rollback()
+        raise HTTPException(exc.status, str(exc)) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Revisa el último corte antes de continuar.") from exc

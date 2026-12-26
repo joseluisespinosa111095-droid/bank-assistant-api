@@ -151,6 +151,9 @@
     }
 
     const descriptions = {
+        expiry:['La cotización vence en 3 días o menos','Quote expires within 3 days'],
+        after_visit:['Asistió sin venta ni seguimiento posterior','Attended without a sale or follow-up'],
+        return:['Última compra hace 90 a 180 días','Last purchase 90–180 days ago'],
         meeting_soon:['Cita en la próxima hora','Appointment within the hour'],
         attended:['Asistió a la cita vinculada y falta registrar la venta','Attended the linked appointment. Sale pending'],
         accepted:['Cotización aceptada sin venta registrada','Accepted quote without a sale'],
@@ -175,8 +178,9 @@
         const key = `${item.entity_type}:${item.entity_id}`;
         dqState.itemsByKey.set(key, item);
 
-        if (item.entity_type==='accepted' || item.entity_type==='missed') {
+        if (['accepted','missed','opportunity','expiry'].includes(item.entity_type)) {
             const accepted=item.entity_type==='accepted';
+            const quote=accepted || item.entity_type==='expiry';
             const kind=item.customer_id?'customer':'lead';
             const cid=Number(item.customer_id||item.lead_id);
             const canSell=accepted && hasModule('COMMERCE') && NuraSales.canCollect() &&
@@ -184,8 +188,8 @@
             return `<article class="fintech-card dq-task">
               <div class="dq-name"><h4><button type="button" onclick="Directory.open('${kind}',${cid})">${_esc(item.client_name)}</button></h4>
               ${accepted?`<strong>${_esc(_fmtAmount(item.amount_cents,'MXN'))}</strong>`:''}</div>
-              <p class="dq-time">${_esc(accepted?item.reference_code:_fmtDateShort(item.at))}</p>
-              <div class="dq-actions"><button type="button" onclick="Directory.open('${kind}',${cid},${accepted?3:0})">${accepted?(isEs?'Ver cotizaciones':'Review quotes'):(isEs?'Abrir perfil':'Open profile')}</button>
+              <p class="dq-time">${_esc(quote?[item.reference_code,item.valid_until].filter(Boolean).join(' · '):_fmtDateShort(item.at))}</p>
+              <div class="dq-actions"><button type="button" onclick="Directory.open('${kind}',${cid},${quote?3:0})">${quote?(isEs?'Ver cotizaciones':'Review quotes'):(isEs?'Abrir perfil':'Open profile')}</button>
               ${canSell?`<button type="button" onclick="NuraSales.start(${Number(item.entity_id)})">${isEs?'Registrar venta':'Register sale'}</button>`:''}</div>
             </article>`;
         }

@@ -1284,6 +1284,7 @@
         const kind = defaultKind === 'customer' ? 'customer' : 'lead';
         cq('lines-container').replaceChildren();
         cq('form').querySelector('[onclick="addCommerceQuoteLine()"]').disabled = true;
+        cq('valid').value = '';
         cq('terms').disabled = Boolean(dupQuote);
         cq('live-total').textContent = _fmtMXN(0);
         cq('picker-row').classList.add('hidden');
@@ -1432,6 +1433,7 @@
             status: 'quoted',
             next_action_at: new Date(nextActionAt).toISOString(),
             notes: notes || null,
+            valid_until: cq('valid').value || null,
             customer_terms: cq('terms').value.trim() || null,
             items: preparedItems,
         };
@@ -1506,8 +1508,9 @@
         document.getElementById('cs-status').value = quote.status || 'quoted';
         document.getElementById('cs-next-action-at').value = _isoToLocalInputValue(quote.next_action_at);
         document.getElementById('cs-notes').value = quote.notes || '';
+        document.getElementById('cs-valid').value = quote.valid_until || '';
         document.getElementById('cs-terms').value = quote.customer_terms || '';
-        for (const id of ['cs-status', 'cs-next-action-at', 'cs-notes', 'cs-terms']) {
+        for (const id of ['cs-status', 'cs-next-action-at', 'cs-notes', 'cs-terms', 'cs-valid']) {
             const el = document.getElementById(id);
             el.dataset.initial = el.value;
         }
@@ -1562,6 +1565,7 @@
         if (changed('cs-status')) payload.status = status;
         if (isOpen && changed('cs-next-action-at')) payload.next_action_at = new Date(nextAt).toISOString();
         if (changed('cs-notes')) payload.notes = notes || null;
+        if (changed('cs-valid')) payload.valid_until = document.getElementById('cs-valid').value || null;
         if (changed('cs-terms')) payload.customer_terms = document.getElementById('cs-terms').value.trim() || null;
         if (!Object.keys(payload).length) {
             closeCommerceStatusModal();

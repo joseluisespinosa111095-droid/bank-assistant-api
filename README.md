@@ -2,7 +2,7 @@
 
 NURA is a multi-tenant CRM for managing contacts, appointments and follow-ups, with optional workflows for direct credit, brokerage, sales and private real estate inventory. FastAPI serves a Tailwind CSS and vanilla JavaScript SPA. SQLAlchemy and Alembic manage the PostgreSQL data model.
 
-**Repository baseline** · 2026-12-25 · Alembic **032** · Customer 360 and visual catalog
+**Repository baseline** · 2026-12-26 · Alembic **033** · Customer 360 and visual catalog
 
 - [Six-step user journeys and mobile pilot acceptance (ES)](docs/HAPPY_PATHS.md)
 - [Private real estate operating rules (ES)](docs/REAL_ESTATE_PILOT.md)
@@ -42,7 +42,7 @@ PLATFORM is an administrative context outside the assignable module catalog. FIN
 
 Off by default. An owner can open Integrations from Settings or Inbox. The pilot uses an isolated transcript, never a production phone, patient history or customer record. It does not onboard clients, import conversations, synchronize the commercial inbox or send scheduled messages. The server operator must verify the sender is a Meta test number and the recipient is a consenting tester before activation.
 
-1. In a test environment apply migration 032. Create a Meta test sender and add one approved test recipient. Use a dedicated commercial test organization with CORE enabled. Verify the tenant ID, WABA ID, phone number ID and approved recipient digits independently.
+1. In a test environment upgrade to head. Create a Meta test sender and add one approved test recipient. Use a dedicated commercial test organization with CORE enabled. Verify the tenant ID, WABA ID, phone number ID and approved recipient digits independently.
 2. Store WA_APP_SECRET and a distinct random WA_VERIFY_TOKEN (at least 24 characters each) in the secret manager. Restrict logs and suppress webhook query strings upstream. Never commit tokens, add them to the browser or paste them in support tickets.
 3. Set WA_PILOT_BINDINGS as a secret JSON array. Each object requires tenant_id (positive integer), waba_id and phone_id (numeric strings), peer (international digits without plus). One binding per business, one business per test sender. Invalid configuration disables the pilot. Set WA_PILOT_ENABLED=true. Leave WA_PILOT_SEND unset for receive-only testing.
 4. In Meta, verify the public HTTPS callback at /api/wa-pilot/webhook and subscribe the test account to messages. Only signed texts from the configured peer are recorded. Send from the approved phone and refresh Integrations. Check both the message and tenant isolation. The panel shows the last 50 events. Test text remains stored in the pilot table even after disabling the connection. Use synthetic data only.
@@ -58,6 +58,12 @@ Run `python -m pytest tests/test_wa_pilot.py -q` with mocked delivery and synthe
 - `GET /api/daily-queue?brief=true` returns counts, the top reason and the total of accepted quotes without linked sales in MXN cents. This is potential business, not receivables or cash. Inicio refreshes this summary when dashboard data loads.
 - `GET /api/directory/{kind}/{id}` returns at most one recommendation. The profile can open appointments, rebooking, history, quotes, sale review or installment review. A missed visit suggests rebooking for up to seven days when no later interaction or replacement appointment is present. Financial actions keep existing role checks and confirmation flows.
 - No scheduled jobs, schema changes, automatic messages, changes to sales or calls to Gemini are involved. Run `python -m pytest tests/test_intelligence.py -q` for priority, tenant isolation, settlement and browser checks.
+
+### Follow-up and cash reconciliation · INT-05 / INT-06 / FIN-01
+
+- Review and edit a bilingual, rule-based draft from an active profile. Copy or open WhatsApp manually. No generation API, auto-send, internal notes or inferred delivery.
+- Tu Día flags open quotes expiring today through three days ahead (explicit optional date, never parsed from terms), attended visits in the last 14 days without a next step or later purchase, and return opportunities 90–180 days after the last sale. Suggestions are read-only. Existing follow-ups take precedence.
+- Ventas → Corte de caja uses the CRM day and MXN cents, across the business. Includes commercial receipts on older sales. Pending is the balance on today's sales only. Count cash net of opening float. Cashiers may save cumulative, audited snapshots and browse history. Later transactions permit a new revision. Never add revisions together. No automatic cash movement or loan collections.
 
 ### Visual catalog
 
@@ -84,7 +90,7 @@ Owners, sales agents and credit advisors can manage items. Operations officers h
 |---|---|
 | [main.py](main.py), [index.html](index.html) | Application assembly and router registration, SPA markup and authoritative script loading order |
 | [core](core), [dependencies](dependencies), [schemas](schemas) | Configuration, security, schema checks, session, permissions and request contracts |
-| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–032 |
+| [db_config.py](db_config.py), [models.py](models.py), [alembic/versions](alembic/versions) | Connection settings, ORM and migrations 001–033 |
 | [routers](routers) | HTTP endpoints. Calendar lives in leads, sales under /api/commerce |
 | [services](services), [services/external](services/external) | Domain rules, serializers, audit and provider adapters |
 | [static/css](static/css), [static/js](static/js) | app.css and real-estate.css, directory.css, inbox.css, integrations.css, scripts 00–20 including 09b |
@@ -106,7 +112,7 @@ Names below are file stems. A row groups related code for navigation. It does no
 
 ### Schema and documentation precedence
 
-The single expected head is **032**. Revision 032 adds wa_pilot_messages. Downgrading drops the isolated test transcript. Revision 031 creates inbox_threads, inbox_messages and inbox_templates. Downgrading 031 deletes their history and templates. Back up before rollback. Revision 030 adds a nullable, deferred JPEG column to commerce_items. Existing entries have no photo. Downgrading drops those images, so back up first. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
+The single expected head is **033**. Revision 033 adds optional quote validity and commercial cash closes. Downgrade removes both, including historical closes. Back up before rollback. Revision 032 adds wa_pilot_messages. Downgrading drops the isolated test transcript. Revision 031 creates inbox_threads, inbox_messages and inbox_templates. Downgrading 031 deletes their history and templates. Back up before rollback. Revision 030 adds a nullable, deferred JPEG column to commerce_items. Existing entries have no photo. Downgrading drops those images, so back up first. Revision 029 adds direct sales and sale-time line snapshots. Existing sales copy their linked quote lines. Direct sales use POST /api/commerce/sales with integer cents, quantities in hundredths, a per-line discount in cents and a retry key. Anonymous purchases require full payment. Repeat creates an editable draft with historical prices and no discounts. Revision 028 preserves resolved appointment times separately from pending reminders. Revision 027 tracks waived interest separately from cash and the original loan terms. Check [core/config.py](core/config.py), [core/schema_guard.py](core/schema_guard.py) and the migration chain together. Revision 019 added branding, 020 separated customer terms, 021 added commercial sales, 022 inventory, 023 media, 024 opportunities, 025 referrals and 026 follow-ups.
 
 The [December 10 evidence](docs/EV_A2_2026-12-10.md) and [architecture proposal](docs/AI_AGENT_BLUEPRINT.md) describe an earlier baseline. Keep their historical values intact. For current behavior check the registered routes, module guards, migrations and tests. Update this index and the relevant acceptance guide when these contracts change.
 
@@ -159,7 +165,7 @@ $env:MIGRATION_DATABASE_URL = $env:DATABASE_URL
 Render builds with `pip install -r requirements.txt` and starts with
 `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 10000`.
 The Render start command applies pending migrations before FastAPI runs the read-only
-schema guard. The expected Alembic revision is `032`. Merging into `main` triggers a deployment.
+schema guard. The expected Alembic revision is `033`. Merging into `main` triggers a deployment.
 Review the [operations guide](docs/OPERATIONS.md) before changing a schema, region or access rule.
 
 ## Tests

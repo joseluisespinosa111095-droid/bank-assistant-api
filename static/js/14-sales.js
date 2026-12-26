@@ -102,6 +102,61 @@ window.NuraSales = (() => {
                     muted('Sin movimientos en este periodo.')));
         });
     }
+    function breakdown(a) {
+        return muted(a.receipts+' cobros · '+a.sales+' ventas')+
+            Object.entries(methods).map(([key,name])=>row(esc(name),money(a[key]))).join('')+
+            row('<strong>Total cobrado</strong>','<strong>'+money(a.total)+'</strong>')+
+            muted('Saldo pendiente de ventas de ese día · '+money(a.pending));
+    }
+    function closeDetails(c) {
+        return card('<strong>'+day(c.day)+' · Corte '+c.revision+'</strong>'+
+            muted(c.actor+' · '+when(c.at))+breakdown(c.amounts)+
+            row('Efectivo contado',money(c.counted))+row('Diferencia',money(c.difference)));
+    }
+    function closeHistory(before) {
+        read('Historial de cortes',async()=>{
+            const data=await request('cash-close/history'+(before?'?before='+before:''));
+            return ()=>show('Historial de cortes',btn('cash','Volver al corte')+
+                muted('Cada corte incluye el día completo hasta esa hora. No sumes versiones del mismo día.')+
+                (data.map(closeDetails).join('')||muted('No hay más cortes.'))+
+                (data.length===30?btn('closes','Anteriores',data.at(-1).id):''));
+        });
+    }
+    function cash() {
+        read('Corte de caja',async()=>{
+            const {day:date,amounts:a,previous:p}=await request('cash-close');
+            return ()=>{
+                const closed=p && Object.keys(a).every(k=>a[k]===p.amounts[k]);
+                const token=show('Corte de caja · '+day(date),btn('list','Ventas')+btn('closes','Historial')+
+                    btn('cash','Actualizar')+(closed ? muted('Sin nuevos movimientos.')+closeDetails(p) :
+                    (p?muted('Hay movimientos posteriores al corte. El nuevo corte incluirá todo el día.'):
+                        muted('Cobros comerciales de todo el negocio, incluidos abonos de ventas anteriores.'))+
+                    card(breakdown(a))+'<form id="cash-count">'+
+                    amountField('Efectivo contado sin fondo inicial','')+
+                    '<p aria-live="polite" id="cash-difference"></p>'+submit('Revisar corte')+'</form>'));
+                if (closed) return;
+                const form=el('cash-count'), input=form.elements.amount;
+                input.oninput=()=>{
+                    const n=cents(input.value);
+                    el('cash-difference').textContent=Number.isFinite(n)?'Diferencia · '+money(n-a.cash):'';
+                };
+                form.onsubmit=async e=>{
+                    e.preventDefault();
+                    const n=cents(input.value);
+                    if (busy || token!==revision) return;
+                    if (!Number.isSafeInteger(n)) return fail('Revisa el efectivo contado. Usa hasta dos decimales.');
+                    if (!confirm('¿Guardar el corte de '+day(date)+'?\nContado '+money(n)+'\nDiferencia '+money(n-a.cash)+'\nSe conservará en el historial.')) return;
+                    busy=true;
+                    try {
+                        const saved=await request('cash-close',{day:date,expected:a,counted:n,revision:p?.revision||0});
+                        if (token===revision) { busy=false; show('Corte guardado',closeDetails(saved)+btn('list','Ventas')+btn('closes','Historial')); }
+                    } catch (err) {
+                        if (token===revision) fail(err.message);
+                    } finally { if (token===revision) busy=false; }
+                };
+            };
+        });
+    }
     function list(id=null, scope='all') {
         selected = null;
         closeMobileDrawer({restoreFocus:false});
@@ -116,7 +171,7 @@ window.NuraSales = (() => {
                 show(scope === 'overdue' ? 'Ventas con mensualidades vencidas' : scope === 'pending' ? 'Ventas con saldo' : 'Ventas y abonos',card(muted(scope === 'overdue' ? 'Saldo total de estas ventas, incluidas cuotas futuras' : 'Por cobrar en ventas comerciales')+
                     `<p class="sale-total">${money(items.reduce((sum,s)=>sum+s.balance,0))}</p>`)+
                     (canCollect()?btn('new-sale','+ Nueva venta','',true):'')+
-                    btn('catalog','Catálogo')+(scope==='all'?btn('pending','Por cobrar'):btn('list','Todas las ventas'))+
+                    (canCollect()?btn('cash','Corte de caja'):'')+btn('catalog','Catálogo')+(scope==='all'?btn('pending','Por cobrar'):btn('list','Todas las ventas'))+
                     '<input type="search" id="sale-search" aria-label="Buscar venta" placeholder="Cliente, venta o cotización">'+
                     '<div class="sale-stack" id="sale-results"></div>');
                 const search = el('sale-search');
@@ -481,6 +536,8 @@ window.NuraSales = (() => {
         if (!button || busy) return;
         const id=Number(button.dataset.id);
         switch(button.dataset.action) {
+        case 'cash': return cash();
+        case 'closes': return closeHistory(id);
         case 'new-sale': return direct();
         case 'repeat': return repeat(selected);
         case 'catalog': close(); return openCommerceCatalogFromNav();
