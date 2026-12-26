@@ -27,6 +27,7 @@ const Inbox = (() => {
     const allowed = () => !!viewer && ['OWNER_ADMIN','OPERATIONS_OFFICER','SALES_AGENT','CREDIT_ADVISOR'].includes(viewer.role);
     const owner = () => viewer?.role==='OWNER_ADMIN';
     function configure(user) {
+        Integrations.configure(user);
         if(viewer!==user) drafts.clear();
         viewer=user && hasModule('CORE',user) ? user : null;
         document.getElementById('side-btn-inbox').classList.toggle('module-hidden',!allowed());
@@ -55,6 +56,7 @@ const Inbox = (() => {
         switchTab('inbox');
     }
     function navigate(tab) {
+        Integrations.reset();
         version++; listToken++; paneToken++; clearTimeout(timer);
         root.replaceChildren();
         root.classList.remove('ib-focus');
@@ -62,7 +64,7 @@ const Inbox = (() => {
         const requested=target;
         target=null;
         if(tab!=='inbox'||!allowed()) return;
-        root.innerHTML=`<div class="ib-head"><h1>Inbox</h1>${owner()?btn('manage',t('Plantillas','Templates')):''}
+        root.innerHTML=`<div class="ib-head"><h1>Inbox</h1>${owner()?btn('integrations',t('Integraciones','Integrations')):''}${owner()?btn('manage',t('Plantillas','Templates')):''}
             ${btn('new',t('+ Conversación','+ Conversation'),'ib-primary')}</div>
             <p id="ib-error" role="alert"></p>
             <div class="ib-frame"><aside class="ib-side">
@@ -70,6 +72,7 @@ const Inbox = (() => {
             <div class="ib-line"><select aria-label="${t('Estado','Status')}" id="ib-state">${options({'':t('Todas','All'),...states()})}</select>
             <select aria-label="${t('Canal','Channel')}" id="ib-channel">${options({'':t('Canales','Channels'),...channels})}</select></div>
             <div id="ib-list"></div></aside><div id="ib-pane"></div></div><dialog id="ib-dialog"></dialog>`;
+        bind('integrations',Integrations.open);
         bind('new',picker);
         bind('manage',()=>manage());
         $('#ib-search').oninput=()=>{clearTimeout(timer); listToken++; timer=setTimeout(()=>list(1),250);};

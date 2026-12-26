@@ -120,3 +120,41 @@ def test_unknown_delivery_no_double_send_and_owner_only(pilot,monkeypatch,d1_env
         db.commit()
     assert c.get(ROOT).status_code==403
     assert c.post(ROOT+"/reply",json=data,headers=h).status_code==403
+
+
+def test_mobile_integrations_and_session_reset():
+    from tests.test_broker_frontend import _run_cdp_eval
+    result = _run_cdp_eval("""(async()=>{
+        const get=id=>document.getElementById(id);
+        const wait=()=>new Promise(resolve=>setTimeout(resolve,60));
+        currentUser={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE'],full_name:'Admin'};
+        NuraI18n.currentLang='es';
+        get('auth-view').classList.add('hidden');
+        get('app-view').classList.remove('hidden');
+        let data={enabled:false},posts=0;
+        window.fetch=async(url,opts={})=>{
+            if(opts.method==='POST')posts++;
+            return Response.json(url==='/api/wa-pilot'?data:{items:[]});
+        };
+        applyShellMode(false,currentUser);
+        switchTab('inbox');
+        get('ib-integrations').click();
+        await wait();
+        const checks={open:get('wa-dialog').open,off:get('wa-form').hidden&&!get('wa-settings').hidden};
+        data={enabled:true,sending:true,reply_to:1,peer:'1111',
+            items:[{id:1,body:'<b>Test</b>',created:'2026-01-02T00:00:00Z',state:'received'}]};
+        get('wa-refresh').click();
+        await wait();
+        checks.safe=!get('wa-history').querySelector('b')&&get('wa-history').textContent.includes('<b>Test</b>');
+        checks.layout=get('wa-dialog').scrollWidth<=get('wa-dialog').clientWidth+1;
+        checks.active=!get('wa-form').hidden;
+        get('wa-message').value='Hola';
+        window.confirm=()=>false;
+        get('wa-form').requestSubmit();
+        checks.cancelled=posts===0;
+        Inbox.configure({role:'SALES_AGENT',enabled_modules:['CORE']});
+        checks.clean=!get('wa-dialog').open&&!get('wa-history').textContent&&!get('wa-message').value;
+        checks.restricted=get('wa-settings').hidden&&!get('ib-integrations');
+        return checks;
+    })()""",viewport_width=390)
+    assert result and all(result.values()),result
