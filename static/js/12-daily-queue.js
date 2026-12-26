@@ -151,6 +151,9 @@
     }
 
     const descriptions = {
+        expiry:['Cotización próxima a vencer','Quote expiring soon'],
+        after_visit:['Asistió sin venta ni seguimiento posterior','Attended without a sale or follow-up'],
+        return:['Retomar contacto después de la última compra','Reconnect after the last purchase'],
         meeting_soon:['Cita en la próxima hora','Appointment within the hour'],
         attended:['Asistió a la cita vinculada y falta registrar la venta','Attended the linked appointment. Sale pending'],
         accepted:['Cotización aceptada sin venta registrada','Accepted quote without a sale'],
@@ -166,8 +169,8 @@
     };
     window.priorityReason=code=>descriptions[code]?.[_isEs()?0:1] || '';
     const deferred = new Set();
-    window.openPriorityQueue=()=>{
-        dqState.filter='all';
+    window.openPriorityQueue=(filter='all')=>{
+        dqState.filter=filter;
         switchTab('daily-queue');
     };
     function _renderCard(item, blockType) {
@@ -175,8 +178,9 @@
         const key = `${item.entity_type}:${item.entity_id}`;
         dqState.itemsByKey.set(key, item);
 
-        if (item.entity_type==='accepted' || item.entity_type==='missed') {
+        if (['accepted','missed','opportunity','expiry'].includes(item.entity_type)) {
             const accepted=item.entity_type==='accepted';
+            const quote=accepted || item.entity_type==='expiry';
             const kind=item.customer_id?'customer':'lead';
             const cid=Number(item.customer_id||item.lead_id);
             const canSell=accepted && hasModule('COMMERCE') && NuraSales.canCollect() &&
@@ -184,8 +188,9 @@
             return `<article class="fintech-card dq-task">
               <div class="dq-name"><h4><button type="button" onclick="Directory.open('${kind}',${cid})">${_esc(item.client_name)}</button></h4>
               ${accepted?`<strong>${_esc(_fmtAmount(item.amount_cents,'MXN'))}</strong>`:''}</div>
-              <p class="dq-time">${_esc(accepted?item.reference_code:_fmtDateShort(item.at))}</p>
-              <div class="dq-actions"><button type="button" onclick="Directory.open('${kind}',${cid},${accepted?3:0})">${accepted?(isEs?'Ver cotizaciones':'Review quotes'):(isEs?'Abrir perfil':'Open profile')}</button>
+              <p class="dq-time">${_esc(quote?[item.reference_code,item.valid_until].filter(Boolean).join(' · '):_fmtDateShort(item.at))}</p>
+              <div class="dq-actions"><button type="button" onclick="Directory.open('${kind}',${cid},${quote?3:0})">${quote?(isEs?'Ver cotizaciones':'Review quotes'):(isEs?'Abrir perfil':'Open profile')}</button>
+              ${!quote && hasModule('COMMERCE')?`<button type="button" onclick="Directory.open('${kind}',${cid},'draft')">${isEs?'Preparar mensaje':'Draft message'}</button>`:''}
               ${canSell?`<button type="button" onclick="NuraSales.start(${Number(item.entity_id)})">${isEs?'Registrar venta':'Register sale'}</button>`:''}</div>
             </article>`;
         }
@@ -354,19 +359,23 @@
         list.hidden=false;
         for (const id of ['dq-due-today-list','dq-cooling-down-list','dq-collections-due-list'])
             document.getElementById(id).replaceChildren();
-        const labels=_isEs()?{all:'Prioridades',due:'Citas y seguimientos',suggestion:'Por revisar',collections:'Cobranza',cooling:'Sin contacto'}:
-            {all:'Priorities',due:'Follow-ups',suggestion:'Review',collections:'Collections',cooling:'Inactive'};
+        const labels=_isEs()?{all:'Prioridades',due:'Citas y seguimientos',quotes:'Cotizaciones',recover:'Retomar contacto',collections:'Cobranza',cooling:'Sin contacto'}:
+            {all:'Priorities',due:'Follow-ups',quotes:'Quotes',recover:'Reconnect',collections:'Collections',cooling:'Inactive'};
+        const match=(r,key)=>key==='all'||(r.segment||r.group)===key;
+        for (const r of rows) {
+            if (!r.segment && r.group==='suggestion') r.segment=['expiry','accepted'].includes(r.item.entity_type)?'quotes':'recover';
+        }
         const id=r=>r.key+'@'+r.at;
-        if (!rows.some(r=>r.group===dqState.filter)) dqState.filter='all';
+        if (!rows.some(r=>match(r,dqState.filter))) dqState.filter='all';
         const draw=()=>{
             for (const b of filters.children) b.setAttribute('aria-pressed',String(b.dataset.filter===dqState.filter));
-            const shown=rows.filter(r=>dqState.filter==='all'||dqState.filter===r.group)
+            const shown=rows.filter(r=>match(r,dqState.filter))
                 .sort((a,b)=>Number(deferred.has(id(a)))-Number(deferred.has(id(b))));
             list.innerHTML=shown.map((r,i)=>{
                 const delayed=deferred.has(id(r));
                 const label=delayed?(_isEs()?'Restaurar':'Restore'):(_isEs()?'Dejar para después':'Move to end');
                 return `<section class="dq-ranked-row">
-                    <div class="dq-why"><span>${_esc(priorityReason(r.reason))}</span>
+                    <div class="dq-why"><span>${_esc(priorityReason(r.reason))}${r.expires_soon?_esc((_isEs()?' · Vence ':' · Expires ')+r.expires_soon):''}${r.reason==='return' && data.reminders?' · '+Number(data.reminders.return_days)+(_isEs()?' días o más':' days or more'):''}</span>
                     <button type="button" data-defer="${i}" aria-pressed="${delayed}">${label}</button></div>
                     ${_renderCard(r.item,r.group)}</section>`;
             }).join('');
@@ -381,7 +390,7 @@
         };
         filters.replaceChildren();
         for (const [key,label] of Object.entries(labels)) {
-            const count=key==='all'?rows.length:rows.filter(r=>r.group===key).length;
+            const count=rows.filter(r=>match(r,key)).length;
             if (!count) continue;
             const b=document.createElement('button');
             b.type='button';
@@ -392,6 +401,50 @@
         }
         draw();
         return true;
+    }
+
+    function drawRules(rules) {
+        const panel=document.getElementById('dq-rules');
+        panel.replaceChildren();
+        panel.hidden=!rules || currentUser?.role!=='OWNER_ADMIN';
+        if (panel.hidden) return;
+        const tr=(es,en)=>_isEs()?es:en;
+        const fields=[
+            ['expiry_days',0,30,tr('Días de aviso antes de vencer una cotización','Days before quote expiry')],
+            ['visit_days',1,30,tr('Días para mostrar visitas sin seguimiento','Days to show visits without follow-up')],
+            ['return_days',30,365,tr('Días sin compra para sugerir contacto','Days without a purchase before outreach')]
+        ];
+        panel.innerHTML='<details><summary>'+tr('Ajustar seguimientos','Follow-up settings')+'</summary><form>'+
+            fields.map(([key,min,max,label])=>'<label>'+label+' ('+min+'–'+max+')<input type="number" required min="'+
+                min+'" max="'+max+'" name="'+key+'" value="'+Number(rules[key])+'"></label>').join('')+
+            '<p>'+tr('Se aplica a todo el equipo. Las sugerencias de regreso se muestran durante 90 días. No se envían mensajes.',
+                'Applies to the team. Return suggestions appear for 90 days. No messages are sent.')+'</p>'+
+            '<button type="submit">'+tr('Guardar plazos','Save settings')+'</button><span role="alert"></span></form></details>';
+        const form=panel.querySelector('form');
+        form.onsubmit=async event=>{
+            event.preventDefault();
+            const save=form.querySelector('button'), error=form.querySelector('[role=alert]');
+            if (save.disabled || !form.isConnected) return;
+            const payload={revision:rules.revision};
+            for (const [key] of fields) payload[key]=form.elements[key].valueAsNumber;
+            save.disabled=true;
+            error.textContent='';
+            try {
+                const res=await fetch('/api/daily-queue/reminders',{method:'POST',credentials:'same-origin',
+                    headers:{'X-CSRF-Token':getCookie('csrf_token'),'Content-Type':'application/json'},
+                    body:JSON.stringify(payload)});
+                if (!form.isConnected) return;
+                if (!res.ok) {
+                    error.textContent=res.status===409?tr('Otra persona cambió los plazos. Actualiza Tu Día.',
+                        'Settings changed. Refresh My Day.'):tr('No se pudo guardar.','Could not save.');
+                    return;
+                }
+                NuraUI.toast(tr('Plazos guardados','Settings saved'),{type:'success'});
+                await loadDailyQueue();
+            } catch {
+                error.textContent=tr('Actualiza para comprobar los plazos.','Refresh to check the settings.');
+            } finally {save.disabled=false;}
+        };
     }
 
     function renderDailyQueue(data) {
@@ -406,6 +459,7 @@
         const enabledModules = Array.isArray(data.enabled_modules) ? data.enabled_modules : [];
         const hasLending = enabledModules.includes('LENDING');
         const hasCommerce = enabledModules.includes('COMMERCE');
+        drawRules(hasCommerce && data.reminders);
         const collectionsDue = collectionRows.filter(r=>r.entity_type==='sale'?hasCommerce:hasLending);
         const canWrite = Boolean(
             typeof currentUser !== 'undefined' &&
@@ -501,6 +555,7 @@
     window.resetDailyQueue = () => {
         queueSession++;
         deferred.clear();
+        drawRules(null);
         const ranked=document.getElementById('dq-ranked');
         ranked.onclick=null;
         ranked.replaceChildren();

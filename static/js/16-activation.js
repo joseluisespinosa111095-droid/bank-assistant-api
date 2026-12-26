@@ -48,14 +48,15 @@ window.Activation = (() => {
         catalog:[tr('Agrega un producto o servicio','Add a product or service'),
             tr('Guarda un nombre y un precio en el catálogo para reutilizarlos al cotizar.','Save a name and price in the catalog to reuse on quotes.')],
         quote:[tr('Crea tu primera cotización','Create your first quote'),
-            tr('Elige o crea un contacto, agrega un concepto y guarda. Cuando acepte, marca la cotización como ganada y elige Registrar venta.','Choose or create a contact, add an item and save. When accepted, mark it won and register the sale.')],
+            tr('Elige o crea un cliente, agrega un producto o servicio y fija la fecha para volver a contactarlo.','Choose or create a customer, add an item and set a follow-up date.')],
         appointment:[tr('Agenda tu primera cita','Book your first appointment'),
             hasModule('COMMERCE') ? tr('Desde Cotizaciones, elige Agendar cita en la propuesta correspondiente para medir su conversión.','Choose Schedule on the relevant quote to track conversion.') : tr('Elige un contacto y una fecha para una cita en persona.','Select a contact and date for a meeting.')],
-        queue:[tr('Conoce Mis pendientes','Explore My tasks'),
+        queue:[tr('Organiza Tu Día','Plan My Day'),
             tr('Revisa los vencimientos y aprende cómo registrar el siguiente paso.','Check due items and learn how to record the next step.')]
     });
     function draw(data) {
         const list = Object.entries(data.steps);
+        const doneCount=list.filter(([,done])=>done).length;
         const next = list.find(([,done]) => !done)?.[0];
         const expanded = reopened || !!guide.querySelector('details[open]');
         guide.hidden = !next && !reopened;
@@ -63,11 +64,11 @@ window.Activation = (() => {
         const copy = steps();
         const button = (id,title) => `<button type="button" data-start="${id}" class="act-link">${title} →</button>`;
         guide.innerHTML = `<details class="fintech-card" ${expanded?'open':''}>
-            <summary>${tr('Primeros pasos en NURA','Getting started in NURA')} · ${data.percent}%</summary>
+            <summary>${tr('Primeros pasos en NURA','Getting started in NURA')} · ${doneCount} ${tr('de','of')} ${list.length}</summary>
             <progress max="100" value="${data.percent}" aria-label="Progreso"></progress>
             ${list.map(([id,done])=>`<div class="act-step"><b>${done?'✓':'○'}</b><div>${button(id,copy[id][0])}<p>${copy[id][1]}</p></div></div>`).join('')}
             ${!next?`<button data-start="finish" class="act-link">${tr('Cerrar guía','Close guide')}</button>`:''}</details>
-            ${next?`<div class="act-next">${button(next,copy[next][0])}<p>${copy[next][1]}</p></div>`:''}`;
+            ${next?`<div class="act-next"><small>${tr('Siguiente paso','Next step')}</small>${button(next,copy[next][0])}<p>${copy[next][1]}</p></div>`:''}`;
         if (reopened) guide.scrollIntoView({block:'center'});
         reopened = false;
     }

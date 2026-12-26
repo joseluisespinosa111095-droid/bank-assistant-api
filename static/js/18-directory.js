@@ -373,7 +373,8 @@ const Directory = (() => {
             closed_won:tr('Aceptada','Accepted'),closed_lost:tr('Rechazada','Declined')};
         if (p.quotes) tabs.push([tr('Cotizaciones','Quotes'),box(tr('Cotizaciones','Quotes'),quotes.map((q,i)=>
             '<details class="d-quote"><summary>'+line(q.code,date(q.at,false)+' · '+
-            (p.sales?.some(s=>s.quote_id===q.id)?tr('Vendida','Sold'):labels[q.status]||q.status),money(q.cents))+
+            (p.sales?.some(s=>s.quote_id===q.id)?tr('Vendida','Sold'):labels[q.status]||q.status)+
+            (q.valid_until?tr(' · Vence ',' · Expires ')+q.valid_until:''),money(q.cents))+
             '<span>'+tr('Ver cotización','View quote')+'</span></summary><div></div></details>').join('')||empty)]);
         if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Resumen comercial','Sales summary'),'<div class="ds-summary">'+commercial+'</div>')+
             (p.sales.map((s,i)=>box(esc(s.number+' · '+s.quote),
@@ -439,7 +440,9 @@ const Directory = (() => {
             actions.push(button('log',tr('Registrar interacción','Log interaction')));
         if (writable()) actions.push(button('edit',tr('Editar','Edit')));
         if (phone) actions.push('<a href="tel:'+phone+'">'+tr('Llamar','Call')+'</a>');
-        if (wa.length>=10 && wa.length<=15)
+        if (available && (writable() || canPay))
+            actions.push(button('draft',tr('Mensaje sugerido','Suggested message')));
+        else if (wa.length>=10 && wa.length<=15)
             actions.push('<a href="https://wa.me/'+wa+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>');
         root.innerHTML = button('list','‹ '+customers(),'d-back')+
             '<div class="d-profile"><div class="d-head"><div class="d-name">'+identity(p)+'</div>'+badge(p)+'</div>'+
@@ -638,6 +641,62 @@ const Directory = (() => {
                 } catch { NuraUI.toast(error(),{type:'error'}); }
             }));
         }
+        bind('draft',()=>{
+            if (!available || version!==ticket) return;
+            const first=(p.name||'').trim().split(/\s+/)[0];
+            const hello=tr('Hola','Hi')+(first?' '+first:'')+'. ';
+            const q=['sale','quote'].includes(primary)?quotes[linkedQuote]:
+                (!primary && pending.length===1?pending[0]:null);
+            const last=p.activity?.[0];
+            let message=tr('¿Cómo podemos ayudarte hoy?','How can we help today?');
+            if (q && q.status==='closed_won') {
+                message=tr('Gracias por aceptar la cotización '+q.code+'. ¿Coordinamos el siguiente paso?',
+                    'Thank you for accepting quote '+q.code+'. Shall we plan the next step?');
+            } else if (q?.valid_until && suggestion?.reason==='expiry') {
+                message=tr('La cotización '+q.code+' vence el '+q.valid_until+'. ¿Te ayudo a revisar los detalles?',
+                    'Quote '+q.code+' expires on '+q.valid_until+'. Would you like to go over the details?');
+            } else if (q && ['quoted','follow_up'].includes(q.status)) {
+                message=tr('¿Tienes alguna pregunta sobre la cotización '+q.code+'? Con gusto te ayudo.',
+                    'Do you have any questions about quote '+q.code+'? I’m happy to help.');
+            } else if (primary==='schedule') {
+                message=tr('¿Te gustaría reagendar tu cita?','Would you like to reschedule your appointment?');
+            } else if (primary==='appointments') {
+                message=tr('Te escribo por tu cita. ¿Te ayudo a confirmar o cambiar el horario?',
+                    'I’m reaching out about your appointment. Can I help confirm or change the time?');
+            } else if (primary==='payment') {
+                message=tr('¿Te gustaría revisar tu plan de pagos conmigo?', 'Would you like to review your payment plan together?');
+            } else if (last?.outcome==='ATTENDED') {
+                message=tr('Gracias por tu visita. ¿Cómo te fue? ¿Te ayudo a programar tu próxima cita?',
+                    'Thanks for visiting. How did it go? Can I help schedule your next appointment?');
+            } else if (p.sales?.length) {
+                message=tr('Gracias por tu última compra. ¿Cómo te fue? ¿Necesitas algo más?',
+                    'Thanks for your last purchase. How did it go? Do you need anything else?');
+            }
+            dialog(tr('Mensaje sugerido','Suggested message'),
+                '<p>'+esc(p.name)+'</p><label>'+tr('Revisa y edita antes de compartir','Review and edit before sharing')+
+                '<textarea rows="5" maxlength="1500" class="w-full fintech-input"></textarea></label>'+
+                '<div class="d-actions">'+button('copyDraft',tr('Copiar','Copy'))+
+                (wa.length>=10 && wa.length<=15?button('shareDraft',tr('Abrir WhatsApp','Open WhatsApp'),'d-primary'):'')+
+                '</div><p role="status"></p>');
+            const field=modal.querySelector('textarea');
+            field.value=hello+message;
+            const status=modal.querySelector('[role=status]');
+            modal.querySelector('[data-do=copyDraft]').onclick=async()=>{
+                if (!field.value.trim()) return;
+                try {
+                    await navigator.clipboard.writeText(field.value.trim());
+                    status.textContent=tr('Copiado','Copied');
+                } catch {
+                    field.select();
+                    status.textContent=tr('Selecciona Copiar en tu dispositivo.','Choose Copy on your device.');
+                }
+            };
+            const share=modal.querySelector('[data-do=shareDraft]');
+            if (share) share.onclick=()=>{
+                if (version===ticket && field.value.trim())
+                    window.open('https://wa.me/'+wa+'?text='+encodeURIComponent(field.value.trim()),'_blank','noopener,noreferrer');
+            };
+        });
         bind('nextAction',async()=>{
             if (version!==ticket || !available) return;
             if (primary==='sale' && saleAllowed && NuraSales.canCollect()) return NuraSales.start(suggestion.id);
@@ -681,6 +740,7 @@ const Directory = (() => {
         });
         const index = typeof tab === 'string' ? tabs.findIndex(t=>t[2]===tab) : tab;
         await select(tabs[index] ? index : 0);
+        if (tab==='draft' && ticket===version) root.querySelector('[data-do=draft]')?.click();
         if (tab==='payment') paymentOptions();
     }
 

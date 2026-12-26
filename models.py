@@ -1417,6 +1417,7 @@ class CommerceItemModel(Base):
 
 
 class CommerceQuoteModel(Base):
+    valid_until = Column(Date)
     __tablename__ = "commerce_quotes"
     customer_terms = Column(Text, nullable=True)
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
@@ -1813,3 +1814,29 @@ class WhatsAppPilotMessage(Base):
         UniqueConstraint("tenant_id", "binding", "reply_to", name="uq_wa_reply"),
         Index("ix_wa_history", "tenant_id", "binding", "created"),
     )
+
+
+class CommerceCashClose(Base):
+    __tablename__ = "commerce_cash_closes"
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, nullable=False)
+    actor_id = Column(Integer, nullable=False)
+    day = Column(Date, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    counted = Column(BigInteger, nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    revision = Column(Integer, nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "actor_id"], ["users.tenant_id", "users.id"]),
+        UniqueConstraint("tenant_id", "day", "revision", name="uq_cash_day_revision"),
+        CheckConstraint("counted >= 0", name="ck_close_counted"),
+    )
+
+
+class CommercialReminder(Base):
+    __tablename__ = "commercial_reminders"
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), primary_key=True)
+    expiry_days = Column(Integer, nullable=False)
+    visit_days = Column(Integer, nullable=False)
+    return_days = Column(Integer, nullable=False)
+    revision = Column(Integer, nullable=False)

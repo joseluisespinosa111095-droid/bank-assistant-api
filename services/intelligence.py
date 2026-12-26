@@ -4,10 +4,12 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_
 
 from core.utils import get_crm_timezone
+from models import CommercePayment, CommercialReminder
 from models import CommerceQuoteModel as Quote, CommerceSale as Sale, CustomerModel as Customer
 from models import InteractionModel as Event, LeadModel as Lead
 
-WEIGHTS = dict(meeting_soon=100, attended=95, overdue=90, payment_late=88,
+WEIGHTS = {'return': 35, 'after_visit': 74, 'expiry': 76}
+WEIGHTS.update(meeting_soon=100, attended=95, overdue=90, payment_late=88,
                accepted=85, meeting=80, payment_today=78, follow_up=75,
                quote_idle=70, missed=65, idle=50, upcoming=40)
 
@@ -89,11 +91,92 @@ def missed_visits(db, tenant, now):
                  **priority('missed', e.appointment_at)) for e, c in rows]
 
 
+def reminder_rules(db, tenant):
+    saved = db.get(CommercialReminder, tenant)
+    if not saved:
+        return dict(expiry_days=3, visit_days=14, return_days=90, revision=0)
+    return dict(expiry_days=saved.expiry_days, visit_days=saved.visit_days,
+                return_days=saved.return_days, revision=saved.revision)
+
+
+def segment(reason):
+    if reason in ('accepted', 'attended', 'expiry', 'quote_idle'):
+        return 'quotes'
+    if reason in ('missed', 'after_visit', 'return'):
+        return 'recover'
+    return None
+
+
+def opportunities(db, tenant, now, today, data, extras, rules):
+    """A single follow-up per customer or expiring quote. Match by IDs only."""
+    inactive = now - timedelta(days=rules['return_days'])
+    oldest = inactive - timedelta(days=90)
+    busy = {x.get('customer_id') for group in ('due_today', 'collections_due', 'cooling_down')
+            for x in data[group]}
+    busy.update(x.get('customer_id') for x in extras)
+    represented = {x['entity_id']: x for group in ('due_today', 'cooling_down')
+                   for x in data[group] if x['entity_type'] == 'deal'}
+    cid = func.coalesce(Quote.customer_id, Lead.converted_customer_id)
+    open_quotes = db.query(Quote, cid, Customer.full_legal_name, Lead.full_name).select_from(Quote).outerjoin(
+        Lead, (Lead.id == Quote.lead_id) & (Lead.tenant_id == tenant)
+    ).outerjoin(Customer, (Customer.id == cid) & (Customer.tenant_id == tenant)).filter(
+        Quote.tenant_id == tenant, Quote.status.in_(['quoted', 'follow_up']),
+        or_(Customer.status == 'ACTIVE', (cid.is_(None)) & Lead.stage.notin_(['LOST','CONVERTED'])))
+    scheduled_refs = {ref for ref, in db.query(Event.calendar_ref).filter(
+        Event.tenant_id == tenant, Event.next_follow_up_at.isnot(None), Event.calendar_ref.like('quote/%'))}
+    busy.update(key for key, in open_quotes.with_entities(cid).distinct())
+    expiring = open_quotes.filter(Quote.valid_until.between(today, today+timedelta(days=rules['expiry_days'])))
+    for q, customer, name, lead in expiring.order_by(Quote.valid_until, Quote.id):
+        if q.id in represented:
+            represented[q.id]['expires_soon'] = q.valid_until.isoformat()
+            continue
+        if f'quote/{q.id}' in scheduled_refs:
+            continue
+        extras.append(dict(entity_type='expiry', entity_id=q.id, customer_id=customer,
+                           client_name=name or lead, lead_id=q.lead_id, reference_code=q.quote_number,
+                           valid_until=q.valid_until.isoformat(), **priority('expiry', q.valid_until.isoformat())))
+
+    # Ignore inactive contacts, future follow-ups and later activity, including converted leads.
+    subject = func.coalesce(Event.customer_id, Lead.converted_customer_id)
+    last = db.query(subject.label('cid'), func.max(Event.id).label('eid'),
+                    func.max(Event.next_follow_up_at).label('pending')).outerjoin(
+        Lead, (Lead.id == Event.lead_id) & (Lead.tenant_id == tenant)
+    ).filter(Event.tenant_id == tenant, subject.isnot(None)).group_by(subject).subquery()
+    purchases = db.query(Sale.customer_id.label('cid'), func.max(Sale.created_at).label('at')).filter(
+        Sale.tenant_id == tenant, Sale.customer_id.isnot(None)).group_by(Sale.customer_id).subquery()
+    recent_receipts = db.query(Sale.customer_id).join(
+        CommercePayment, (CommercePayment.tenant_id == tenant) & (CommercePayment.sale_id == Sale.id)
+    ).filter(Sale.tenant_id == tenant, Sale.customer_id.isnot(None),
+             CommercePayment.created_at > inactive)
+    rows = db.query(Customer, Event, purchases.c.at).outerjoin(last, last.c.cid == Customer.id).outerjoin(
+        Event, (Event.id == last.c.eid) & (Event.tenant_id == tenant)).outerjoin(
+        purchases, purchases.c.cid == Customer.id).filter(
+        Customer.tenant_id == tenant, Customer.status == 'ACTIVE', last.c.pending.is_(None),
+        or_(Event.outcome == 'ATTENDED', purchases.c.at.between(oldest, inactive)))
+    recent = {key for key, in recent_receipts.distinct()}
+    for customer, event, purchase in rows:
+        if customer.id in busy or (event and (event.calendar_ref or '').startswith('re/')):
+            continue
+        visit = utc(event.appointment_at) if event and event.outcome == 'ATTENDED' and event.appointment_at else None
+        if visit and now-timedelta(days=rules['visit_days']) <= visit <= now and (not purchase or utc(purchase) < visit):
+            reason, at = 'after_visit', visit
+        elif (customer.id not in recent and purchase and oldest <= utc(purchase) <= inactive
+              and (not event or utc(event.created_at) <= utc(purchase))):
+            reason, at = 'return', purchase
+        else:
+            continue
+        extras.append(dict(entity_type='opportunity', entity_id=customer.id, customer_id=customer.id,
+                           client_name=customer.full_legal_name, **priority(reason, at)))
+
+
 def queue_priorities(db, tenant, data, now, today):
     extras = accepted_quotes(db, tenant, now) if 'COMMERCE' in data['enabled_modules'] else []
     extra_count = len(extras)
     accepted_cents = sum(x['amount_cents'] for x in extras)
     extras.extend(missed_visits(db,tenant,now))
+    if 'COMMERCE' in data['enabled_modules']:
+        data['reminders'] = reminder_rules(db, tenant)
+        opportunities(db, tenant, now, today, data, extras, data['reminders'])
     ranking = []
     seen = set()
     for group in ('due_today', 'collections_due', 'cooling_down'):
@@ -110,16 +193,22 @@ def queue_priorities(db, tenant, data, now, today):
                 rank = scheduled(item['next_action_at'], item.get('activity_type')=='MEETING', now)
             else:
                 rank = priority('overdue' if item.get('overdue') else 'follow_up')
-            ranking.append(dict(key=key, **rank))
+            if item.get('expires_soon') and rank['reason'] != 'overdue':
+                rank = priority('expiry', item['expires_soon'])
+            ranking.append(dict(key=key, expires_soon=item.get('expires_soon'), **rank))
     for item in extras:
         ranking.append(dict(key=f"{item['entity_type']}:{item['entity_id']}", reason=item['reason'],
                             score=item['score'], at=item['at']))
     ranking.sort(key=order)
+    for item in ranking:
+        item['segment'] = 'quotes' if item['key'].startswith('deal:') else segment(item['reason'])
     data['suggestions'] = extras
     data['priorities'] = ranking
     data['brief'] = dict(total=len(ranking), accepted=extra_count,
                          accepted_cents=accepted_cents,
                          overdue=sum(x['reason'] in ('overdue','payment_late') for x in ranking),
+                         recover=sum(r['segment'] == 'recover' for r in ranking),
+                         expiring=sum(r['reason'] == 'expiry' or bool(r.get('expires_soon')) for r in ranking),
                          first=ranking[0]['reason'] if ranking else None)
     return data
 
@@ -148,11 +237,16 @@ def next_action(db, tenant, profile, sales, now=None):
                 now-timedelta(days=7) <= utc(last['appointment_at']) <= now and not last['follow']):
             choices.append(dict(action='schedule', **priority('missed', last['appointment_at'])))
     if 'quotes' in profile:
+        rules = reminder_rules(db, tenant)
         for q in accepted_quotes(db, tenant, now, (profile['kind'], profile['id'])):
             choices.append(dict(action='sale', id=q['entity_id'], code=q['reference_code'],
                                 cents=q['amount_cents'], reason=q['reason'], score=q['score'], at=q['at']))
         for q in profile['quotes']:
             if q['status'] not in ('quoted','follow_up'):
+                continue
+            if q.get('valid_until') and today <= q['valid_until'] <= today+timedelta(days=rules['expiry_days']):
+                choices.append(dict(action='quote', id=q['id'], code=q['code'],
+                                    **priority('expiry', q['valid_until'].isoformat())))
                 continue
             if q['follow']:
                 at = utc(q['follow'])

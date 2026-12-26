@@ -128,7 +128,7 @@ def profile(kind: Literal["customer", "lead"], record_id: int, user: UserModel =
         q = CommerceQuoteModel
         quotes = db.query(q).filter(q.tenant_id == tenant, related(q)).order_by(q.created_at.desc())
         data["quotes"] = [dict(id=x.id, code=x.quote_number, status=x.status, at=x.created_at,
-                               updated=x.updated_at or x.created_at, follow=x.next_action_at,
+                               updated=x.updated_at or x.created_at, follow=x.next_action_at, valid_until=x.valid_until,
                                cents=int(x.total_amount * 100)) for x in quotes]
         if cid:
             sales = list_sales(db, tenant, customer_id=cid)

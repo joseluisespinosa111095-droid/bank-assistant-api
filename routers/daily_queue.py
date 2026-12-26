@@ -5,7 +5,9 @@ from core.config import logger
 from core.security import get_client_ip
 from dependencies.auth import request_module_codes, require_commercial_tenant, require_module, require_roles, verify_csrf
 from dependencies.db import get_db
-from models import UserModel
+from models import UserModel, TenantModel, CommercialReminder
+from pydantic import BaseModel, ConfigDict, Field
+from services.intelligence import reminder_rules
 from schemas.daily_queue import DailyQueueResultRequest, DailyQueueWhatsAppEventRequest
 from services.audit import record_audit_event
 from services.daily_queue import (
@@ -49,6 +51,32 @@ def _raise_queue_http_error(
             commit=True,
         )
     raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+class ReminderInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expiry_days: int = Field(ge=0, le=30)
+    visit_days: int = Field(ge=1, le=30)
+    return_days: int = Field(ge=30, le=365)
+    revision: int = Field(ge=0)
+
+
+@router.post("/api/daily-queue/reminders", dependencies=[
+    Depends(verify_csrf), Depends(require_core_module), Depends(require_module("COMMERCE"))])
+def set_reminders(payload: ReminderInput, db: Session = Depends(get_db),
+                  user: UserModel = Depends(require_roles("OWNER_ADMIN"))):
+    tenant = user.tenant_id
+    db.query(TenantModel).filter_by(id=tenant).with_for_update().one()
+    before = reminder_rules(db, tenant)
+    if before["revision"] != payload.revision:
+        raise HTTPException(409, "Actualiza Tu Día antes de guardar los cambios.")
+    changes = payload.model_dump()
+    changes["revision"] += 1
+    db.merge(CommercialReminder(tenant_id=tenant, **changes))
+    record_audit_event(db, "COMMERCIAL_REMINDERS_UPDATED", "tenant", "SUCCESS", actor=user,
+                       resource_id=str(tenant), details={"before": before, "after": changes}, commit=False)
+    db.commit()
+    return changes
 
 
 @router.get("/api/daily-queue", dependencies=[Depends(require_core_module)])

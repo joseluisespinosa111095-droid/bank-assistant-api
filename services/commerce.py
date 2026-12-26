@@ -5,7 +5,7 @@ HTTP/FastAPI-agnostic. Enforces tenant isolation (`tenant_id`), server-side
 Decimal arithmetic, soft deletion on catalog items, and mandatory `next_action_at`
 on open quotes (`quoted`, `follow_up`).
 """
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Iterable, Optional
 
@@ -187,6 +187,7 @@ def serialize_commerce_quote(
         "next_action_at": _as_utc(quote.next_action_at).isoformat() if quote.next_action_at else None,
         "notes": quote.notes,
         "customer_terms": quote.customer_terms,
+        "valid_until": quote.valid_until.isoformat() if quote.valid_until else None,
         "items": [serialize_commerce_quote_line(ln) for ln in lines],
         "created_at": _as_utc(quote.created_at).isoformat() if quote.created_at else None,
         "updated_at": _as_utc(quote.updated_at).isoformat() if quote.updated_at else None,
@@ -599,6 +600,7 @@ def create_commerce_quote(
     notes: Optional[str],
     items: list[dict],
     customer_terms: Optional[str] = None,
+    valid_until: Optional[date] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
     has_lead = lead_id is not None
@@ -713,6 +715,7 @@ def create_commerce_quote(
         total_amount=total_amount,
         next_action_at=parsed_next_action,
         notes=clean_notes,
+        valid_until=valid_until,
         customer_terms=(customer_terms or "").strip() or None,
         created_at=now_utc,
         updated_at=now_utc,
@@ -769,6 +772,7 @@ def update_commerce_quote(
     next_action_at: Optional[str] = None,
     notes: Optional[str] = None,
     customer_terms: Optional[str] = None,
+    valid_until: Optional[date] = None,
     fields_set: Optional[Iterable[str]] = None,
     ip_address: Optional[str] = None,
 ) -> dict:
@@ -821,6 +825,9 @@ def update_commerce_quote(
     if "notes" in provided:
         quote.notes = (notes or "").strip() or None
         updated_fields.append("notes")
+    if "valid_until" in provided:
+        quote.valid_until = valid_until
+        updated_fields.append("valid_until")
     if "customer_terms" in provided:
         quote.customer_terms = (customer_terms or "").strip() or None
         updated_fields.append("customer_terms")

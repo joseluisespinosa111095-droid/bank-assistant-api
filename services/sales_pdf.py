@@ -70,6 +70,8 @@ def quote_pdf(tenant, q):
         rows.append([para(line["description"], 9), f"{line['quantity']:g}",
                      f"${line['unit_price']:,.2f}", f"${line['subtotal']:,.2f}"])
     extra = []
+    if q.get("valid_until"):
+        extra.append(para("Vigencia hasta " + q["valid_until"]))
     if q["customer_terms"]:
         extra.extend([para("Condiciones", 11, True), para(q["customer_terms"]), Spacer(1, 14)])
     extra.append(para("Cotización informativa. Importes en pesos mexicanos.", 9))

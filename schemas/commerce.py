@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from typing import Optional
 
@@ -34,6 +35,7 @@ class CommerceQuoteCreateRequest(BaseModel):
     status: str = Field(default="quoted", max_length=20)
     next_action_at: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=2500, description="Internal team notes")
+    valid_until: Optional[date] = None
     customer_terms: Optional[str] = Field(default=None, max_length=1000, description="Visible in PDF and WhatsApp")
     items: list[CommerceQuoteLineCreateRequest] = Field(..., min_length=1, max_length=100)
 
@@ -42,6 +44,7 @@ class CommerceQuoteUpdateRequest(BaseModel):
     status: Optional[str] = Field(default=None, max_length=20)
     next_action_at: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=2500, description="Internal team notes")
+    valid_until: Optional[date] = None
     customer_terms: Optional[str] = Field(default=None, max_length=1000, description="Visible in PDF and WhatsApp")
 
 
