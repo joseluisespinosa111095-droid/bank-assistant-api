@@ -436,6 +436,7 @@
                     </table>
                 </div>
 
+                ${quote.valid_until ? '<p>Válida hasta '+_esc(quote.valid_until.split('-').reverse().join('/'))+'</p>' : ''}
                 ${quote.customer_terms ? `
                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs space-y-1">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Condiciones para el cliente</p>

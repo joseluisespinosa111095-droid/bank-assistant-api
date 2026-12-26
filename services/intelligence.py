@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, or_
 
 from core.utils import get_crm_timezone
+from models import CommercePayment
 from models import CommerceQuoteModel as Quote, CommerceSale as Sale, CustomerModel as Customer
 from models import InteractionModel as Event, LeadModel as Lead
 
@@ -91,24 +92,24 @@ def missed_visits(db, tenant, now):
 
 
 def opportunities(db, tenant, now, today, data, extras):
-    """At most one new suggestion per contact. Never match on name or phone."""
+    """A single follow-up per customer or expiring quote. Match by IDs only."""
     busy = {x.get('customer_id') for group in ('due_today', 'collections_due', 'cooling_down')
             for x in data[group]}
     busy.update(x.get('customer_id') for x in extras)
     represented = {x['entity_id'] for group in ('due_today', 'cooling_down')
                    for x in data[group] if x['entity_type'] == 'deal'}
     cid = func.coalesce(Quote.customer_id, Lead.converted_customer_id)
-    open_quotes = db.query(Quote, cid, Customer.full_legal_name, Lead.full_name).outerjoin(
+    open_quotes = db.query(Quote, cid, Customer.full_legal_name, Lead.full_name).select_from(Quote).outerjoin(
         Lead, (Lead.id == Quote.lead_id) & (Lead.tenant_id == tenant)
     ).outerjoin(Customer, (Customer.id == cid) & (Customer.tenant_id == tenant)).filter(
         Quote.tenant_id == tenant, Quote.status.in_(['quoted', 'follow_up']),
         or_(Customer.status == 'ACTIVE', (cid.is_(None)) & Lead.stage.notin_(['LOST','CONVERTED'])))
     scheduled_refs = {ref for ref, in db.query(Event.calendar_ref).filter(
         Event.tenant_id == tenant, Event.next_follow_up_at.isnot(None), Event.calendar_ref.like('quote/%'))}
-    for q, customer, name, lead in open_quotes.order_by(Quote.valid_until, Quote.id):
-        busy.add(customer)
-        if (q.id in represented or not q.valid_until or not today <= q.valid_until <= today+timedelta(days=3)
-                or f'quote/{q.id}' in scheduled_refs):
+    busy.update(key for key, in open_quotes.with_entities(cid).distinct())
+    expiring = open_quotes.filter(Quote.valid_until.between(today, today+timedelta(days=3)))
+    for q, customer, name, lead in expiring.order_by(Quote.valid_until, Quote.id):
+        if q.id in represented or f'quote/{q.id}' in scheduled_refs:
             continue
         extras.append(dict(entity_type='expiry', entity_id=q.id, customer_id=customer,
                            client_name=name or lead, lead_id=q.lead_id, reference_code=q.quote_number,
@@ -122,18 +123,23 @@ def opportunities(db, tenant, now, today, data, extras):
     ).filter(Event.tenant_id == tenant, subject.isnot(None)).group_by(subject).subquery()
     purchases = db.query(Sale.customer_id.label('cid'), func.max(Sale.created_at).label('at')).filter(
         Sale.tenant_id == tenant, Sale.customer_id.isnot(None)).group_by(Sale.customer_id).subquery()
+    recent_receipts = db.query(Sale.customer_id).join(
+        CommercePayment, (CommercePayment.tenant_id == tenant) & (CommercePayment.sale_id == Sale.id)
+    ).filter(Sale.tenant_id == tenant, Sale.customer_id.isnot(None),
+             CommercePayment.created_at > now-timedelta(days=90))
     rows = db.query(Customer, Event, purchases.c.at).outerjoin(last, last.c.cid == Customer.id).outerjoin(
         Event, (Event.id == last.c.eid) & (Event.tenant_id == tenant)).outerjoin(
         purchases, purchases.c.cid == Customer.id).filter(
         Customer.tenant_id == tenant, Customer.status == 'ACTIVE', last.c.pending.is_(None),
         or_(Event.outcome == 'ATTENDED', purchases.c.at.between(now-timedelta(days=180), now-timedelta(days=90))))
+    recent = {key for key, in recent_receipts.distinct()}
     for customer, event, purchase in rows:
         if customer.id in busy or (event and (event.calendar_ref or '').startswith('re/')):
             continue
         visit = utc(event.appointment_at) if event and event.outcome == 'ATTENDED' and event.appointment_at else None
         if visit and now-timedelta(days=14) <= visit <= now and (not purchase or utc(purchase) < visit):
             reason, at = 'after_visit', visit
-        elif (purchase and now-timedelta(days=180) <= utc(purchase) <= now-timedelta(days=90)
+        elif (customer.id not in recent and purchase and now-timedelta(days=180) <= utc(purchase) <= now-timedelta(days=90)
               and (not event or utc(event.created_at) <= utc(purchase))):
             reason, at = 'return', purchase
         else:

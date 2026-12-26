@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from models import InteractionModel, CommerceSale, CommercePayment
+from models import InteractionModel, CommerceSale, CommercePayment, UserModel
 from services.sales import local_day
 from tests.test_commerce_delivery1 import d1_env, d1_template_db, _login
 from tests.test_commerce_sales import accepted, BASE
@@ -77,3 +77,63 @@ def test_expiry_explicit_only(d1_env):
     assert c.get(QUEUE).json()['brief']['first'] == 'expiry'
     assert c.patch(BASE+'/quotes/'+str(q.json()['id']),headers=h,json={'valid_until':None}).is_success
     assert not c.get(QUEUE).json()['suggestions']
+
+
+def test_draft_and_cash_browser():
+    from tests.test_broker_frontend import _run_cdp_eval
+    result = _run_cdp_eval("""(async()=>{
+        const get=s=>document.querySelector(s);
+        const user={role:'OWNER_ADMIN',enabled_modules:['CORE','COMMERCE'],crm_timezone:'America/Tijuana'};
+        const person={kind:'customer',id:3,state:'ACTIVE',name:'Ana Norte',activity:[],sales:[],
+            phone:'+526641234567',quotes:[{id:2,code:'COT-2',cents:350000,status:'quoted',notes:'PRIVATE'}],
+            recommendation:{action:'quote',reason:'expiry',code:'COT-2',id:2}};
+        const amounts={receipts:1,sales:1,cash:20000,total:20000,card:0,transfer:0,other:0,pending:0};
+        const posts=[];
+        window.fetch=async(url,opts={})=>{
+            if(opts.method==='POST') posts.push(url);
+            return Response.json(url.endsWith('/cash-close')?{day:'2026-12-26',amounts}:
+                url.startsWith('/api/directory/customer/')?person:{items:[],total:0,today:'2026-12-26'});
+        };
+        currentUser=user;
+        NuraI18n.currentLang='es';
+        get('#app-view').classList.remove('hidden');
+        applyShellMode(false,currentUser);
+        await Directory.open('customer',3);
+        get('[data-do=draft]').click();
+        const input=get('#directory-modal textarea');
+        const safe=input.value.includes('Ana') && input.value.includes('COT-2') && !input.value.includes('PRIVATE');
+        let target='';
+        window.open=url=>{target=url};
+        input.value='Texto & revisión';
+        get('[data-do=shareDraft]').click();
+        const edited=new URL(target).searchParams.get('text')===input.value;
+        get('#directory-modal').close();
+        const wait=async selector=>{
+            for(let i=0;i<50 && !get(selector);i++) await new Promise(r=>setTimeout(r,10));
+            return get(selector);
+        };
+        NuraSales.list();
+        (await wait('#sales-body [data-action=cash]')).click();
+        const amount=await wait('#cash-count input');
+        amount.value='199.50';
+        amount.dispatchEvent(new Event('input'));
+        const difference=get('#cash-difference').textContent.includes('-') &&
+            get('#cash-difference').textContent.includes('0.50');
+        window.confirm=()=>false;
+        get('#cash-count button').click();
+        return {safe,edited,difference,noWrites:!posts.length};
+    })()""")
+    assert result and all(result.values()), result
+
+
+def test_close_denies_users_without_cash_access(d1_env):
+    core, _ = _login('owner@despachocore.mx')
+    assert core.get(CLOSE).status_code == 403
+    with d1_env['SessionLocal']() as db:
+        db.get(UserModel, d1_env['u_a']).role = 'SALES_AGENT'
+        db.commit()
+    sales, headers = _login('ventas@tallernorte.mx')
+    assert sales.get(CLOSE).status_code == 403
+    assert sales.get(CLOSE+'/history').status_code == 403
+    assert sales.post(CLOSE, headers=headers, json=dict(
+        day=local_day().isoformat(),counted=0,revision=0,expected={})).status_code == 403

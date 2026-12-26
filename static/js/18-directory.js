@@ -373,7 +373,8 @@ const Directory = (() => {
             closed_won:tr('Aceptada','Accepted'),closed_lost:tr('Rechazada','Declined')};
         if (p.quotes) tabs.push([tr('Cotizaciones','Quotes'),box(tr('Cotizaciones','Quotes'),quotes.map((q,i)=>
             '<details class="d-quote"><summary>'+line(q.code,date(q.at,false)+' · '+
-            (p.sales?.some(s=>s.quote_id===q.id)?tr('Vendida','Sold'):labels[q.status]||q.status),money(q.cents))+
+            (p.sales?.some(s=>s.quote_id===q.id)?tr('Vendida','Sold'):labels[q.status]||q.status)+
+            (q.valid_until?tr(' · Vence ',' · Expires ')+q.valid_until:''),money(q.cents))+
             '<span>'+tr('Ver cotización','View quote')+'</span></summary><div></div></details>').join('')||empty)]);
         if (p.sales) tabs.push([tr('Ventas','Sales'),box(tr('Resumen comercial','Sales summary'),'<div class="ds-summary">'+commercial+'</div>')+
             (p.sales.map((s,i)=>box(esc(s.number+' · '+s.quote),
@@ -644,12 +645,16 @@ const Directory = (() => {
             if (!available || version!==ticket) return;
             const first=(p.name||'').trim().split(/\s+/)[0];
             const hello=tr('Hola','Hi')+(first?' '+first:'')+'. ';
-            const q=['sale','quote'].includes(primary)?quotes[linkedQuote]:null;
+            const q=['sale','quote'].includes(primary)?quotes[linkedQuote]:
+                (!primary && pending.length===1?pending[0]:null);
             const last=p.activity?.[0];
             let message=tr('¿Cómo podemos ayudarte hoy?','How can we help today?');
             if (q && q.status==='closed_won') {
                 message=tr('Gracias por aceptar la cotización '+q.code+'. ¿Coordinamos el siguiente paso?',
                     'Thank you for accepting quote '+q.code+'. Shall we plan the next step?');
+            } else if (q?.valid_until && suggestion?.reason==='expiry') {
+                message=tr('La cotización '+q.code+' vence el '+q.valid_until+'. ¿Te ayudo a revisar los detalles?',
+                    'Quote '+q.code+' expires on '+q.valid_until+'. Would you like to go over the details?');
             } else if (q && ['quoted','follow_up'].includes(q.status)) {
                 message=tr('¿Tienes alguna pregunta sobre la cotización '+q.code+'? Con gusto te ayudo.',
                     'Do you have any questions about quote '+q.code+'? I’m happy to help.');
