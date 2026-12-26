@@ -6,6 +6,7 @@ from sqlalchemy import func, literal
 from core.utils import get_crm_timezone
 from models import CommerceCashClose as Close, CommercePayment as Payment, CommerceSale as Sale, UserModel
 from services.audit import record_audit_event
+from services.commerce import _as_utc
 from services.sales import SaleError
 
 METHODS = ('cash', 'card', 'transfer', 'other')
@@ -46,7 +47,7 @@ def history(db, tenant, day=None, before=None):
         query = query.filter(Close.day == day)
     if before:
         query = query.filter(Close.id < before)
-    return [dict(id=c.id, day=c.day, revision=c.revision, at=c.created_at,
+    return [dict(id=c.id, day=c.day, revision=c.revision, at=_as_utc(c.created_at),
                  actor=name or f'Usuario {c.actor_id}', counted=c.counted,
                  difference=c.counted-c.snapshot['cash'], amounts=c.snapshot)
             for c, name in query.order_by(Close.id.desc()).limit(1 if day else 30)]
